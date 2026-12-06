@@ -107,3 +107,19 @@
   padding-inline: max(var(--gutter), calc((100% - var(--container-7xl)) / 2 + var(--gutter)));
   scroll-padding-inline: max(var(--gutter), calc((100% - var(--container-7xl)) / 2 + var(--gutter)));
 }
+
+/* Replacement artwork occupies exactly the original staircase box. All animation ends within
+   five seconds; reduced-motion viewers see the complete static illustration. */
+.hero-art text { font-family: var(--font-mono); font-size: 12px; fill: #a3a3a3; }
+.hero-art .hero-art-detail { font-size: 10px; fill: #8a8a8a; }
+.hero-art .hero-art-goal { font-size: 18px; fill: #b8b8b8; }
+@keyframes hero-batch-fold {
+  0%, 100% { transform: none; opacity: 1; }
+  15% { fill: #8a8a8a; }
+  65%, 78% { transform: translate(var(--dx), var(--dy)) scale(.3); opacity: .45; }
+  86% { transform: translate(var(--dx), var(--dy)) scale(.3); opacity: 0; }
+}
+.hero-cell { transform-box: fill-box; transform-origin: center; }
+@media (prefers-reduced-motion: no-preference) {
+  .js .hero-cell { animation: hero-batch-fold 4.5s ease-in-out 1; animation-delay: var(--delay); }
+}
