@@ -3,3 +3,5 @@
 public/
 qa/
 node_modules/
+.vercel
+.env*.local
