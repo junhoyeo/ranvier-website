@@ -107,3 +107,14 @@
   padding-inline: max(var(--gutter), calc((100% - var(--container-7xl)) / 2 + var(--gutter)));
   scroll-padding-inline: max(var(--gutter), calc((100% - var(--container-7xl)) / 2 + var(--gutter)));
 }
+
+/* Replacement artwork occupies exactly the original staircase box. All animation ends within
+   five seconds; reduced-motion viewers see the complete static illustration. */
+.hero-art text { font-family: var(--font-mono); font-size: 12px; fill: #a3a3a3; }
+.hero-art .hero-art-detail { font-size: 10px; fill: #8a8a8a; }
+.hero-art .hero-art-goal { font-size: 18px; fill: #b8b8b8; }
+ .hero-scan { opacity: 0; }
+@keyframes hero-agree-scan { 0%, 100% { opacity: 0; } 15%, 80% { opacity: .8; } 100% { transform: translateY(176px); } }
+@media (prefers-reduced-motion: no-preference) {
+  .js .hero-scan { animation: hero-agree-scan 4s ease-in-out 1; }
+}
