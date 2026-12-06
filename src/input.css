@@ -1,0 +1,109 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* Tailwind input for site/index.html. Build: see README.md. */
+@import "tailwindcss" source(none);
+@source "../site/index.html";
+
+@font-face {
+  font-family: "Google Sans";
+  src: url("assets/fonts/GoogleSans-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Google Sans";
+  src: url("assets/fonts/GoogleSans-Medium.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Ranvier Wordmark";
+  src: url("assets/fonts/GoogleSans-Bold-Wordmark.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Google Sans Code";
+  src: url("assets/fonts/GoogleSansCode-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Google Sans Code";
+  src: url("assets/fonts/GoogleSansCode-Italic.woff2") format("woff2");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+
+@theme {
+  --font-sans: "Google Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Google Sans Code", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-wordmark: "Ranvier Wordmark", "Google Sans", ui-sans-serif, system-ui, sans-serif;
+  --color-canvas: #0f0f0f;
+  --color-panel: #141414;
+  --color-well: #0b0b0b;
+  /* Small labels: 5.3:1 on panel, 4.8:1 on a white/5 wash. Tailwind's neutral-500 is 3.9:1. */
+  --color-subtle: #8a8a8a;
+
+  --animate-marquee: marquee 60s linear infinite;
+  @keyframes marquee {
+    to {
+      transform: translateX(-50%);
+    }
+  }
+}
+
+/* Faint dot grid, like the reference's halftone fields. Decorative only. */
+@utility dot-grid {
+  background-image: radial-gradient(rgb(255 255 255 / 0.07) 1px, transparent 1.2px);
+  background-size: 14px 14px;
+}
+
+@utility pixelated {
+  image-rendering: pixelated;
+}
+
+/* The ticker moves only when the script has copied its figures. It pauses on hover, on keyboard
+   focus inside it, and with the pause button, and it stops when the viewer asks for less motion. */
+@utility marquee-track {
+  :where(.js) & {
+    animation: var(--animate-marquee);
+  }
+  &:where(:hover, :focus-within),
+  [data-paused] & {
+    animation-play-state: paused;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+/* Bars grow once, when their chart scrolls into view. Without the script they render at full length. */
+@utility grow-x {
+  transform-origin: left;
+  transition: transform 900ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  :where(.js) [data-reveal]:not([data-revealed]) & {
+    transform: scaleX(0);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+/* A horizontal list that bleeds to the viewport edges while its first card lines up with the page
+   container (max-w-7xl with px-4, sm:px-6, lg:px-8). Percentages in padding refer to the list's width. */
+@utility bleed-x {
+  --gutter: --spacing(4);
+  @variant sm {
+    --gutter: --spacing(6);
+  }
+  @variant lg {
+    --gutter: --spacing(8);
+  }
+  padding-inline: max(var(--gutter), calc((100% - var(--container-7xl)) / 2 + var(--gutter)));
+  scroll-padding-inline: max(var(--gutter), calc((100% - var(--container-7xl)) / 2 + var(--gutter)));
+}

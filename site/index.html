@@ -1,0 +1,1609 @@
+<!doctype html>
+<html lang="en" class="scheme-only-dark bg-canvas antialiased motion-safe:scroll-smooth">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ranvier: A verifiable Move execution layer for Bittensor</title>
+    <meta
+      name="description"
+      content="Ranvier is building a place for agents to run financial applications on Bittensor. Miners execute signed Move transactions off-chain, and independent validators check the results."
+    />
+    <meta name="theme-color" content="#0f0f0f" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Ranvier: A verifiable Move execution layer for Bittensor" />
+    <meta
+      property="og:description"
+      content="Ranvier is building a place for agents to run financial applications on Bittensor. Miners execute signed Move transactions off-chain, and independent validators check the results."
+    />
+    <link rel="icon" href="data:," />
+    <link rel="preload" href="assets/fonts/GoogleSans-Regular.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="assets/fonts/GoogleSansCode-Regular.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="styles.css" />
+    <script>
+      document.documentElement.classList.add("js");
+    </script>
+    <script src="app.js" defer></script>
+  </head>
+  <body class="bg-canvas font-sans text-neutral-200">
+    <a
+      href="#main"
+      class="sr-only rounded-sm bg-neutral-200 px-3 py-2 text-neutral-950 focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50"
+      >Skip to content</a
+    >
+
+    <div class="isolate">
+      <!-- Header -->
+      <header class="sticky top-0 z-40 border-b border-white/10 bg-canvas/80 backdrop-blur-md">
+        <div class="mx-auto flex h-14 max-w-7xl items-center px-4 sm:px-6 lg:px-8">
+          <div class="flex flex-1 items-center text-xl">
+            <a href="/" aria-label="Homepage" class="font-wordmark font-bold tracking-tight text-neutral-200">Ranvier</a>
+          </div>
+          <nav aria-label="Main" class="flex items-center gap-x-8 text-sm/6 max-lg:hidden">
+            <a href="#problem" class="text-neutral-300 hover:text-white">Problem</a>
+            <a href="#how-it-works" class="text-neutral-300 hover:text-white">How it works</a>
+            <a href="#results" class="text-neutral-300 hover:text-white">Results</a>
+            <a href="#bittensor" class="text-neutral-300 hover:text-white">Bittensor</a>
+            <a href="#roadmap" class="text-neutral-300 hover:text-white">Roadmap</a>
+          </nav>
+          <div class="flex flex-1 items-center justify-end gap-x-3 text-sm/6">
+            <a
+              href="/checkpoint1"
+              class="rounded-md px-2.5 py-1.5 text-neutral-200 ring-1 ring-white/20 ring-inset hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-200"
+              >Read the deck</a
+            >
+            <button
+              type="button"
+              popovertarget="mobile-menu"
+              class="relative -m-2 rounded-md p-2 lg:hidden"
+              aria-label="Open the menu"
+            >
+              <span class="absolute top-1/2 left-1/2 size-[max(100%,3rem)] -translate-1/2 pointer-fine:hidden" aria-hidden="true"></span>
+              <svg fill="none" viewBox="0 0 24 24" stroke-width="1.5" aria-hidden="true" class="size-6 shrink-0 stroke-neutral-300">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <!-- Mobile menu -->
+      <div
+        id="mobile-menu"
+        popover
+        class="fixed inset-x-0 top-0 bottom-auto m-0 h-auto max-h-dvh w-full max-w-none overflow-y-auto border-b border-white/10 bg-canvas p-0 text-neutral-200 backdrop:bg-black/60 lg:hidden"
+      >
+        <div class="flex h-14 items-center justify-between px-4 sm:px-6">
+          <p class="font-wordmark text-xl font-bold tracking-tight text-neutral-200">Ranvier</p>
+          <button
+            type="button"
+            popovertarget="mobile-menu"
+            popovertargetaction="hide"
+            class="relative -m-2 rounded-md p-2"
+            aria-label="Close the menu"
+          >
+            <span class="absolute top-1/2 left-1/2 size-[max(100%,3rem)] -translate-1/2 pointer-fine:hidden" aria-hidden="true"></span>
+            <svg fill="none" viewBox="0 0 24 24" stroke-width="1.5" aria-hidden="true" class="size-6 shrink-0 stroke-neutral-300">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+        <nav aria-label="Mobile" class="border-t border-white/10 px-4 py-4 sm:px-6">
+          <ul role="list" class="divide-y divide-white/10 text-lg/7">
+            <li><a href="#problem" class="flex py-3 text-neutral-200">Problem</a></li>
+            <li><a href="#how-it-works" class="flex py-3 text-neutral-200">How it works</a></li>
+            <li><a href="#results" class="flex py-3 text-neutral-200">Results</a></li>
+            <li><a href="#bittensor" class="flex py-3 text-neutral-200">Bittensor</a></li>
+            <li><a href="#roadmap" class="flex py-3 text-neutral-200">Roadmap</a></li>
+            <li><a href="#demo" class="flex py-3 text-neutral-200">Demo</a></li>
+          </ul>
+        </nav>
+      </div>
+
+      <main id="main">
+        <!-- Hero -->
+        <section class="relative isolate overflow-hidden">
+          <div aria-hidden="true" class="dot-grid absolute inset-0 -z-10 mask-b-from-10% mask-b-to-70%"></div>
+          <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <div class="relative pt-20 pb-16 sm:pt-28 xl:pb-48">
+              <img
+                src="assets/staircase.png"
+                alt=""
+                width="1040"
+                height="400"
+                class="pixelated pointer-events-none absolute right-0 bottom-0 -z-10 max-w-none select-none max-xl:hidden"
+              />
+              <div class="flex flex-wrap items-baseline gap-x-4 gap-y-2">
+                <p class="font-wordmark text-4xl font-bold tracking-tight text-neutral-200">Ranvier</p>
+                <p class="font-mono text-base/7 tracking-wide text-subtle uppercase italic sm:text-sm/6">Track 1: Build a Subnet</p>
+              </div>
+              <h1 class="mt-6 max-w-[30ch] text-4xl tracking-tight text-balance text-neutral-200 sm:text-5xl">
+                A verifiable Move execution layer <span class="block text-subtle">for Bittensor</span>
+              </h1>
+              <p class="mt-6 max-w-[56ch] font-mono text-base/7 text-pretty text-neutral-400">
+                Ranvier is building a place for agents to run financial applications on Bittensor. Miners execute signed Move transactions
+                off-chain. Independent validators check the results. The goal is for Subtensor to settle an entire batch by verifying a single
+                proof.
+              </p>
+              <div class="mt-10 flex flex-wrap items-center gap-4 text-base/6">
+                <a
+                  href="/checkpoint1"
+                  class="rounded-md bg-neutral-200 px-3.5 py-2.5 text-neutral-950 hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-200"
+                  >Read the deck</a
+                >
+                <a
+                  href="#how-it-works"
+                  class="rounded-md px-3.5 py-2.5 text-neutral-200 ring-1 ring-white/20 ring-inset hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-200"
+                  >How it works</a
+                >
+              </div>
+            </div>
+
+            <!-- Measured batch panel -->
+            <div class="rounded-md border border-white/10 bg-panel">
+              <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-3 sm:px-6">
+                <div class="flex items-center gap-3">
+                  <p class="font-wordmark text-lg font-bold tracking-tight text-neutral-200">Ranvier</p>
+                  <p class="rounded-sm bg-white/5 px-2 py-0.5 font-mono text-sm/5 text-neutral-300 sm:text-xs/5">Native service benchmark</p>
+                </div>
+                <p class="font-mono text-sm/5 text-subtle sm:text-xs/5">December 2, 2026</p>
+              </div>
+
+              <div class="flex items-stretch border-y border-white/10" data-marquee>
+                <div class="min-w-0 flex-1 overflow-x-auto mask-x-from-95% in-[.js]:motion-safe:overflow-hidden">
+                  <div class="marquee-track flex w-max">
+                    <ul role="list" class="flex shrink-0 font-mono text-sm/5 sm:text-xs/5" aria-label="Benchmark medians">
+                      <li class="flex items-center gap-2 border-r border-white/10 px-4 py-2.5 whitespace-nowrap">
+                        <span class="tracking-wide text-subtle uppercase">Signed HTTP, 2 payments</span><span class="text-neutral-200">94.00 ms</span>
+                      </li>
+                      <li class="flex items-center gap-2 border-r border-white/10 px-4 py-2.5 whitespace-nowrap">
+                        <span class="tracking-wide text-subtle uppercase">Signed HTTP, 3 transactions</span><span class="text-neutral-200">91.91 ms</span>
+                      </li>
+                      <li class="flex items-center gap-2 border-r border-white/10 px-4 py-2.5 whitespace-nowrap">
+                        <span class="tracking-wide text-subtle uppercase">Signed HTTP, 32 distinct vaults</span><span class="text-neutral-200">256.23 ms</span>
+                      </li>
+                      <li class="flex items-center gap-2 border-r border-white/10 px-4 py-2.5 whitespace-nowrap">
+                        <span class="tracking-wide text-subtle uppercase">Serial durable, 32 distinct vaults</span><span class="text-neutral-200">166.25 ms</span>
+                      </li>
+                      <li class="flex items-center gap-2 border-r border-white/10 px-4 py-2.5 whitespace-nowrap">
+                        <span class="tracking-wide text-subtle uppercase">Durable commit, 32 distinct vaults</span><span class="text-neutral-200">11.3 ms</span>
+                      </li>
+                      <li class="flex items-center gap-2 border-r border-white/10 px-4 py-2.5 whitespace-nowrap">
+                        <span class="tracking-wide text-subtle uppercase">Restart to ready</span><span class="text-neutral-200">21.08 ms</span>
+                      </li>
+                      <li class="flex items-center gap-2 border-r border-white/10 px-4 py-2.5 whitespace-nowrap">
+                        <span class="tracking-wide text-subtle uppercase">Historical receipt</span><span class="text-neutral-200">30.89 ms</span>
+                      </li>
+                      <li class="flex items-center gap-2 border-r border-white/10 px-4 py-2.5 whitespace-nowrap">
+                        <span class="tracking-wide text-subtle uppercase">Parent snapshot</span><span class="text-neutral-200">1,300,369 bytes</span>
+                      </li>
+                      <li class="flex items-center gap-2 border-r border-white/10 px-4 py-2.5 whitespace-nowrap">
+                        <span class="tracking-wide text-subtle uppercase">Signed batch</span><span class="text-neutral-200">18,811 bytes</span>
+                      </li>
+                      <li class="flex items-center gap-2 border-r border-white/10 px-4 py-2.5 whitespace-nowrap">
+                        <span class="tracking-wide text-subtle uppercase">Persisted receipt</span><span class="text-neutral-200">93,244 bytes</span>
+                      </li>
+                    </ul>
+                    <ul role="list" class="flex shrink-0 font-mono text-sm/5 sm:text-xs/5" aria-hidden="true" hidden data-marquee-copy></ul>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  class="group relative flex shrink-0 items-center border-l border-white/10 px-3 hover:bg-white/5"
+                  aria-pressed="false"
+                  aria-label="Pause the ticker"
+                  hidden
+                  data-marquee-toggle
+                >
+                  <span class="absolute top-1/2 left-1/2 size-[max(100%,3rem)] -translate-1/2 pointer-fine:hidden" aria-hidden="true"></span>
+                  <svg viewBox="0 0 16 16" aria-hidden="true" class="size-4 shrink-0 fill-neutral-400 group-aria-pressed:hidden">
+                    <path
+                      d="M4.5 2a.5.5 0 0 0-.5.5v11a.5.5 0 0 0 .5.5h1a.5.5 0 0 0 .5-.5v-11a.5.5 0 0 0-.5-.5h-1ZM10.5 2a.5.5 0 0 0-.5.5v11a.5.5 0 0 0 .5.5h1a.5.5 0 0 0 .5-.5v-11a.5.5 0 0 0-.5-.5h-1Z"
+                    />
+                  </svg>
+                  <svg viewBox="0 0 16 16" aria-hidden="true" class="size-4 shrink-0 fill-neutral-400 group-not-aria-pressed:hidden">
+                    <path
+                      d="M3 3.732a1.5 1.5 0 0 1 2.305-1.265l6.706 4.267a1.5 1.5 0 0 1 0 2.531l-6.706 4.268A1.5 1.5 0 0 1 3 12.267V3.732Z"
+                    />
+                  </svg>
+                </button>
+              </div>
+
+              <dl class="grid grid-cols-2 gap-px border-b border-white/10 bg-white/10 lg:grid-cols-4">
+                <div class="flex flex-col-reverse gap-1 bg-panel px-4 py-5 sm:px-6">
+                  <dt class="truncate font-mono text-sm/5 tracking-wide text-subtle uppercase sm:text-xs/5">Signed payments</dt>
+                  <dd class="text-2xl tracking-tight text-neutral-200">32</dd>
+                </div>
+                <div class="flex flex-col-reverse gap-1 bg-panel px-4 py-5 sm:px-6">
+                  <dt class="truncate font-mono text-sm/5 tracking-wide text-subtle uppercase sm:text-xs/5">Median response</dt>
+                  <dd class="text-2xl tracking-tight text-neutral-200">256.23 ms</dd>
+                </div>
+                <div class="flex flex-col-reverse gap-1 bg-panel px-4 py-5 sm:px-6">
+                  <dt class="truncate font-mono text-sm/5 tracking-wide text-subtle uppercase sm:text-xs/5">Fresh ledgers</dt>
+                  <dd class="text-2xl tracking-tight text-neutral-200">6</dd>
+                </div>
+                <div class="flex flex-col-reverse gap-1 bg-panel px-4 py-5 sm:px-6">
+                  <dt class="truncate font-mono text-sm/5 tracking-wide text-subtle uppercase sm:text-xs/5">Durable commit</dt>
+                  <dd class="text-2xl tracking-tight text-neutral-200">11.3 ms</dd>
+                </div>
+              </dl>
+
+              <div class="grid lg:grid-cols-3">
+                <div class="px-4 py-6 sm:px-6 lg:col-span-2 lg:border-r lg:border-white/10">
+                  <div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+                    <p class="text-base/7 text-neutral-200">Signed HTTP phases, 32 distinct vaults</p>
+                    <p class="font-mono text-sm/5 tracking-wide text-subtle uppercase sm:text-xs/5">Median, ms</p>
+                  </div>
+                  <dl class="mt-6 grid gap-y-4 sm:gap-y-3" data-reveal>
+                    <div
+                      class="group rounded-sm focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-white/40 sm:grid sm:grid-cols-[12rem_1fr] sm:items-center sm:gap-x-4"
+                      tabindex="0"
+                      data-tip
+                      data-value="256.2 ms"
+                      data-note="Median of six fresh ledgers"
+                    >
+                      <dt class="text-base/6 text-neutral-200 sm:text-sm/6">End-to-end response<span class="sr-only">, Median of six fresh ledgers</span></dt>
+                      <dd class="mt-1.5 flex items-center gap-x-3 sm:mt-0">
+                        <div aria-hidden="true" class="h-2.5 min-w-0 flex-1">
+                          <div data-bar class="grow-x h-full w-full rounded-r-sm bg-neutral-200"></div>
+                        </div>
+                        <p class="w-14 shrink-0 text-right text-base/6 text-neutral-200 tabular-nums sm:text-sm/6">256.2</p>
+                      </dd>
+                    </div>
+                    <div
+                      class="group rounded-sm focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-white/40 sm:grid sm:grid-cols-[12rem_1fr] sm:items-center sm:gap-x-4"
+                      tabindex="0"
+                      data-tip
+                      data-value="157.9 ms"
+                      data-note="62% of the end-to-end time"
+                    >
+                      <dt class="text-base/6 text-neutral-300 sm:text-sm/6">Local preparation<span class="sr-only">, 62% of the end-to-end time</span></dt>
+                      <dd class="mt-1.5 flex items-center gap-x-3 sm:mt-0">
+                        <div aria-hidden="true" class="h-2.5 min-w-0 flex-1">
+                          <div data-bar class="grow-x h-full w-[61.63%] rounded-r-sm bg-neutral-500 group-hover:bg-neutral-400"></div>
+                        </div>
+                        <p class="w-14 shrink-0 text-right text-base/6 text-neutral-400 tabular-nums sm:text-sm/6">157.9</p>
+                      </dd>
+                    </div>
+                    <div
+                      class="group rounded-sm focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-white/40 sm:grid sm:grid-cols-[12rem_1fr] sm:items-center sm:gap-x-4"
+                      tabindex="0"
+                      data-tip
+                      data-value="157.2 ms"
+                      data-note="61% of the end-to-end time"
+                    >
+                      <dt class="text-base/6 text-neutral-300 sm:text-sm/6">Miner round trip<span class="sr-only">, 61% of the end-to-end time</span></dt>
+                      <dd class="mt-1.5 flex items-center gap-x-3 sm:mt-0">
+                        <div aria-hidden="true" class="h-2.5 min-w-0 flex-1">
+                          <div data-bar class="grow-x h-full w-[61.36%] rounded-r-sm bg-neutral-500 group-hover:bg-neutral-400"></div>
+                        </div>
+                        <p class="w-14 shrink-0 text-right text-base/6 text-neutral-400 tabular-nums sm:text-sm/6">157.2</p>
+                      </dd>
+                    </div>
+                    <div
+                      class="group rounded-sm focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-white/40 sm:grid sm:grid-cols-[12rem_1fr] sm:items-center sm:gap-x-4"
+                      tabindex="0"
+                      data-tip
+                      data-value="109.0 ms"
+                      data-note="43% of the end-to-end time"
+                    >
+                      <dt class="text-base/6 text-neutral-300 sm:text-sm/6">Validator round trip<span class="sr-only">, 43% of the end-to-end time</span></dt>
+                      <dd class="mt-1.5 flex items-center gap-x-3 sm:mt-0">
+                        <div aria-hidden="true" class="h-2.5 min-w-0 flex-1">
+                          <div data-bar class="grow-x h-full w-[42.54%] rounded-r-sm bg-neutral-500 group-hover:bg-neutral-400"></div>
+                        </div>
+                        <p class="w-14 shrink-0 text-right text-base/6 text-neutral-400 tabular-nums sm:text-sm/6">109.0</p>
+                      </dd>
+                    </div>
+                    <div
+                      class="group rounded-sm focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-white/40 sm:grid sm:grid-cols-[12rem_1fr] sm:items-center sm:gap-x-4"
+                      tabindex="0"
+                      data-tip
+                      data-value="18.7 ms"
+                      data-note="7% of the end-to-end time"
+                    >
+                      <dt class="text-base/6 text-neutral-300 sm:text-sm/6">Parent snapshot<span class="sr-only">, 7% of the end-to-end time</span></dt>
+                      <dd class="mt-1.5 flex items-center gap-x-3 sm:mt-0">
+                        <div aria-hidden="true" class="h-2.5 min-w-0 flex-1">
+                          <div data-bar class="grow-x h-full w-[7.30%] rounded-r-sm bg-neutral-500 group-hover:bg-neutral-400"></div>
+                        </div>
+                        <p class="w-14 shrink-0 text-right text-base/6 text-neutral-400 tabular-nums sm:text-sm/6">18.7</p>
+                      </dd>
+                    </div>
+                    <div
+                      class="group rounded-sm focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-white/40 sm:grid sm:grid-cols-[12rem_1fr] sm:items-center sm:gap-x-4"
+                      tabindex="0"
+                      data-tip
+                      data-value="11.3 ms"
+                      data-note="4% of the end-to-end time"
+                    >
+                      <dt class="text-base/6 text-neutral-300 sm:text-sm/6">Durable commit<span class="sr-only">, 4% of the end-to-end time</span></dt>
+                      <dd class="mt-1.5 flex items-center gap-x-3 sm:mt-0">
+                        <div aria-hidden="true" class="h-2.5 min-w-0 flex-1">
+                          <div data-bar class="grow-x h-full w-[4.41%] rounded-r-sm bg-neutral-500 group-hover:bg-neutral-400"></div>
+                        </div>
+                        <p class="w-14 shrink-0 text-right text-base/6 text-neutral-400 tabular-nums sm:text-sm/6">11.3</p>
+                      </dd>
+                    </div>
+                  </dl>
+                  <p class="mt-6 max-w-[56ch] font-mono text-base/7 text-pretty text-subtle sm:text-sm/6">
+                    Both round trips overlap with local preparation, so the phases do not add up to the end-to-end time.
+                  </p>
+                </div>
+
+                <div class="border-t border-white/10 px-4 py-6 sm:px-6 lg:border-t-0">
+                  <p class="font-mono text-sm/5 tracking-wide text-subtle uppercase sm:text-xs/5">Sizes, 32 distinct vaults</p>
+                  <dl class="mt-3 divide-y divide-white/10 text-base/6 sm:text-sm/6">
+                    <div class="flex justify-between gap-x-4 py-2.5">
+                      <dt class="font-medium text-neutral-200">Parent snapshot</dt>
+                      <dd class="text-right text-neutral-400 tabular-nums">1,300,369 bytes</dd>
+                    </div>
+                    <div class="flex justify-between gap-x-4 py-2.5">
+                      <dt class="font-medium text-neutral-200">Signed batch</dt>
+                      <dd class="text-right text-neutral-400 tabular-nums">18,811 bytes</dd>
+                    </div>
+                    <div class="flex justify-between gap-x-4 py-2.5">
+                      <dt class="font-medium text-neutral-200">Persisted receipt</dt>
+                      <dd class="text-right text-neutral-400 tabular-nums">93,244 bytes</dd>
+                    </div>
+                  </dl>
+                  <p class="mt-6 font-mono text-sm/5 tracking-wide text-subtle uppercase sm:text-xs/5">Host</p>
+                  <dl class="mt-3 divide-y divide-white/10 text-base/6 sm:text-sm/6">
+                    <div class="py-2.5">
+                      <dt class="font-medium text-neutral-200">Machine</dt>
+                      <dd class="mt-1 text-neutral-400">Apple M1 Max, 10 logical cores, 64 GiB</dd>
+                    </div>
+                    <div class="py-2.5">
+                      <dt class="font-medium text-neutral-200">Processes</dt>
+                      <dd class="mt-1 text-pretty text-neutral-400">Client, coordinator, Block-STM miner, and sequential validator on loopback</dd>
+                    </div>
+                    <div class="py-2.5">
+                      <dt class="font-medium text-neutral-200">Ledger</dt>
+                      <dd class="mt-1 text-neutral-400">SQLite in WAL mode with synchronous FULL</dd>
+                    </div>
+                  </dl>
+                </div>
+              </div>
+
+              <div class="flex gap-x-3 border-t border-white/10 px-4 py-4 text-base/7 sm:px-6 sm:text-sm/6">
+                <svg viewBox="0 0 16 16" aria-hidden="true" class="h-lh size-4 shrink-0 fill-subtle">
+                  <path
+                    fill-rule="evenodd"
+                    d="M15 8A7 7 0 1 1 1 8a7 7 0 0 1 14 0ZM9 5a1 1 0 1 1-2 0 1 1 0 0 1 2 0ZM6.75 8a.75.75 0 0 0 0 1.5h.75v1.75a.75.75 0 0 0 1.5 0v-2.5A.75.75 0 0 0 8.25 8h-1.5Z"
+                    clip-rule="evenodd"
+                  />
+                </svg>
+                <p class="font-mono text-pretty text-subtle italic">
+                  Medians of six fresh ledgers for 32 payments to distinct test vaults; the ticker also lists the smaller workloads. Each run
+                  was one batch on a shared host with a load average of 66.85, so these are not throughput figures.
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Problem -->
+        <section id="problem" class="scroll-mt-14 py-24 sm:py-32">
+          <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <h2 class="max-w-[40ch] text-3xl tracking-tight text-balance text-neutral-200">
+              A signature tells you what an agent authorized. <span class="block text-subtle">What actually happened?</span>
+            </h2>
+            <p class="mt-6 max-w-[56ch] font-mono text-base/7 text-pretty text-neutral-400">
+              Consider an agent that swaps one asset for another, then supplies the proceeds to a lending market. Its signature tells you which
+              transactions it authorized. To establish what the agent now owns, you also need the execution order, the pool price at the time of
+              the swap, the fees charged, and whether the lending deposit succeeded.
+            </p>
+            <p class="mt-4 max-w-[56ch] font-mono text-base/7 text-pretty text-neutral-400">
+              A developer who hands that work to an external operator needs a way to check the resulting balances and positions.
+            </p>
+
+            <div class="mt-16 grid gap-px overflow-hidden rounded-md border border-white/10 bg-white/10 bg-clip-padding sm:grid-cols-2">
+              <div class="bg-panel p-6 sm:p-8">
+                <svg fill="none" viewBox="0 0 24 24" stroke-width="1.5" aria-hidden="true" class="size-6 shrink-0 stroke-neutral-400">
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0 1 15.75 21H5.25A2.25 2.25 0 0 1 3 18.75V8.25A2.25 2.25 0 0 1 5.25 6H10"
+                  />
+                </svg>
+                <p class="mt-8 font-mono text-sm/5 tracking-wide text-subtle uppercase sm:text-xs/5">Covered by the signature</p>
+                <h3 class="mt-2 text-xl text-neutral-200">Signed by the agent</h3>
+                <ol role="list" class="mt-6 grid gap-y-3 font-mono text-base/7 sm:text-sm/6">
+                  <li class="flex gap-x-4"><span class="w-4 shrink-0 text-subtle">1</span><span class="text-neutral-300">Swap one asset for another</span></li>
+                  <li class="flex gap-x-4">
+                    <span class="w-4 shrink-0 text-subtle">2</span><span class="text-neutral-300">Supply the proceeds to a lending market</span>
+                  </li>
+                </ol>
+              </div>
+              <div class="bg-panel p-6 sm:p-8">
+                <svg fill="none" viewBox="0 0 24 24" stroke-width="1.5" aria-hidden="true" class="size-6 shrink-0 stroke-neutral-400">
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    d="M3.98 8.223A10.477 10.477 0 0 0 1.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.451 10.451 0 0 1 12 4.5c4.756 0 8.773 3.162 10.065 7.498a10.522 10.522 0 0 1-4.293 5.774M6.228 6.228 3 3m3.228 3.228 3.65 3.65m7.894 7.894L21 21m-3.228-3.228-3.65-3.65m0 0a3 3 0 1 0-4.243-4.243m4.242 4.242L9.88 9.88"
+                  />
+                </svg>
+                <p class="mt-8 font-mono text-sm/5 tracking-wide text-subtle uppercase sm:text-xs/5">Outside the signature</p>
+                <h3 class="mt-2 text-xl text-neutral-200">Needed to establish what it now owns</h3>
+                <ol role="list" class="mt-6 grid gap-y-3 font-mono text-base/7 sm:text-sm/6">
+                  <li class="flex gap-x-4"><span class="w-4 shrink-0 text-subtle">a</span><span class="text-neutral-300">The execution order</span></li>
+                  <li class="flex gap-x-4">
+                    <span class="w-4 shrink-0 text-subtle">b</span><span class="text-neutral-300">The pool price at the time of the swap</span>
+                  </li>
+                  <li class="flex gap-x-4"><span class="w-4 shrink-0 text-subtle">c</span><span class="text-neutral-300">The fees charged</span></li>
+                  <li class="flex gap-x-4">
+                    <span class="w-4 shrink-0 text-subtle">d</span><span class="text-neutral-300">Whether the lending deposit succeeded</span>
+                  </li>
+                </ol>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- How it works -->
+        <section id="how-it-works" class="relative isolate scroll-mt-14 border-t border-white/10 py-24 sm:py-32">
+          <div aria-hidden="true" class="dot-grid pointer-events-none absolute inset-0 -z-10 mask-radial-[60%_50%] mask-radial-at-top-right mask-radial-from-0% mask-radial-to-100%"></div>
+          <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <h2 class="max-w-[40ch] text-3xl tracking-tight text-balance text-neutral-200">How it works</h2>
+            <p class="mt-6 max-w-[56ch] font-mono text-base/7 text-pretty text-neutral-400">
+              Ranvier will give developers a shared execution layer where they can deploy Move applications and independently verify what those
+              applications did. Agent payments are the first working application.
+            </p>
+
+            <dl class="mt-16 grid gap-px overflow-hidden rounded-md border border-white/10 bg-white/10 bg-clip-padding sm:grid-cols-2 lg:grid-cols-4">
+              <div class="bg-panel p-6 sm:p-8">
+                <dt>
+                  <svg fill="none" viewBox="0 0 24 24" stroke-width="1.5" aria-hidden="true" class="size-6 shrink-0 stroke-neutral-400">
+                    <path
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      d="M10.125 2.25h-4.5c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125v-9M10.125 2.25h.375a9 9 0 0 1 9 9v.375M10.125 2.25A3.375 3.375 0 0 1 13.5 5.625v1.5c0 .621.504 1.125 1.125 1.125h1.5a3.375 3.375 0 0 1 3.375 3.375M9 15l2.25 2.25L15 12"
+                    />
+                  </svg>
+                  <p class="mt-8 font-mono text-sm/5 tracking-wide text-subtle uppercase sm:text-xs/5">Developer</p>
+                  <p class="mt-2 text-xl text-neutral-200">Submits</p>
+                </dt>
+                <dd class="mt-3 font-mono text-base/7 text-pretty text-neutral-400 sm:text-sm/6">A developer submits signed transactions.</dd>
+              </div>
+              <div class="bg-panel p-6 sm:p-8">
+                <dt>
+                  <svg fill="none" viewBox="0 0 24 24" stroke-width="1.5" aria-hidden="true" class="size-6 shrink-0 stroke-neutral-400">
+                    <path
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      d="M8.25 3v1.5M4.5 8.25H3m18 0h-1.5M4.5 12H3m18 0h-1.5m-15 3.75H3m18 0h-1.5M8.25 19.5V21M12 3v1.5m0 15V21m3.75-18v1.5m0 15V21m-9-1.5h10.5a2.25 2.25 0 0 0 2.25-2.25V6.75a2.25 2.25 0 0 0-2.25-2.25H6.75A2.25 2.25 0 0 0 4.5 6.75v10.5a2.25 2.25 0 0 0 2.25 2.25Zm.75-12h9v9h-9v-9Z"
+                    />
+                  </svg>
+                  <p class="mt-8 font-mono text-sm/5 tracking-wide text-subtle uppercase sm:text-xs/5">Miner</p>
+                  <p class="mt-2 text-xl text-neutral-200">Executes</p>
+                </dt>
+                <dd class="mt-3 font-mono text-base/7 text-pretty text-neutral-400 sm:text-sm/6">
+                  A miner executes them in parallel with Block-STM.
+                </dd>
+              </div>
+              <div class="bg-panel p-6 sm:p-8">
+                <dt>
+                  <svg fill="none" viewBox="0 0 24 24" stroke-width="1.5" aria-hidden="true" class="size-6 shrink-0 stroke-neutral-400">
+                    <path
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99"
+                    />
+                  </svg>
+                  <p class="mt-8 font-mono text-sm/5 tracking-wide text-subtle uppercase sm:text-xs/5">Validator</p>
+                  <p class="mt-2 text-xl text-neutral-200">Replays</p>
+                </dt>
+                <dd class="mt-3 font-mono text-base/7 text-pretty text-neutral-400 sm:text-sm/6">
+                  A validator starts from the same prior state and replays the transactions, and the coordinator checks that both outputs match.
+                </dd>
+              </div>
+              <div class="bg-panel p-6 sm:p-8">
+                <dt>
+                  <svg fill="none" viewBox="0 0 24 24" stroke-width="1.5" aria-hidden="true" class="size-6 shrink-0 stroke-neutral-400">
+                    <path
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      d="m9 14.25 6-6m4.5-3.493V21.75l-3.75-1.5-3.75 1.5-3.75-1.5-3.75 1.5V4.757c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0 1 11.186 0c1.1.128 1.907 1.077 1.907 2.185ZM9.75 9h.008v.008H9.75V9Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm4.125 4.5h.008v.008h-.008V13.5Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Z"
+                    />
+                  </svg>
+                  <p class="mt-8 font-mono text-sm/5 tracking-wide text-subtle uppercase sm:text-xs/5">Application</p>
+                  <p class="mt-2 text-xl text-neutral-200">Receives a receipt</p>
+                </dt>
+                <dd class="mt-3 font-mono text-base/7 text-pretty text-neutral-400 sm:text-sm/6">
+                  The application receives a receipt showing which transactions succeeded and how its state changed.
+                </dd>
+              </div>
+            </dl>
+
+            <div class="mt-6 grid gap-6 rounded-md border border-white/10 bg-panel p-6 sm:p-10 lg:grid-cols-2 lg:items-center">
+              <div>
+                <h3 class="max-w-[40ch] text-2xl tracking-tight text-balance text-neutral-200">A batch commits only when three executions of it agree</h3>
+                <p class="mt-4 max-w-[56ch] font-mono text-base/7 text-pretty text-neutral-400 sm:text-sm/6">
+                  The coordinator sends one pinned snapshot and the same batch to the miner and the validator, and prepares the batch itself from
+                  that snapshot. Before it commits, it checks four values against both signed results. It accepts no remote write set.
+                </p>
+              </div>
+              <div class="overflow-hidden rounded-sm border border-white/10 bg-well">
+                <p class="px-5 py-4 text-base/6 text-neutral-200 sm:text-sm/6">Compared before every commit</p>
+                <ol role="list" class="divide-y divide-white/10 border-t border-white/10 font-mono text-base/7 sm:text-sm/6">
+                  <li class="flex items-center gap-x-4 px-5 py-3">
+                    <span aria-hidden="true" class="size-1.5 shrink-0 bg-neutral-300"></span><span class="text-subtle">1</span
+                    ><span class="text-neutral-200">Native output bytes</span>
+                  </li>
+                  <li class="flex items-center gap-x-4 px-5 py-3">
+                    <span aria-hidden="true" class="size-1.5 shrink-0 bg-neutral-300"></span><span class="text-subtle">2</span
+                    ><span class="text-neutral-200">Batch digest</span>
+                  </li>
+                  <li class="flex items-center gap-x-4 px-5 py-3">
+                    <span aria-hidden="true" class="size-1.5 shrink-0 bg-neutral-300"></span><span class="text-subtle">3</span
+                    ><span class="text-neutral-200">Output digest</span>
+                  </li>
+                  <li class="flex items-center gap-x-4 px-5 py-3">
+                    <span aria-hidden="true" class="size-1.5 shrink-0 bg-neutral-300"></span><span class="text-subtle">4</span
+                    ><span class="text-neutral-200">Final state root</span>
+                  </li>
+                </ol>
+              </div>
+            </div>
+
+            <div class="mt-6 overflow-hidden rounded-md border border-white/10 bg-panel">
+              <div
+                aria-hidden="true"
+                class="grid grid-cols-[18rem_1fr_9rem] gap-x-6 border-b border-white/10 px-6 py-3 font-mono text-xs/5 tracking-wide text-subtle uppercase max-lg:hidden"
+              >
+                <p>Component</p>
+                <p>Responsibility</p>
+                <p>Status</p>
+              </div>
+              <ul role="list" class="divide-y divide-white/10">
+                <li class="grid gap-4 px-4 py-5 sm:px-6 lg:grid-cols-[18rem_1fr_9rem] lg:gap-x-6">
+                  <div class="flex items-start gap-x-4">
+                    <img
+                      src="assets/logos/move.webp"
+                      alt=""
+                      width="96"
+                      height="96"
+                      class="size-10 shrink-0 rounded-sm outline-1 -outline-offset-1 outline-white/10"
+                    />
+                    <div class="min-w-0">
+                      <p class="text-base/6 text-neutral-200">Move runtime</p>
+                      <p class="mt-0.5 font-mono text-sm/5 text-subtle">Aptos Move VM at a pinned revision</p>
+                    </div>
+                  </div>
+                  <p class="font-mono text-base/7 text-pretty text-neutral-400 sm:text-sm/6">
+                    Executes signed transactions against a known starting state. The payment vault runs on it today; the swap and lending ports run
+                    only in local Move tests so far.
+                  </p>
+                  <p class="font-mono text-sm/5 sm:text-xs/5">
+                    <span class="inline-flex rounded-sm bg-neutral-200 px-1.5 py-0.5 tracking-wide text-neutral-950 uppercase">On main</span>
+                  </p>
+                </li>
+                <li class="grid gap-4 px-4 py-5 sm:px-6 lg:grid-cols-[18rem_1fr_9rem] lg:gap-x-6">
+                  <div class="flex items-start gap-x-4">
+                    <img
+                      src="assets/logos/aptos.webp"
+                      alt=""
+                      width="96"
+                      height="96"
+                      class="size-10 shrink-0 rounded-sm outline-1 -outline-offset-1 outline-white/10"
+                    />
+                    <div class="min-w-0">
+                      <p class="text-base/6 text-neutral-200">Parallel miner</p>
+                      <p class="mt-0.5 font-mono text-sm/5 text-subtle">Block-STM, the Aptos parallel executor</p>
+                    </div>
+                  </div>
+                  <p class="font-mono text-base/7 text-pretty text-neutral-400 sm:text-sm/6">
+                    Executes a batch across multiple cores while preserving the result defined by the transaction order.
+                  </p>
+                  <p class="font-mono text-sm/5 sm:text-xs/5">
+                    <span class="inline-flex rounded-sm bg-neutral-200 px-1.5 py-0.5 tracking-wide text-neutral-950 uppercase">On main</span>
+                  </p>
+                </li>
+                <li class="grid gap-4 px-4 py-5 sm:px-6 lg:grid-cols-[18rem_1fr_9rem] lg:gap-x-6">
+                  <div class="flex items-start gap-x-4">
+                    <img
+                      src="assets/logos/aptos.webp"
+                      alt=""
+                      width="96"
+                      height="96"
+                      class="size-10 shrink-0 rounded-sm outline-1 -outline-offset-1 outline-white/10"
+                    />
+                    <div class="min-w-0">
+                      <p class="text-base/6 text-neutral-200">Independent validator</p>
+                      <p class="mt-0.5 font-mono text-sm/5 text-subtle">Same pinned VM, one worker</p>
+                    </div>
+                  </div>
+                  <p class="font-mono text-base/7 text-pretty text-neutral-400 sm:text-sm/6">
+                    Replays the same batch sequentially and returns its own signed outputs and final state root. It never receives the miner’s
+                    result.
+                  </p>
+                  <p class="font-mono text-sm/5 sm:text-xs/5">
+                    <span class="inline-flex rounded-sm bg-neutral-200 px-1.5 py-0.5 tracking-wide text-neutral-950 uppercase">On main</span>
+                  </p>
+                </li>
+                <li class="grid gap-4 px-4 py-5 sm:px-6 lg:grid-cols-[18rem_1fr_9rem] lg:gap-x-6">
+                  <div class="flex items-start gap-x-4">
+                    <img
+                      src="assets/logos/sqlite.webp"
+                      alt=""
+                      width="96"
+                      height="96"
+                      class="size-10 shrink-0 rounded-sm outline-1 -outline-offset-1 outline-white/10"
+                    />
+                    <div class="min-w-0">
+                      <p class="text-base/6 text-neutral-200">Coordinator and ledger</p>
+                      <p class="mt-0.5 font-mono text-sm/5 text-subtle">SQLite in WAL mode, synchronous FULL</p>
+                    </div>
+                  </div>
+                  <p class="font-mono text-base/7 text-pretty text-neutral-400 sm:text-sm/6">
+                    Compares the miner, validator, and local results, then commits state, inputs, outputs, receipt, and head in one SQLite
+                    transaction.
+                  </p>
+                  <p class="font-mono text-sm/5 sm:text-xs/5">
+                    <span class="inline-flex rounded-sm bg-neutral-200 px-1.5 py-0.5 tracking-wide text-neutral-950 uppercase">On main</span>
+                  </p>
+                </li>
+                <li class="grid gap-4 px-4 py-5 sm:px-6 lg:grid-cols-[18rem_1fr_9rem] lg:gap-x-6">
+                  <div class="flex items-start gap-x-4">
+                    <img
+                      src="assets/logos/succinct.webp"
+                      alt=""
+                      width="96"
+                      height="96"
+                      class="size-10 shrink-0 rounded-sm outline-1 -outline-offset-1 outline-white/10"
+                    />
+                    <div class="min-w-0">
+                      <p class="text-base/6 text-neutral-200">Proof and settlement</p>
+                      <p class="mt-0.5 font-mono text-sm/5 text-subtle">SP1 6.10.0, Groth16, Subtensor EVM</p>
+                    </div>
+                  </div>
+                  <p class="font-mono text-base/7 text-pretty text-neutral-400 sm:text-sm/6">
+                    One local SP1 proof of a fixed payment window exists. The execution service does not produce proofs yet, and the settlement
+                    contract has run only on a private chain.
+                  </p>
+                  <p class="font-mono text-sm/5 sm:text-xs/5">
+                    <span class="inline-flex rounded-sm px-1.5 py-0.5 tracking-wide text-neutral-300 uppercase ring-1 ring-white/20 ring-inset"
+                      >Prototype</span
+                    >
+                  </p>
+                </li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <!-- Results -->
+        <section id="results" class="scroll-mt-14 border-t border-white/10 py-24 sm:py-32">
+          <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <h2 class="max-w-[40ch] text-3xl tracking-tight text-balance text-neutral-200">What works today</h2>
+            <p class="mt-6 max-w-[56ch] font-mono text-base/7 text-pretty text-neutral-400">
+              Payment execution runs locally, and a private Subtensor runtime verified a payment proof. Each result below comes from a separate
+              local or private-chain experiment.
+            </p>
+
+            <div class="mt-16 grid rounded-md border border-white/10 bg-panel max-lg:divide-y max-lg:divide-white/10 lg:grid-cols-3 lg:divide-x lg:divide-white/10">
+              <div class="relative px-6 pt-10 pb-8 sm:px-8">
+                <p
+                  class="absolute -top-3 left-6 rounded-sm bg-panel px-1.5 py-0.5 font-mono text-sm/5 tracking-wide text-neutral-300 uppercase ring-1 ring-white/20 ring-inset sm:left-8 sm:text-xs/5"
+                >
+                  Local CPU
+                </p>
+                <p class="font-mono text-sm/5 tracking-wide text-subtle uppercase sm:text-xs/5">Groth16 proof</p>
+                <p class="mt-2 text-4xl tracking-tight text-neutral-200">356 <span class="text-subtle">bytes</span></p>
+                <div class="mt-3 flex gap-x-2 font-mono text-base/7 text-neutral-300 italic sm:text-sm/6">
+                  <svg viewBox="0 0 16 16" aria-hidden="true" class="h-lh size-4 shrink-0 fill-neutral-400">
+                    <path
+                      fill-rule="evenodd"
+                      d="M12.416 3.376a.75.75 0 0 1 .208 1.04l-5 7.5a.75.75 0 0 1-1.154.114l-3-3a.75.75 0 0 1 1.06-1.06l2.353 2.353 4.493-6.74a.75.75 0 0 1 1.04-.207Z"
+                      clip-rule="evenodd"
+                    />
+                  </svg>
+                  <p>873 bytes of public values</p>
+                </div>
+                <p class="mt-6 font-mono text-base/7 text-pretty text-neutral-400 sm:text-sm/6">
+                  SP1 6.10.0 proved a fixed two-transaction payment window, one payment and one kept abort, on a local CPU in 3,311.3 seconds. The
+                  peak sampled resident set was 42.0 GB.
+                </p>
+              </div>
+              <div class="relative px-6 pt-10 pb-8 sm:px-8">
+                <p
+                  class="absolute -top-3 left-6 rounded-sm bg-panel px-1.5 py-0.5 font-mono text-sm/5 tracking-wide text-neutral-300 uppercase ring-1 ring-white/20 ring-inset sm:left-8 sm:text-xs/5"
+                >
+                  Private chain
+                </p>
+                <p class="font-mono text-sm/5 tracking-wide text-subtle uppercase sm:text-xs/5">Verifier transaction</p>
+                <p class="mt-2 text-4xl tracking-tight text-neutral-200">255,117 <span class="text-subtle">gas</span></p>
+                <div class="mt-3 flex gap-x-2 font-mono text-base/7 text-neutral-300 italic sm:text-sm/6">
+                  <svg viewBox="0 0 16 16" aria-hidden="true" class="h-lh size-4 shrink-0 fill-neutral-400">
+                    <path
+                      fill-rule="evenodd"
+                      d="M12.416 3.376a.75.75 0 0 1 .208 1.04l-5 7.5a.75.75 0 0 1-1.154.114l-3-3a.75.75 0 0 1 1.06-1.06l2.353 2.353 4.493-6.74a.75.75 0 0 1 1.04-.207Z"
+                      clip-rule="evenodd"
+                    />
+                  </svg>
+                  <p>Altered inputs reverted</p>
+                </div>
+                <p class="mt-6 font-mono text-base/7 text-pretty text-neutral-400 sm:text-sm/6">
+                  The adapted SP1 verifier accepted the proof on an isolated private Subtensor chain and rejected altered public values and an altered
+                  proof. The publication and predecessor were synthetic, and nothing was settled or paid.
+                </p>
+              </div>
+              <div class="relative px-6 pt-10 pb-8 sm:px-8">
+                <p
+                  class="absolute -top-3 left-6 rounded-sm bg-panel px-1.5 py-0.5 font-mono text-sm/5 tracking-wide text-neutral-300 uppercase ring-1 ring-white/20 ring-inset sm:left-8 sm:text-xs/5"
+                >
+                  Execution only
+                </p>
+                <p class="font-mono text-sm/5 tracking-wide text-subtle uppercase sm:text-xs/5">Guest execution</p>
+                <p class="mt-2 text-4xl tracking-tight text-neutral-200">38.6M <span class="text-subtle">steps</span></p>
+                <div class="mt-3 flex gap-x-2 font-mono text-base/7 text-neutral-300 italic sm:text-sm/6">
+                  <svg viewBox="0 0 16 16" aria-hidden="true" class="h-lh size-4 shrink-0 fill-neutral-400">
+                    <path
+                      fill-rule="evenodd"
+                      d="M12.416 3.376a.75.75 0 0 1 .208 1.04l-5 7.5a.75.75 0 0 1-1.154.114l-3-3a.75.75 0 0 1 1.06-1.06l2.353 2.353 4.493-6.74a.75.75 0 0 1 1.04-.207Z"
+                      clip-rule="evenodd"
+                    />
+                  </svg>
+                  <p>Down from 734.2M</p>
+                </div>
+                <p class="mt-6 font-mono text-base/7 text-pretty text-neutral-400 sm:text-sm/6">
+                  Eleven guest changes cut the RV64 steps of the same payment window. Steps count the instructions SP1 executes in the guest; they are
+                  not proof time.
+                </p>
+              </div>
+            </div>
+
+            <div class="mt-6 flex gap-x-3 rounded-md border border-white/10 bg-panel px-5 py-4 text-base/7 sm:text-sm/6">
+              <svg viewBox="0 0 16 16" aria-hidden="true" class="h-lh size-4 shrink-0 fill-neutral-300">
+                <path
+                  fill-rule="evenodd"
+                  d="M15 8A7 7 0 1 1 1 8a7 7 0 0 1 14 0ZM9 5a1 1 0 1 1-2 0 1 1 0 0 1 2 0ZM6.75 8a.75.75 0 0 0 0 1.5h.75v1.75a.75.75 0 0 0 1.5 0v-2.5A.75.75 0 0 0 8.25 8h-1.5Z"
+                  clip-rule="evenodd"
+                />
+              </svg>
+              <p class="font-mono text-pretty text-neutral-400">
+                <span class="text-neutral-200">Scope:</span> nothing on this page has been deployed on a public chain, and the settlement contract has
+                not yet accepted a real proof.
+              </p>
+            </div>
+
+            <div class="mt-24">
+              <h3 class="max-w-[40ch] text-2xl tracking-tight text-balance text-neutral-200">Pipeline status</h3>
+              <p class="mt-4 max-w-[56ch] font-mono text-base/7 text-pretty text-neutral-400">
+                Steps 1 to 4 run on main. Steps 5 to 9 exist as separate parts that are not yet connected to each other or to steps 1 to 4.
+              </p>
+              <ol role="list" class="mt-8 divide-y divide-white/10 rounded-md border border-white/10 bg-panel">
+                <li class="grid grid-cols-[2rem_1fr] gap-x-3 gap-y-2 px-4 py-4 sm:px-6 lg:grid-cols-[2rem_13rem_9rem_1fr] lg:items-baseline lg:gap-x-6">
+                  <p class="font-mono text-base/7 text-subtle tabular-nums sm:text-sm/6">1</p>
+                  <p class="text-base/7 text-neutral-200 sm:text-sm/6">Submit</p>
+                  <p class="col-start-2 font-mono text-sm/5 sm:text-xs/5 lg:col-start-auto">
+                    <span class="inline-flex rounded-sm bg-neutral-200 px-1.5 py-0.5 tracking-wide text-neutral-950 uppercase">On main</span>
+                  </p>
+                  <p class="col-start-2 font-mono text-base/7 text-pretty text-neutral-400 sm:text-sm/6 lg:col-start-auto">
+                    One configured client key signs the request key, the expected head, and the ordered batch, and posts it over plaintext loopback.
+                  </p>
+                </li>
+                <li class="grid grid-cols-[2rem_1fr] gap-x-3 gap-y-2 px-4 py-4 sm:px-6 lg:grid-cols-[2rem_13rem_9rem_1fr] lg:items-baseline lg:gap-x-6">
+                  <p class="font-mono text-base/7 text-subtle tabular-nums sm:text-sm/6">2</p>
+                  <p class="text-base/7 text-neutral-200 sm:text-sm/6">Order</p>
+                  <p class="col-start-2 font-mono text-sm/5 sm:text-xs/5 lg:col-start-auto">
+                    <span class="inline-flex rounded-sm bg-neutral-200 px-1.5 py-0.5 tracking-wide text-neutral-950 uppercase">On main</span>
+                  </p>
+                  <p class="col-start-2 font-mono text-base/7 text-pretty text-neutral-400 sm:text-sm/6 lg:col-start-auto">
+                    The submitter orders the batch, and the coordinator sets the head with a compare-and-swap.
+                  </p>
+                </li>
+                <li class="grid grid-cols-[2rem_1fr] gap-x-3 gap-y-2 px-4 py-4 sm:px-6 lg:grid-cols-[2rem_13rem_9rem_1fr] lg:items-baseline lg:gap-x-6">
+                  <p class="font-mono text-base/7 text-subtle tabular-nums sm:text-sm/6">3</p>
+                  <p class="text-base/7 text-neutral-200 sm:text-sm/6">Execute and compare</p>
+                  <p class="col-start-2 font-mono text-sm/5 sm:text-xs/5 lg:col-start-auto">
+                    <span class="inline-flex rounded-sm bg-neutral-200 px-1.5 py-0.5 tracking-wide text-neutral-950 uppercase">On main</span>
+                  </p>
+                  <p class="col-start-2 font-mono text-base/7 text-pretty text-neutral-400 sm:text-sm/6 lg:col-start-auto">
+                    The miner, validator, and coordinator run the batch, and the coordinator compares bytes, digests, and root.
+                  </p>
+                </li>
+                <li class="grid grid-cols-[2rem_1fr] gap-x-3 gap-y-2 px-4 py-4 sm:px-6 lg:grid-cols-[2rem_13rem_9rem_1fr] lg:items-baseline lg:gap-x-6">
+                  <p class="font-mono text-base/7 text-subtle tabular-nums sm:text-sm/6">4</p>
+                  <p class="text-base/7 text-neutral-200 sm:text-sm/6">Commit</p>
+                  <p class="col-start-2 font-mono text-sm/5 sm:text-xs/5 lg:col-start-auto">
+                    <span class="inline-flex rounded-sm bg-neutral-200 px-1.5 py-0.5 tracking-wide text-neutral-950 uppercase">On main</span>
+                  </p>
+                  <p class="col-start-2 font-mono text-base/7 text-pretty text-neutral-400 sm:text-sm/6 lg:col-start-auto">
+                    State, inputs, outputs, receipt, and head commit in one SQLite transaction.
+                  </p>
+                </li>
+                <li class="grid grid-cols-[2rem_1fr] gap-x-3 gap-y-2 px-4 py-4 sm:px-6 lg:grid-cols-[2rem_13rem_9rem_1fr] lg:items-baseline lg:gap-x-6">
+                  <p class="font-mono text-base/7 text-subtle tabular-nums sm:text-sm/6">5</p>
+                  <p class="text-base/7 text-neutral-200 sm:text-sm/6">Witness</p>
+                  <p class="col-start-2 font-mono text-sm/5 sm:text-xs/5 lg:col-start-auto">
+                    <span class="inline-flex rounded-sm px-1.5 py-0.5 tracking-wide text-neutral-300 uppercase ring-1 ring-white/20 ring-inset">Partial</span>
+                  </p>
+                  <p class="col-start-2 font-mono text-base/7 text-pretty text-neutral-400 sm:text-sm/6 lg:col-start-auto">
+                    Host programs capture sparse state witnesses for pinned test fixtures; capture from the ledger is in draft.
+                  </p>
+                </li>
+                <li class="grid grid-cols-[2rem_1fr] gap-x-3 gap-y-2 px-4 py-4 sm:px-6 lg:grid-cols-[2rem_13rem_9rem_1fr] lg:items-baseline lg:gap-x-6">
+                  <p class="font-mono text-base/7 text-subtle tabular-nums sm:text-sm/6">6</p>
+                  <p class="text-base/7 text-neutral-200 sm:text-sm/6">Guest execution</p>
+                  <p class="col-start-2 font-mono text-sm/5 sm:text-xs/5 lg:col-start-auto">
+                    <span class="inline-flex rounded-sm px-1.5 py-0.5 tracking-wide text-neutral-300 uppercase ring-1 ring-white/20 ring-inset">Partial</span>
+                  </p>
+                  <p class="col-start-2 font-mono text-base/7 text-pretty text-neutral-400 sm:text-sm/6 lg:col-start-auto">
+                    The payment guest covers one fixed two-transaction window without deposits or withdrawals.
+                  </p>
+                </li>
+                <li class="grid grid-cols-[2rem_1fr] gap-x-3 gap-y-2 px-4 py-4 sm:px-6 lg:grid-cols-[2rem_13rem_9rem_1fr] lg:items-baseline lg:gap-x-6">
+                  <p class="font-mono text-base/7 text-subtle tabular-nums sm:text-sm/6">7</p>
+                  <p class="text-base/7 text-neutral-200 sm:text-sm/6">Groth16 proof</p>
+                  <p class="col-start-2 font-mono text-sm/5 sm:text-xs/5 lg:col-start-auto">
+                    <span class="inline-flex rounded-sm px-1.5 py-0.5 tracking-wide text-neutral-300 uppercase ring-1 ring-white/20 ring-inset"
+                      >One local run</span
+                    >
+                  </p>
+                  <p class="col-start-2 font-mono text-base/7 text-pretty text-neutral-400 sm:text-sm/6 lg:col-start-auto">
+                    One proof of the payment guest exists, with a synthetic publication and predecessor.
+                  </p>
+                </li>
+                <li class="grid grid-cols-[2rem_1fr] gap-x-3 gap-y-2 px-4 py-4 sm:px-6 lg:grid-cols-[2rem_13rem_9rem_1fr] lg:items-baseline lg:gap-x-6">
+                  <p class="font-mono text-base/7 text-subtle tabular-nums sm:text-sm/6">8</p>
+                  <p class="text-base/7 text-neutral-200 sm:text-sm/6">L1 verification</p>
+                  <p class="col-start-2 font-mono text-sm/5 sm:text-xs/5 lg:col-start-auto">
+                    <span class="inline-flex rounded-sm px-1.5 py-0.5 tracking-wide text-neutral-300 uppercase ring-1 ring-white/20 ring-inset"
+                      >Verifier only</span
+                    >
+                  </p>
+                  <p class="col-start-2 font-mono text-base/7 text-pretty text-neutral-400 sm:text-sm/6 lg:col-start-auto">
+                    The adapted verifier accepted that proof on an isolated private Subtensor chain.
+                  </p>
+                </li>
+                <li class="grid grid-cols-[2rem_1fr] gap-x-3 gap-y-2 px-4 py-4 sm:px-6 lg:grid-cols-[2rem_13rem_9rem_1fr] lg:items-baseline lg:gap-x-6">
+                  <p class="font-mono text-base/7 text-subtle tabular-nums sm:text-sm/6">9</p>
+                  <p class="text-base/7 text-neutral-200 sm:text-sm/6">Withdrawal payout</p>
+                  <p class="col-start-2 font-mono text-sm/5 sm:text-xs/5 lg:col-start-auto">
+                    <span class="inline-flex rounded-sm px-1.5 py-0.5 tracking-wide text-neutral-300 uppercase ring-1 ring-white/20 ring-inset"
+                      >Code and tests</span
+                    >
+                  </p>
+                  <p class="col-start-2 font-mono text-base/7 text-pretty text-neutral-400 sm:text-sm/6 lg:col-start-auto">
+                    The claim path is on main with negative tests only; no withdrawal has been paid.
+                  </p>
+                </li>
+              </ol>
+              <p class="mt-4 max-w-[56ch] font-mono text-base/7 text-pretty text-subtle sm:text-sm/6">
+                Steps 1 to 4 and steps 5 to 7 run on two different local test states, so no single transaction has gone through all nine steps yet.
+              </p>
+            </div>
+
+            <div class="mt-24 rounded-md border border-white/10 bg-panel">
+              <div class="border-b border-white/10 px-4 py-6 sm:px-6">
+                <h3 class="max-w-[40ch] text-2xl tracking-tight text-balance text-neutral-200">
+                  Eleven guest changes cut the payment window from 734.2M to 38.6M RV64 steps
+                </h3>
+                <p class="mt-3 max-w-[56ch] font-mono text-base/7 text-pretty text-neutral-400 sm:text-sm/6">
+                  Each bar is the cumulative count after one change. The window is one payment and one kept over-budget abort.
+                </p>
+              </div>
+              <dl class="grid gap-y-4 px-4 py-6 sm:gap-y-3 sm:px-6" data-reveal>
+                <div
+                  class="group rounded-sm focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-white/40 sm:grid sm:grid-cols-[18rem_1fr] sm:items-center sm:gap-x-4"
+                  tabindex="0"
+                  data-tip
+                  data-value="734.2M steps"
+                  data-note="Starting point"
+                >
+                  <dt class="text-base/6 text-neutral-300 sm:text-sm/6">Rebuilt baseline<span class="sr-only">, Starting point</span></dt>
+                  <dd class="mt-1.5 flex items-center gap-x-3 sm:mt-0">
+                    <div aria-hidden="true" class="h-2.5 min-w-0 flex-1">
+                      <div data-bar class="grow-x h-full w-full rounded-r-sm bg-neutral-500 group-hover:bg-neutral-400"></div>
+                    </div>
+                    <p class="w-16 shrink-0 text-right text-base/6 text-neutral-400 tabular-nums sm:text-sm/6">734.2M</p>
+                  </dd>
+                </div>
+                <div
+                  class="group rounded-sm focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-white/40 sm:grid sm:grid-cols-[18rem_1fr] sm:items-center sm:gap-x-4"
+                  tabindex="0"
+                  data-tip
+                  data-value="227.0M steps"
+                  data-note="507.2M fewer than the step before (69.1%)"
+                >
+                  <dt class="text-base/6 text-neutral-300 sm:text-sm/6">Direct authenticated reads<span class="sr-only">, 507.2M fewer than the step before (69.1%)</span></dt>
+                  <dd class="mt-1.5 flex items-center gap-x-3 sm:mt-0">
+                    <div aria-hidden="true" class="h-2.5 min-w-0 flex-1">
+                      <div data-bar class="grow-x h-full w-[30.92%] rounded-r-sm bg-neutral-500 group-hover:bg-neutral-400"></div>
+                    </div>
+                    <p class="w-16 shrink-0 text-right text-base/6 text-neutral-400 tabular-nums sm:text-sm/6">227.0M</p>
+                  </dd>
+                </div>
+                <div
+                  class="group rounded-sm focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-white/40 sm:grid sm:grid-cols-[18rem_1fr] sm:items-center sm:gap-x-4"
+                  tabindex="0"
+                  data-tip
+                  data-value="102.2M steps"
+                  data-note="124.8M fewer than the step before (55.0%)"
+                >
+                  <dt class="text-base/6 text-neutral-300 sm:text-sm/6">Verified-module cache warm-up<span class="sr-only">, 124.8M fewer than the step before (55.0%)</span></dt>
+                  <dd class="mt-1.5 flex items-center gap-x-3 sm:mt-0">
+                    <div aria-hidden="true" class="h-2.5 min-w-0 flex-1">
+                      <div data-bar class="grow-x h-full w-[13.92%] rounded-r-sm bg-neutral-500 group-hover:bg-neutral-400"></div>
+                    </div>
+                    <p class="w-16 shrink-0 text-right text-base/6 text-neutral-400 tabular-nums sm:text-sm/6">102.2M</p>
+                  </dd>
+                </div>
+                <div
+                  class="group rounded-sm focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-white/40 sm:grid sm:grid-cols-[18rem_1fr] sm:items-center sm:gap-x-4"
+                  tabindex="0"
+                  data-tip
+                  data-value="73.2M steps"
+                  data-note="29.0M fewer than the step before (28.4%)"
+                >
+                  <dt class="text-base/6 text-neutral-300 sm:text-sm/6">SP1 Keccak precompile<span class="sr-only">, 29.0M fewer than the step before (28.4%)</span></dt>
+                  <dd class="mt-1.5 flex items-center gap-x-3 sm:mt-0">
+                    <div aria-hidden="true" class="h-2.5 min-w-0 flex-1">
+                      <div data-bar class="grow-x h-full w-[9.97%] rounded-r-sm bg-neutral-500 group-hover:bg-neutral-400"></div>
+                    </div>
+                    <p class="w-16 shrink-0 text-right text-base/6 text-neutral-400 tabular-nums sm:text-sm/6">73.2M</p>
+                  </dd>
+                </div>
+                <div
+                  class="group rounded-sm focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-white/40 sm:grid sm:grid-cols-[18rem_1fr] sm:items-center sm:gap-x-4"
+                  tabindex="0"
+                  data-tip
+                  data-value="55.3M steps"
+                  data-note="17.9M fewer than the step before (24.5%)"
+                >
+                  <dt class="text-base/6 text-neutral-300 sm:text-sm/6">Bump allocator<span class="sr-only">, 17.9M fewer than the step before (24.5%)</span></dt>
+                  <dd class="mt-1.5 flex items-center gap-x-3 sm:mt-0">
+                    <div aria-hidden="true" class="h-2.5 min-w-0 flex-1">
+                      <div data-bar class="grow-x h-full w-[7.53%] rounded-r-sm bg-neutral-500 group-hover:bg-neutral-400"></div>
+                    </div>
+                    <p class="w-16 shrink-0 text-right text-base/6 text-neutral-400 tabular-nums sm:text-sm/6">55.3M</p>
+                  </dd>
+                </div>
+                <div
+                  class="group rounded-sm focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-white/40 sm:grid sm:grid-cols-[18rem_1fr] sm:items-center sm:gap-x-4"
+                  tabindex="0"
+                  data-tip
+                  data-value="47.7M steps"
+                  data-note="7.6M fewer than the step before (13.7%)"
+                >
+                  <dt class="text-base/6 text-neutral-300 sm:text-sm/6">SP1 Ed25519 path<span class="sr-only">, 7.6M fewer than the step before (13.7%)</span></dt>
+                  <dd class="mt-1.5 flex items-center gap-x-3 sm:mt-0">
+                    <div aria-hidden="true" class="h-2.5 min-w-0 flex-1">
+                      <div data-bar class="grow-x h-full w-[6.50%] rounded-r-sm bg-neutral-500 group-hover:bg-neutral-400"></div>
+                    </div>
+                    <p class="w-16 shrink-0 text-right text-base/6 text-neutral-400 tabular-nums sm:text-sm/6">47.7M</p>
+                  </dd>
+                </div>
+                <div
+                  class="group rounded-sm focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-white/40 sm:grid sm:grid-cols-[18rem_1fr] sm:items-center sm:gap-x-4"
+                  tabindex="0"
+                  data-tip
+                  data-value="44.4M steps"
+                  data-note="3.3M fewer than the step before (6.9%)"
+                >
+                  <dt class="text-base/6 text-neutral-300 sm:text-sm/6">Aligned RV64 memcmp<span class="sr-only">, 3.3M fewer than the step before (6.9%)</span></dt>
+                  <dd class="mt-1.5 flex items-center gap-x-3 sm:mt-0">
+                    <div aria-hidden="true" class="h-2.5 min-w-0 flex-1">
+                      <div data-bar class="grow-x h-full w-[6.05%] rounded-r-sm bg-neutral-500 group-hover:bg-neutral-400"></div>
+                    </div>
+                    <p class="w-16 shrink-0 text-right text-base/6 text-neutral-400 tabular-nums sm:text-sm/6">44.4M</p>
+                  </dd>
+                </div>
+                <div
+                  class="group rounded-sm focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-white/40 sm:grid sm:grid-cols-[18rem_1fr] sm:items-center sm:gap-x-4"
+                  tabindex="0"
+                  data-tip
+                  data-value="42.8M steps"
+                  data-note="1.6M fewer than the step before (3.6%)"
+                >
+                  <dt class="text-base/6 text-neutral-300 sm:text-sm/6">Unrolled misaligned memcmp<span class="sr-only">, 1.6M fewer than the step before (3.6%)</span></dt>
+                  <dd class="mt-1.5 flex items-center gap-x-3 sm:mt-0">
+                    <div aria-hidden="true" class="h-2.5 min-w-0 flex-1">
+                      <div data-bar class="grow-x h-full w-[5.83%] rounded-r-sm bg-neutral-500 group-hover:bg-neutral-400"></div>
+                    </div>
+                    <p class="w-16 shrink-0 text-right text-base/6 text-neutral-400 tabular-nums sm:text-sm/6">42.8M</p>
+                  </dd>
+                </div>
+                <div
+                  class="group rounded-sm focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-white/40 sm:grid sm:grid-cols-[18rem_1fr] sm:items-center sm:gap-x-4"
+                  tabindex="0"
+                  data-tip
+                  data-value="41.8M steps"
+                  data-note="1.0M fewer than the step before (2.3%)"
+                >
+                  <dt class="text-base/6 text-neutral-300 sm:text-sm/6">Aligned tiny-keccak XOR<span class="sr-only">, 1.0M fewer than the step before (2.3%)</span></dt>
+                  <dd class="mt-1.5 flex items-center gap-x-3 sm:mt-0">
+                    <div aria-hidden="true" class="h-2.5 min-w-0 flex-1">
+                      <div data-bar class="grow-x h-full w-[5.69%] rounded-r-sm bg-neutral-500 group-hover:bg-neutral-400"></div>
+                    </div>
+                    <p class="w-16 shrink-0 text-right text-base/6 text-neutral-400 tabular-nums sm:text-sm/6">41.8M</p>
+                  </dd>
+                </div>
+                <div
+                  class="group rounded-sm focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-white/40 sm:grid sm:grid-cols-[18rem_1fr] sm:items-center sm:gap-x-4"
+                  tabindex="0"
+                  data-tip
+                  data-value="39.2M steps"
+                  data-note="2.6M fewer than the step before (6.2%)"
+                >
+                  <dt class="text-base/6 text-neutral-300 sm:text-sm/6">Bulk SP1 witness hash decoding<span class="sr-only">, 2.6M fewer than the step before (6.2%)</span></dt>
+                  <dd class="mt-1.5 flex items-center gap-x-3 sm:mt-0">
+                    <div aria-hidden="true" class="h-2.5 min-w-0 flex-1">
+                      <div data-bar class="grow-x h-full w-[5.34%] rounded-r-sm bg-neutral-500 group-hover:bg-neutral-400"></div>
+                    </div>
+                    <p class="w-16 shrink-0 text-right text-base/6 text-neutral-400 tabular-nums sm:text-sm/6">39.2M</p>
+                  </dd>
+                </div>
+                <div
+                  class="group rounded-sm focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-white/40 sm:grid sm:grid-cols-[18rem_1fr] sm:items-center sm:gap-x-4"
+                  tabindex="0"
+                  data-tip
+                  data-value="38.8M steps"
+                  data-note="0.4M fewer than the step before (1.0%)"
+                >
+                  <dt class="text-base/6 text-neutral-300 sm:text-sm/6">Reuse checked payment signatures<span class="sr-only">, 0.4M fewer than the step before (1.0%)</span></dt>
+                  <dd class="mt-1.5 flex items-center gap-x-3 sm:mt-0">
+                    <div aria-hidden="true" class="h-2.5 min-w-0 flex-1">
+                      <div data-bar class="grow-x h-full w-[5.28%] rounded-r-sm bg-neutral-500 group-hover:bg-neutral-400"></div>
+                    </div>
+                    <p class="w-16 shrink-0 text-right text-base/6 text-neutral-400 tabular-nums sm:text-sm/6">38.8M</p>
+                  </dd>
+                </div>
+                <div
+                  class="group rounded-sm focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-white/40 sm:grid sm:grid-cols-[18rem_1fr] sm:items-center sm:gap-x-4"
+                  tabindex="0"
+                  data-tip
+                  data-value="38.6M steps"
+                  data-note="0.2M fewer than the step before (0.5%)"
+                >
+                  <dt class="text-base/6 text-neutral-200 sm:text-sm/6">Memoize metadata by live module owner<span class="sr-only">, 0.2M fewer than the step before (0.5%)</span></dt>
+                  <dd class="mt-1.5 flex items-center gap-x-3 sm:mt-0">
+                    <div aria-hidden="true" class="h-2.5 min-w-0 flex-1">
+                      <div data-bar class="grow-x h-full w-[5.26%] rounded-r-sm bg-neutral-200"></div>
+                    </div>
+                    <p class="w-16 shrink-0 text-right text-base/6 text-neutral-200 tabular-nums sm:text-sm/6">38.6M</p>
+                  </dd>
+                </div>
+              </dl>
+              <div class="flex gap-x-3 border-t border-white/10 px-4 py-4 text-base/7 sm:px-6 sm:text-sm/6">
+                <svg viewBox="0 0 16 16" aria-hidden="true" class="h-lh size-4 shrink-0 fill-subtle">
+                  <path
+                    fill-rule="evenodd"
+                    d="M15 8A7 7 0 1 1 1 8a7 7 0 0 1 14 0ZM9 5a1 1 0 1 1-2 0 1 1 0 0 1 2 0ZM6.75 8a.75.75 0 0 0 0 1.5h.75v1.75a.75.75 0 0 0 1.5 0v-2.5A.75.75 0 0 0 8.25 8h-1.5Z"
+                    clip-rule="evenodd"
+                  />
+                </svg>
+                <p class="font-mono text-pretty text-subtle italic">
+                  RV64 steps count the instructions SP1 executes in the guest, measured with machine-local dependency patches. They are not proof
+                  time.
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Bittensor -->
+        <section id="bittensor" class="scroll-mt-14 border-t border-white/10 py-24 sm:py-32">
+          <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <h2 class="max-w-[40ch] text-3xl tracking-tight text-balance text-neutral-200">Bittensor integration plan</h2>
+            <p class="mt-6 max-w-[56ch] font-mono text-base/7 text-pretty text-neutral-400">
+              Three milestones will register the subnet, score miners, and settle a proven batch.
+            </p>
+
+            <div class="mt-16 grid gap-px overflow-hidden rounded-md border border-white/10 bg-white/10 bg-clip-padding lg:grid-cols-3">
+              <article class="flex flex-col bg-panel">
+                <div class="p-6 sm:p-8">
+                  <div class="relative pt-3">
+                    <div aria-hidden="true" class="absolute inset-x-4 top-0 bottom-3 rounded-sm border border-white/5 bg-white/2"></div>
+                    <div class="relative rounded-sm border border-white/10 bg-well px-4 py-3">
+                      <p class="text-base/6 text-neutral-200 sm:text-sm/6">Checkpoint</p>
+                      <p class="mt-1 font-mono text-base/7 text-subtle sm:text-sm/6 lg:min-h-[2lh]">Records what an operator published.</p>
+                    </div>
+                  </div>
+                  <p class="mt-8 font-mono text-sm/5 tracking-wide text-subtle uppercase sm:text-xs/5">Milestone 1</p>
+                  <h3 class="mt-2 text-xl text-neutral-200">Operate a Testnet subnet</h3>
+                  <p class="mt-3 font-mono text-base/7 text-pretty text-neutral-400 sm:text-sm/6">
+                    Register a NetUID, connect a miner and an eligible validator, publish a batch checkpoint, and read it back from finalized
+                    Subtensor state.
+                  </p>
+                </div>
+                <div class="flex-1 border-t border-white/10 bg-well/60 px-6 py-5 sm:px-8">
+                  <p class="font-mono text-sm/5 tracking-wide text-subtle uppercase sm:text-xs/5">Status</p>
+                  <p class="mt-2 font-mono text-base/7 text-pretty text-neutral-400 sm:text-sm/6">
+                    At finalized Testnet block 8,574,857, the dedicated keys held 0 rao and no NetUID, so no checkpoint has been published yet. The
+                    checkpoint tooling exports the reference model’s checkpoint; native Move batches still need an exporter.
+                  </p>
+                </div>
+              </article>
+              <article class="flex flex-col bg-panel">
+                <div class="p-6 sm:p-8">
+                  <div class="relative pt-3">
+                    <div aria-hidden="true" class="absolute inset-x-4 top-0 bottom-3 rounded-sm border border-white/5 bg-white/2"></div>
+                    <div class="relative rounded-sm border border-white/10 bg-well px-4 py-3">
+                      <p class="text-base/6 text-neutral-200 sm:text-sm/6">Weights</p>
+                      <p class="mt-1 font-mono text-base/7 text-subtle sm:text-sm/6 lg:min-h-[2lh]">Determines how the subnet scores operators.</p>
+                    </div>
+                  </div>
+                  <p class="mt-8 font-mono text-sm/5 tracking-wide text-subtle uppercase sm:text-xs/5">Milestone 2</p>
+                  <h3 class="mt-2 text-xl text-neutral-200">Score execution work</h3>
+                  <p class="mt-3 font-mono text-base/7 text-pretty text-neutral-400 sm:text-sm/6">
+                    Give miners the same workload. Validators check correctness first, then score correct responses using latency they measure
+                    themselves. Submit the resulting weights and verify the finalized weight record.
+                  </p>
+                </div>
+                <div class="flex-1 border-t border-white/10 bg-well/60 px-6 py-5 sm:px-8">
+                  <p class="font-mono text-sm/5 tracking-wide text-subtle uppercase sm:text-xs/5">Status</p>
+                  <p class="mt-2 font-mono text-base/7 text-pretty text-neutral-400 sm:text-sm/6">
+                    The reference validator implements the scoring formula with a simplified executor. The native service,
+                    which runs the Aptos VM, does not score yet.
+                  </p>
+                </div>
+              </article>
+              <article class="flex flex-col bg-panel">
+                <div class="p-6 sm:p-8">
+                  <div class="relative pt-3">
+                    <div aria-hidden="true" class="absolute inset-x-4 top-0 bottom-3 rounded-sm border border-white/5 bg-white/2"></div>
+                    <div class="relative rounded-sm border border-white/10 bg-well px-4 py-3">
+                      <p class="text-base/6 text-neutral-200 sm:text-sm/6">Settlement contract</p>
+                      <p class="mt-1 font-mono text-base/7 text-subtle sm:text-sm/6 lg:min-h-[2lh]">Decides which application state Subtensor accepts.</p>
+                    </div>
+                  </div>
+                  <p class="mt-8 font-mono text-sm/5 tracking-wide text-subtle uppercase sm:text-xs/5">Milestone 3</p>
+                  <h3 class="mt-2 text-xl text-neutral-200">Settle a proven batch</h3>
+                  <p class="mt-3 font-mono text-base/7 text-pretty text-neutral-400 sm:text-sm/6">
+                    On a private Subtensor runtime, bind a real execution proof to the published transactions and the prior accepted state. Show that
+                    the contract advances once and rejects a duplicate or conflicting successor.
+                  </p>
+                </div>
+                <div class="flex-1 border-t border-white/10 bg-well/60 px-6 py-5 sm:px-8">
+                  <p class="font-mono text-sm/5 tracking-wide text-subtle uppercase sm:text-xs/5">Status</p>
+                  <p class="mt-2 font-mono text-base/7 text-pretty text-neutral-400 sm:text-sm/6">
+                    The settlement contract is on main and has run only on a private chain. Public deployment will wait for audited artifacts and a
+                    reviewed deployment.
+                  </p>
+                </div>
+              </article>
+            </div>
+
+            <div class="mt-6 grid gap-6 rounded-md border border-white/10 bg-panel p-6 sm:p-10 lg:grid-cols-2 lg:items-center">
+              <div>
+                <h3 class="max-w-[40ch] text-2xl tracking-tight text-balance text-neutral-200">Scores use latency the validator measures itself</h3>
+                <p class="mt-4 max-w-[56ch] font-mono text-base/7 text-pretty text-neutral-400 sm:text-sm/6">
+                  <span class="text-neutral-200">C</span> is 1 only when status, abort code, writes, events, gas, sequence numbers, and the state root
+                  all match. <span class="text-neutral-200">D</span> is 0 after the 2,000 ms deadline, and a timeout counts as a miss. The miner’s
+                  claimed latency is kept for audit and never enters <span class="text-neutral-200">u</span>.
+                </p>
+              </div>
+              <figure class="rounded-sm border border-white/10 bg-well p-5 sm:p-6" data-utility>
+                <div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
+                  <p class="text-2xl tracking-tight text-neutral-200">u = C × D × τ / (τ + L)</p>
+                  <p class="text-base/7 text-neutral-300 tabular-nums sm:text-sm/6" data-readout>τ = 250 ms gives u = 0.5</p>
+                </div>
+                <div class="relative mt-6 h-52 pb-7 pl-9">
+                  <div aria-hidden="true" class="absolute top-0 bottom-7 left-0 w-7 font-mono text-xs/4 text-subtle tabular-nums">
+                    <p class="absolute top-0 right-0 -translate-y-1/2">1</p>
+                    <p class="absolute top-1/2 right-0 -translate-y-1/2">0.5</p>
+                    <p class="absolute right-0 bottom-0 translate-y-1/2">0</p>
+                  </div>
+                  <div
+                    class="relative size-full rounded-sm focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-white/40"
+                    tabindex="0"
+                    role="group"
+                    aria-label="Utility u by latency L. Use the left and right arrow keys to read values."
+                    data-plot
+                  >
+                    <svg viewBox="0 0 2400 100" preserveAspectRatio="none" aria-hidden="true" class="absolute inset-0 size-full overflow-visible">
+                      <path d="M0,0 H2400 M0,50 H2400" fill="none" stroke-width="1" vector-effect="non-scaling-stroke" class="stroke-white/10" />
+                      <path d="M0,100 H2400 M2000,0 V100" fill="none" stroke-width="1" vector-effect="non-scaling-stroke" class="stroke-white/25" />
+                      <path
+                        d="M0,0 L20,7.41 L40,13.79 L60,19.35 L80,24.24 L100,28.57 L120,32.43 L140,35.9 L160,39.02 L180,41.86 L200,44.44 L220,46.81 L240,48.98 L260,50.98 L280,52.83 L300,54.55 L320,56.14 L340,57.63 L360,59.02 L380,60.32 L400,61.54 L420,62.69 L440,63.77 L460,64.79 L480,65.75 L500,66.67 L550,68.75 L600,70.59 L650,72.22 L700,73.68 L750,75 L800,76.19 L850,77.27 L900,78.26 L950,79.17 L1000,80 L1050,80.77 L1100,81.48 L1150,82.14 L1200,82.76 L1250,83.33 L1300,83.87 L1350,84.38 L1400,84.85 L1450,85.29 L1500,85.71 L1550,86.11 L1600,86.49 L1650,86.84 L1700,87.18 L1750,87.5 L1800,87.8 L1850,88.1 L1900,88.37 L1950,88.64 L2000,88.89 L2000,100 L2400,100 L0,100 Z"
+                        class="fill-neutral-200/10"
+                      />
+                      <path
+                        d="M0,0 L20,7.41 L40,13.79 L60,19.35 L80,24.24 L100,28.57 L120,32.43 L140,35.9 L160,39.02 L180,41.86 L200,44.44 L220,46.81 L240,48.98 L260,50.98 L280,52.83 L300,54.55 L320,56.14 L340,57.63 L360,59.02 L380,60.32 L400,61.54 L420,62.69 L440,63.77 L460,64.79 L480,65.75 L500,66.67 L550,68.75 L600,70.59 L650,72.22 L700,73.68 L750,75 L800,76.19 L850,77.27 L900,78.26 L950,79.17 L1000,80 L1050,80.77 L1100,81.48 L1150,82.14 L1200,82.76 L1250,83.33 L1300,83.87 L1350,84.38 L1400,84.85 L1450,85.29 L1500,85.71 L1550,86.11 L1600,86.49 L1650,86.84 L1700,87.18 L1750,87.5 L1800,87.8 L1850,88.1 L1900,88.37 L1950,88.64 L2000,88.89 L2000,100 L2400,100"
+                        fill="none"
+                        stroke-width="2"
+                        stroke-linejoin="round"
+                        stroke-linecap="round"
+                        vector-effect="non-scaling-stroke"
+                        class="stroke-neutral-200"
+                      />
+                    </svg>
+                    <div aria-hidden="true" class="absolute top-0 left-[83.3333%] -translate-x-full pr-2 font-mono text-xs/4 text-subtle">Deadline</div>
+                    <div
+                      aria-hidden="true"
+                      class="absolute top-1/2 left-[10.4167%] size-2.5 -translate-1/2 rounded-full bg-neutral-200 ring-2 ring-well"
+                    ></div>
+                    <div aria-hidden="true" class="absolute top-1/2 left-[10.4167%] -translate-y-full pb-2 pl-2 text-xs/4 text-neutral-300">τ = 250 ms</div>
+                    <div aria-hidden="true" class="absolute inset-y-0 left-(--cross-x) w-px -translate-x-1/2 bg-white/30" hidden data-cross></div>
+                    <div aria-hidden="true" class="absolute top-(--cross-y) left-(--cross-x) size-2.5 -translate-1/2 rounded-full bg-white ring-2 ring-well" hidden data-dot></div>
+                  </div>
+                  <div aria-hidden="true" class="absolute right-0 bottom-0 left-9 h-5 font-mono text-xs/4 text-subtle tabular-nums">
+                    <p class="absolute bottom-0 left-0">0</p>
+                    <p class="absolute bottom-0 left-[20.8333%] -translate-x-1/2">500</p>
+                    <p class="absolute bottom-0 left-[41.6667%] -translate-x-1/2">1,000</p>
+                    <p class="absolute bottom-0 left-[62.5%] -translate-x-1/2">1,500</p>
+                    <p class="absolute bottom-0 left-[83.3333%] -translate-x-1/2">2,000</p>
+                  </div>
+                </div>
+                <figcaption class="mt-3 font-mono text-base/7 text-subtle sm:text-sm/6">Latency L measured by the validator, in milliseconds</figcaption>
+                <p class="sr-only" aria-live="polite" data-live></p>
+              </figure>
+            </div>
+          </div>
+        </section>
+
+        <!-- Roadmap -->
+        <section id="roadmap" class="relative isolate scroll-mt-14 border-t border-white/10 py-24 sm:py-32">
+          <div aria-hidden="true" class="dot-grid pointer-events-none absolute inset-0 -z-10 mask-radial-[60%_60%] mask-radial-at-bottom-left mask-radial-from-0% mask-radial-to-100%"></div>
+          <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-wrap items-end justify-between gap-6">
+              <div>
+                <h2 class="max-w-[40ch] text-3xl tracking-tight text-balance text-neutral-200">Application roadmap</h2>
+                <p class="mt-6 max-w-[56ch] font-mono text-base/7 text-pretty text-neutral-400">
+                  Agent payments lead a roadmap of five applications. Wallet and asset work can proceed alongside payment settlement, and the
+                  exchange comes before lending so shared pool state and oracle requirements are qualified before debt.
+                </p>
+              </div>
+              <div class="flex gap-x-2" hidden data-scroll-controls>
+                <button
+                  type="button"
+                  class="relative rounded-md p-2 ring-1 ring-white/20 ring-inset hover:bg-white/5 disabled:opacity-40 disabled:hover:bg-transparent"
+                  aria-label="Previous application"
+                  data-scroll="-1"
+                >
+                  <span class="absolute top-1/2 left-1/2 size-[max(100%,3rem)] -translate-1/2 pointer-fine:hidden" aria-hidden="true"></span>
+                  <svg viewBox="0 0 16 16" aria-hidden="true" class="size-4 shrink-0 fill-neutral-300">
+                    <path
+                      fill-rule="evenodd"
+                      d="M14 8a.75.75 0 0 1-.75.75H4.56l3.22 3.22a.75.75 0 1 1-1.06 1.06l-4.5-4.5a.75.75 0 0 1 0-1.06l4.5-4.5a.75.75 0 0 1 1.06 1.06L4.56 7.25h8.69A.75.75 0 0 1 14 8Z"
+                      clip-rule="evenodd"
+                    />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  class="relative rounded-md p-2 ring-1 ring-white/20 ring-inset hover:bg-white/5 disabled:opacity-40 disabled:hover:bg-transparent"
+                  aria-label="Next application"
+                  data-scroll="1"
+                >
+                  <span class="absolute top-1/2 left-1/2 size-[max(100%,3rem)] -translate-1/2 pointer-fine:hidden" aria-hidden="true"></span>
+                  <svg viewBox="0 0 16 16" aria-hidden="true" class="size-4 shrink-0 fill-neutral-300">
+                    <path
+                      fill-rule="evenodd"
+                      d="M2 8a.75.75 0 0 1 .75-.75h8.69L8.22 4.03a.75.75 0 0 1 1.06-1.06l4.5 4.5a.75.75 0 0 1 0 1.06l-4.5 4.5a.75.75 0 0 1-1.06-1.06l3.22-3.22H2.75A.75.75 0 0 1 2 8Z"
+                      clip-rule="evenodd"
+                    />
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-16">
+            <ul
+              role="list"
+              tabindex="0"
+              aria-label="Application roadmap"
+              class="bleed-x flex snap-x snap-mandatory gap-6 overflow-x-auto pb-4 [scrollbar-width:thin] focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-white/40"
+              data-scroller
+            >
+              <li class="flex w-[85%] max-w-sm shrink-0 snap-start flex-col rounded-md border border-white/10 bg-panel sm:w-96">
+                <div class="flex items-start gap-x-4 p-6">
+                  <img
+                    src="assets/logos/move.webp"
+                    alt=""
+                    width="96"
+                    height="96"
+                    class="size-12 shrink-0 rounded-sm outline-1 -outline-offset-1 outline-white/10"
+                  />
+                  <div class="min-w-0">
+                    <p class="font-mono text-sm/5 tracking-wide text-subtle uppercase sm:text-xs/5">Application 1</p>
+                    <h3 class="mt-1 text-xl text-neutral-200">Agent payments</h3>
+                    <p class="font-mono text-base/7 text-subtle italic sm:text-sm/6">Move payment vault</p>
+                  </div>
+                </div>
+                <p class="flex-1 px-6 font-mono text-base/7 text-pretty text-neutral-400 sm:text-sm/6">
+                  Pay a provider and independently check the amount received, the remaining allowance, and the fee charged.
+                </p>
+                <div class="p-3">
+                <div class="rounded-sm border border-white/10 bg-well p-4">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <p class="font-mono text-sm/5 tracking-wide text-subtle uppercase sm:text-xs/5">Where it stands</p>
+                    <p class="font-mono text-sm/5 sm:text-xs/5">
+                      <span class="inline-flex rounded-sm bg-neutral-200 px-1.5 py-0.5 tracking-wide text-neutral-950 uppercase">Working locally</span>
+                    </p>
+                  </div>
+                  <p class="mt-3 font-mono text-base/7 text-pretty text-neutral-300 sm:text-sm/6">
+                    The first application to take through settlement on the private Subtensor runtime.
+                  </p>
+                </div>
+                </div>
+              </li>
+              <li class="flex w-[85%] max-w-sm shrink-0 snap-start flex-col rounded-md border border-white/10 bg-panel sm:w-96">
+                <div class="flex items-start gap-x-4 p-6">
+                  <img
+                    src="assets/logos/ethereum.webp"
+                    alt=""
+                    width="96"
+                    height="96"
+                    class="size-12 shrink-0 rounded-sm outline-1 -outline-offset-1 outline-white/10"
+                  />
+                  <div class="min-w-0">
+                    <p class="font-mono text-sm/5 tracking-wide text-subtle uppercase sm:text-xs/5">Application 2</p>
+                    <h3 class="mt-1 text-xl text-neutral-200">Ethereum wallet access and test assets</h3>
+                    <p class="font-mono text-base/7 text-subtle italic sm:text-sm/6">EIP-712 typed actions</p>
+                  </div>
+                </div>
+                <p class="flex-1 px-6 font-mono text-base/7 text-pretty text-neutral-400 sm:text-sm/6">
+                  Use an Ethereum wallet to sign a human-readable action. Give developers two test assets for building and testing markets.
+                </p>
+                <div class="p-3">
+                <div class="rounded-sm border border-white/10 bg-well p-4">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <p class="font-mono text-sm/5 tracking-wide text-subtle uppercase sm:text-xs/5">Where it stands</p>
+                    <p class="font-mono text-sm/5 sm:text-xs/5">
+                      <span class="inline-flex rounded-sm px-1.5 py-0.5 tracking-wide text-neutral-300 uppercase ring-1 ring-white/20 ring-inset"
+                        >Prototype</span
+                      >
+                    </p>
+                  </div>
+                  <p class="mt-3 font-mono text-base/7 text-pretty text-neutral-300 sm:text-sm/6">
+                    An EIP-712 prototype and local test assets are in the repository. No wallet has yet signed a state-changing action through the full
+                    stack.
+                  </p>
+                </div>
+                </div>
+              </li>
+              <li class="flex w-[85%] max-w-sm shrink-0 snap-start flex-col rounded-md border border-white/10 bg-panel sm:w-96">
+                <div class="flex items-start gap-x-4 p-6">
+                  <img
+                    src="assets/logos/flowx.webp"
+                    alt=""
+                    width="96"
+                    height="96"
+                    class="size-12 shrink-0 rounded-sm outline-1 -outline-offset-1 outline-white/10"
+                  />
+                  <div class="min-w-0">
+                    <p class="font-mono text-sm/5 tracking-wide text-subtle uppercase sm:text-xs/5">Application 3</p>
+                    <h3 class="mt-1 text-xl text-neutral-200">Concentrated-liquidity DEX</h3>
+                    <p class="font-mono text-base/7 text-subtle italic sm:text-sm/6">Based on the FlowX CLMM</p>
+                  </div>
+                </div>
+                <p class="flex-1 px-6 font-mono text-base/7 text-pretty text-neutral-400 sm:text-sm/6">
+                  Create a pool, add liquidity, and swap between two test assets with a minimum amount out.
+                </p>
+                <div class="p-3">
+                <div class="rounded-sm border border-white/10 bg-well p-4">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <p class="font-mono text-sm/5 tracking-wide text-subtle uppercase sm:text-xs/5">Where it stands</p>
+                    <p class="font-mono text-sm/5 sm:text-xs/5">
+                      <span class="inline-flex rounded-sm px-1.5 py-0.5 tracking-wide text-neutral-300 uppercase ring-1 ring-white/20 ring-inset"
+                        >Local tests</span
+                      >
+                    </p>
+                  </div>
+                  <p class="mt-3 font-mono text-base/7 text-pretty text-neutral-300 sm:text-sm/6">
+                    The Move port includes pools, positions, and a single-hop router. It is an unaudited draft that must not hold assets.
+                  </p>
+                </div>
+                </div>
+              </li>
+              <li class="flex w-[85%] max-w-sm shrink-0 snap-start flex-col rounded-md border border-white/10 bg-panel sm:w-96">
+                <div class="flex items-start gap-x-4 p-6">
+                  <img
+                    src="assets/logos/aave.webp"
+                    alt=""
+                    width="96"
+                    height="96"
+                    class="size-12 shrink-0 rounded-sm outline-1 -outline-offset-1 outline-white/10"
+                  />
+                  <div class="min-w-0">
+                    <p class="font-mono text-sm/5 tracking-wide text-subtle uppercase sm:text-xs/5">Application 4</p>
+                    <h3 class="mt-1 text-xl text-neutral-200">Lending market</h3>
+                    <p class="font-mono text-base/7 text-subtle italic sm:text-sm/6">Port of Aave V3 for Aptos</p>
+                  </div>
+                </div>
+                <p class="flex-1 px-6 font-mono text-base/7 text-pretty text-neutral-400 sm:text-sm/6">
+                  Supply collateral, borrow, repay, and observe a liquidation after a price change.
+                </p>
+                <div class="p-3">
+                <div class="rounded-sm border border-white/10 bg-well p-4">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <p class="font-mono text-sm/5 tracking-wide text-subtle uppercase sm:text-xs/5">Where it stands</p>
+                    <p class="font-mono text-sm/5 sm:text-xs/5">
+                      <span class="inline-flex rounded-sm px-1.5 py-0.5 tracking-wide text-neutral-300 uppercase ring-1 ring-white/20 ring-inset"
+                        >Local tests</span
+                      >
+                    </p>
+                  </div>
+                  <p class="mt-3 font-mono text-base/7 text-pretty text-neutral-300 sm:text-sm/6">
+                    The unaudited port runs in local Move tests. It still needs a qualified price feed, gas compatibility, and proof coverage for lending
+                    transactions.
+                  </p>
+                </div>
+                </div>
+              </li>
+              <li class="flex w-[85%] max-w-sm shrink-0 snap-start flex-col rounded-md border border-white/10 bg-panel sm:w-96">
+                <div class="flex items-start gap-x-4 p-6">
+                  <img
+                    src="assets/logos/move.webp"
+                    alt=""
+                    width="96"
+                    height="96"
+                    class="size-12 shrink-0 rounded-sm outline-1 -outline-offset-1 outline-white/10"
+                  />
+                  <div class="min-w-0">
+                    <p class="font-mono text-sm/5 tracking-wide text-subtle uppercase sm:text-xs/5">Application 5</p>
+                    <h3 class="mt-1 text-xl text-neutral-200">Open application deployment</h3>
+                    <p class="font-mono text-base/7 text-subtle italic sm:text-sm/6">Any account publishes Move</p>
+                  </div>
+                </div>
+                <p class="flex-1 px-6 font-mono text-base/7 text-pretty text-neutral-400 sm:text-sm/6">
+                  Let an independent team publish its own Move package and verify both deployment and subsequent calls.
+                </p>
+                <div class="p-3">
+                <div class="rounded-sm border border-white/10 bg-well p-4">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <p class="font-mono text-sm/5 tracking-wide text-subtle uppercase sm:text-xs/5">Where it stands</p>
+                    <p class="font-mono text-sm/5 sm:text-xs/5">
+                      <span class="inline-flex rounded-sm px-1.5 py-0.5 tracking-wide text-neutral-300 uppercase ring-1 ring-white/20 ring-inset"
+                        >In progress</span
+                      >
+                    </p>
+                  </div>
+                  <p class="mt-3 font-mono text-base/7 text-pretty text-neutral-300 sm:text-sm/6">
+                    The open deployment checklist lists 13 gates, and one is merged. Open deployment needs the bytecode verifier to run inside the proof.
+                  </p>
+                </div>
+                </div>
+              </li>
+            </ul>
+          </div>
+        </section>
+
+        <!-- Demo -->
+        <section id="demo" class="scroll-mt-14 border-t border-white/10 py-24 sm:py-32">
+          <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <h2 class="max-w-[40ch] text-3xl tracking-tight text-balance text-neutral-200">The demo we are building toward</h2>
+            <p class="mt-6 max-w-[56ch] font-mono text-base/7 text-pretty text-neutral-400">
+              An agent swaps a test asset, supplies the proceeds to a lending market, and hands another operator everything needed to verify the
+              result.
+            </p>
+
+            <div class="mt-16 rounded-md border border-white/10 bg-panel p-4 sm:p-6 lg:p-8">
+              <ol role="list" class="flex flex-col lg:flex-row lg:items-stretch">
+                <li class="flex flex-col lg:min-w-0 lg:flex-[1_1_5rem] lg:flex-row lg:items-center">
+                  <div class="min-w-0 flex-1 self-stretch rounded-sm border border-white/10 bg-well p-5">
+                    <p class="font-mono text-sm/5 tracking-wide text-subtle uppercase sm:text-xs/5">1 Agent wallet</p>
+                    <p class="mt-2 text-lg/7 text-pretty text-neutral-200">What the agent authorized in its wallet</p>
+                    <p class="mt-3 font-mono text-sm/5 text-subtle italic sm:text-xs/5">Application 2: Ethereum wallet access</p>
+                  </div>
+                  <div class="flex items-center gap-x-3 px-5 py-3 lg:w-20 lg:shrink-0 lg:flex-col lg:gap-y-2 lg:px-1 lg:py-0">
+                    <svg viewBox="0 0 16 16" aria-hidden="true" class="size-4 shrink-0 rotate-90 fill-neutral-400 lg:rotate-0">
+                      <path
+                        fill-rule="evenodd"
+                        d="M2 8a.75.75 0 0 1 .75-.75h8.69L8.22 4.03a.75.75 0 0 1 1.06-1.06l4.5 4.5a.75.75 0 0 1 0 1.06l-4.5 4.5a.75.75 0 0 1-1.06-1.06l3.22-3.22H2.75A.75.75 0 0 1 2 8Z"
+                        clip-rule="evenodd"
+                      />
+                    </svg>
+                    <p class="font-mono text-sm/5 text-subtle sm:text-xs/5 lg:text-center">signed swap and supply</p>
+                  </div>
+                </li>
+                <li class="flex flex-col lg:min-w-0 lg:flex-[1_1_5rem] lg:flex-row lg:items-center">
+                  <div class="min-w-0 flex-1 self-stretch rounded-sm border border-white/10 bg-well p-5">
+                    <p class="font-mono text-sm/5 tracking-wide text-subtle uppercase sm:text-xs/5">2 Swap</p>
+                    <p class="mt-2 text-lg/7 text-pretty text-neutral-200">The price it received</p>
+                    <p class="mt-3 font-mono text-sm/5 text-subtle italic sm:text-xs/5">Application 3: Concentrated-liquidity DEX</p>
+                  </div>
+                  <div class="flex items-center gap-x-3 px-5 py-3 lg:w-20 lg:shrink-0 lg:flex-col lg:gap-y-2 lg:px-1 lg:py-0">
+                    <svg viewBox="0 0 16 16" aria-hidden="true" class="size-4 shrink-0 rotate-90 fill-neutral-400 lg:rotate-0">
+                      <path
+                        fill-rule="evenodd"
+                        d="M2 8a.75.75 0 0 1 .75-.75h8.69L8.22 4.03a.75.75 0 0 1 1.06-1.06l4.5 4.5a.75.75 0 0 1 0 1.06l-4.5 4.5a.75.75 0 0 1-1.06-1.06l3.22-3.22H2.75A.75.75 0 0 1 2 8Z"
+                        clip-rule="evenodd"
+                      />
+                    </svg>
+                    <p class="font-mono text-sm/5 text-subtle sm:text-xs/5 lg:text-center">proceeds</p>
+                  </div>
+                </li>
+                <li class="flex flex-col lg:min-w-0 lg:flex-[1_1_5rem] lg:flex-row lg:items-center">
+                  <div class="min-w-0 flex-1 self-stretch rounded-sm border border-white/10 bg-well p-5">
+                    <p class="font-mono text-sm/5 tracking-wide text-subtle uppercase sm:text-xs/5">3 Lending market</p>
+                    <p class="mt-2 text-lg/7 text-pretty text-neutral-200">The collateral credited to its account</p>
+                    <p class="mt-3 font-mono text-sm/5 text-subtle italic sm:text-xs/5">Application 4: Lending market</p>
+                  </div>
+                  <div class="flex items-center gap-x-3 px-5 py-3 lg:w-20 lg:shrink-0 lg:flex-col lg:gap-y-2 lg:px-1 lg:py-0">
+                    <svg viewBox="0 0 16 16" aria-hidden="true" class="size-4 shrink-0 rotate-90 fill-neutral-400 lg:rotate-0">
+                      <path
+                        fill-rule="evenodd"
+                        d="M2 8a.75.75 0 0 1 .75-.75h8.69L8.22 4.03a.75.75 0 0 1 1.06-1.06l4.5 4.5a.75.75 0 0 1 0 1.06l-4.5 4.5a.75.75 0 0 1-1.06-1.06l3.22-3.22H2.75A.75.75 0 0 1 2 8Z"
+                        clip-rule="evenodd"
+                      />
+                    </svg>
+                    <p class="font-mono text-sm/5 text-subtle sm:text-xs/5 lg:text-center">batch and proof</p>
+                  </div>
+                </li>
+                <li class="flex lg:min-w-0 lg:flex-[1_1_0%]">
+                  <div class="flex-1 rounded-sm border border-white/25 bg-white/5 p-5">
+                    <div class="flex items-center justify-between gap-x-3">
+                      <p class="font-mono text-sm/5 tracking-wide text-neutral-300 uppercase sm:text-xs/5">4 Subtensor</p>
+                      <img
+                        src="assets/logos/bittensor.webp"
+                        alt=""
+                        width="96"
+                        height="96"
+                        class="size-6 shrink-0 rounded-sm outline-1 -outline-offset-1 outline-white/10"
+                      />
+                    </div>
+                    <p class="mt-2 text-lg/7 text-pretty text-neutral-200">The batch Subtensor accepted</p>
+                    <p class="mt-3 font-mono text-sm/5 text-subtle italic sm:text-xs/5">Milestone 3: Settle a proven batch</p>
+                  </div>
+                </li>
+              </ol>
+              <p class="mt-8 max-w-[56ch] font-mono text-base/7 text-pretty text-neutral-400 sm:text-sm/6">
+                That single workflow explains why Ranvier needs programmable execution, why independent verification matters, and what Bittensor
+                contributes.
+              </p>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <!-- Footer -->
+      <footer class="border-t border-white/10 bg-well">
+        <div class="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+          <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-[1fr_12rem_12rem]">
+            <div class="sm:col-span-2 lg:col-span-1">
+              <p class="font-wordmark text-2xl font-bold tracking-tight text-neutral-200">Ranvier</p>
+              <p class="mt-4 max-w-[40ch] text-xl text-balance text-neutral-200">
+                A verifiable Move execution layer <span class="block text-subtle">for Bittensor</span>
+              </p>
+              <p class="mt-8 text-base/6">
+                <a
+                  href="/checkpoint1"
+                  class="inline-flex rounded-md px-3.5 py-2.5 text-neutral-200 ring-1 ring-white/20 ring-inset hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-200"
+                  >Read the deck</a
+                >
+              </p>
+            </div>
+            <nav aria-label="Footer" class="max-lg:mt-10">
+              <p class="text-base/7 text-neutral-200">On this page</p>
+              <ul role="list" class="mt-4 grid gap-y-3 text-base/6 sm:text-sm/6">
+                <li><a href="#problem" class="font-normal text-subtle hover:text-neutral-200">Problem</a></li>
+                <li><a href="#how-it-works" class="font-normal text-subtle hover:text-neutral-200">How it works</a></li>
+                <li><a href="#results" class="font-normal text-subtle hover:text-neutral-200">Results</a></li>
+                <li><a href="#bittensor" class="font-normal text-subtle hover:text-neutral-200">Bittensor</a></li>
+                <li><a href="#roadmap" class="font-normal text-subtle hover:text-neutral-200">Roadmap</a></li>
+                <li><a href="#demo" class="font-normal text-subtle hover:text-neutral-200">Demo</a></li>
+              </ul>
+            </nav>
+            <div class="max-lg:mt-10">
+              <p class="text-base/7 text-neutral-200">Deck</p>
+              <ul role="list" class="mt-4 grid gap-y-3 text-base/6 sm:text-sm/6">
+                <li><a href="/checkpoint1" class="font-normal text-subtle hover:text-neutral-200">Track 1 deck, PDF</a></li>
+              </ul>
+            </div>
+          </div>
+          <div class="mt-16 flex flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-8 font-mono text-sm/6">
+            <p class="tracking-wide text-subtle uppercase italic">Track 1: Build a Subnet</p>
+            <p class="tracking-wide text-subtle uppercase">December 2026</p>
+          </div>
+          <p class="mt-6 max-w-[56ch] font-mono text-base/7 text-pretty text-subtle sm:text-sm/6">
+            Logos identify the upstream projects Ranvier builds on and are trademarks of their owners. They do not imply endorsement.
+          </p>
+        </div>
+      </footer>
+    </div>
+
+    <div
+      id="chart-tip"
+      role="tooltip"
+      hidden
+      class="pointer-events-none fixed top-0 left-0 z-50 translate-x-(--tip-x) translate-y-(--tip-y) rounded-sm border border-white/10 bg-neutral-900 px-3 py-2"
+    >
+      <p class="text-base/6 text-neutral-100 tabular-nums sm:text-sm/5" data-tip-value></p>
+      <p class="font-mono text-sm/5 text-subtle sm:text-xs/5" data-tip-note></p>
+    </div>
+  </body>
+</html>
