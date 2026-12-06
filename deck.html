@@ -27,7 +27,6 @@ a { color:inherit; text-decoration:none; }
 .footer { position:absolute; left:120px; right:120px; bottom:30px; display:flex; justify-content:space-between; align-items:center; font-size:17px; color:var(--faint); }
 .footer .brand { display:flex; align-items:center; gap:14px; }
 .footer .brand b { color:#000; font-weight:700; letter-spacing:-0.01em; font-size:18px; }
-.source { position:absolute; left:120px; right:120px; bottom:66px; font-size:16px; color:var(--muted); line-height:1.5; border-top:1px solid var(--line); padding-top:11px; }
 .corner { position:absolute; right:120px; top:80px; display:flex; gap:14px; }
 .mono { font-family:'Google Sans Code', ui-monospace, monospace; font-size:0.92em; }
 .num { font-variant-numeric:tabular-nums; }
@@ -221,7 +220,6 @@ svg text { font-family:'Google Sans', system-ui, sans-serif; }
       </div>
     </div>
   </div>
-  <div class="source">Source: <a href="https://github.com/junhoyeo/ranvier/issues/192">Application plan (issue #192)</a></div>
   <div class="footer"><div class="brand"><b>Ranvier</b><span>Track 1: Build a Subnet | December 2026</span></div><div>3 / 21</div></div>
 </section>
 
@@ -232,7 +230,7 @@ svg text { font-family:'Google Sans', system-ui, sans-serif; }
   <table class="tbl" style="margin-top:38px;">
     <colgroup><col style="width:470px"><col></colgroup>
     <tr><th>Component</th><th>Responsibility</th></tr>
-    <tr><td><div class="comp"><div class="logo"><img src="assets/logos/move.jpg" alt="Move"></div><div class="t"><b>Move runtime</b><span>Aptos Move VM, revision e33e3c1</span></div></div></td>
+    <tr><td><div class="comp"><div class="logo"><img src="assets/logos/move.jpg" alt="Move"></div><div class="t"><b>Move runtime</b><span>Aptos Move VM at a pinned revision</span></div></div></td>
       <td>Executes signed transactions against a known starting state. Move modules define application behavior, including payment, swap, and lending rules.</td></tr>
     <tr><td><div class="comp"><div class="logo pad"><img src="assets/logos/aptos.png" alt="Aptos"></div><div class="t"><b>Parallel miner</b><span>Block-STM, the Aptos parallel executor</span></div></div></td>
       <td>Uses Block-STM to execute a batch across multiple cores while preserving the result defined by the transaction order.</td></tr>
@@ -251,7 +249,6 @@ svg text { font-family:'Google Sans', system-ui, sans-serif; }
   </div>
   <p style="font-size:19px; color:var(--faint); margin-top:12px;">The coordinator checks all four against the miner and the validator before it commits. It accepts no remote write set.</p>
   <div style="display:flex; gap:20px; align-items:center; margin-top:20px;"><span class="st gray">Status</span><span style="font-size:22px; color:var(--ink2);">The execution service runs locally today. General Move package deployment with proof coverage is active engineering work.</span></div>
-  <div class="source">Sources: <a href="https://github.com/junhoyeo/ranvier/blob/cafcb8c361708e8af3096ea7ea823878e298a054/crates/ranvier-node/NATIVE_HTTP.md">Native architecture (crates/ranvier-node/NATIVE_HTTP.md)</a>; <a href="https://github.com/junhoyeo/ranvier/issues/225">Open deployment work (issue #225)</a></div>
   <div class="footer"><div class="brand"><b>Ranvier</b><span>Track 1: Build a Subnet | December 2026</span></div><div>4 / 21</div></div>
 </section>
 
@@ -280,12 +277,11 @@ svg text { font-family:'Google Sans', system-ui, sans-serif; }
       <dl class="kv" style="margin-top:30px; grid-template-columns:150px 1fr;">
         <dt>Prover</dt><dd>SP1 6.10.0, circuit v6.1.0, local CPU</dd>
         <dt>Sizes</dt><dd>873 bytes of public values; 356-byte proof</dd>
-        <dt>Verifier</dt><dd>255,117 gas on an isolated spec 498 chain</dd>
+        <dt>Verifier</dt><dd>255,117 gas on an isolated private Subtensor chain</dd>
         <dt>Memory</dt><dd>42.0 GB peak sampled resident set</dd>
       </dl>
     </div>
   </div>
-  <div class="source">Sources: <a href="https://github.com/junhoyeo/ranvier/blob/cafcb8c361708e8af3096ea7ea823878e298a054/docs/benchmarks/durable-native-ledger/README.md">Benchmark (docs/benchmarks/durable-native-ledger)</a>; <a href="https://github.com/junhoyeo/ranvier/blob/cafcb8c361708e8af3096ea7ea823878e298a054/docs/evidence/payment-groth16-1d71844.md">Proof generation (docs/evidence/payment-groth16-1d71844.md)</a>; <a href="https://github.com/junhoyeo/ranvier/blob/cafcb8c361708e8af3096ea7ea823878e298a054/contracts/tao-proof/qualification/PAIRED-HISTORY.md">Verifier results (contracts/tao-proof/qualification/PAIRED-HISTORY.md)</a></div>
   <div class="footer"><div class="brand"><b>Ranvier</b><span>Track 1: Build a Subnet | December 2026</span></div><div>5 / 21</div></div>
 </section>
 
@@ -309,7 +305,6 @@ svg text { font-family:'Google Sans', system-ui, sans-serif; }
     <div class="card" style="padding:24px 28px;"><div class="label">Weights</div><p style="margin-top:8px; font-size:21px;">The weights determine how the subnet scores operators.</p></div>
     <div class="card" style="padding:24px 28px; background:#000;"><div class="label" style="color:#BDBDBD;">Settlement contract</div><p style="margin-top:8px; font-size:21px; color:#fff;">The settlement contract has a separate responsibility: deciding which application state Subtensor accepts.</p></div>
   </div>
-  <div class="source">Sources: <a href="https://github.com/junhoyeo/ranvier/blob/cafcb8c361708e8af3096ea7ea823878e298a054/docs/testnet-operator.md">Testnet operator plan (docs/testnet-operator.md, issue #4)</a>; <a href="https://github.com/junhoyeo/ranvier/blob/cafcb8c361708e8af3096ea7ea823878e298a054/docs/design/tao-proof-binding.md">Settlement integration plan (docs/design/tao-proof-binding.md)</a></div>
   <div class="footer"><div class="brand"><b>Ranvier</b><span>Track 1: Build a Subnet | December 2026</span></div><div>6 / 21</div></div>
 </section>
 
@@ -337,7 +332,6 @@ svg text { font-family:'Google Sans', system-ui, sans-serif; }
       <td style="font-size:20px;">Work is underway on package publication, proof coverage for new modules, and the data another operator needs to reproduce execution.</td></tr>
   </table>
   <p style="font-size:21px; line-height:1.5; color:var(--ink2); margin-top:20px; max-width:1680px;">Wallet and asset work can proceed alongside payment settlement. The DEX comes before lending so the team can qualify shared pool state and address oracle requirements before introducing debt.</p>
-  <div class="source">Sources: <a href="https://github.com/junhoyeo/ranvier/issues/192">Application roadmap (issue #192)</a>; <a href="https://github.com/junhoyeo/ranvier/issues/189">DEX (issue #189)</a>; <a href="https://github.com/junhoyeo/ranvier/issues/190">Lending (issue #190)</a>; <a href="https://github.com/junhoyeo/ranvier/issues/191">Wallet access (issue #191)</a></div>
   <div class="footer"><div class="brand"><b>Ranvier</b><span>Track 1: Build a Subnet | December 2026</span></div><div>7 / 21</div></div>
 </section>
 
@@ -372,7 +366,7 @@ svg text { font-family:'Google Sans', system-ui, sans-serif; }
 <!-- 9 Appendix divider -->
 <section class="slide divider">
   <div class="big">Appendix</div>
-  <div class="s">Technical detail behind slides 3 to 8, taken from the repository at commit cafcb8c.</div>
+  <div class="s">Technical detail behind slides 3 to 8, as of December 6, 2026.</div>
   <div class="index">
     <div><b>A1</b><span>Pipeline status</span><span>10</span></div>
     <div><b>A7</b><span>Settlement statement and admission</span><span>16</span></div>
@@ -401,14 +395,13 @@ svg text { font-family:'Google Sans', system-ui, sans-serif; }
     <tr><td class="nm">2</td><td class="nm">Order</td><td><span class="st solid">On main</span></td><td>The submitter orders the batch, and the coordinator sets the head with a compare-and-swap.</td></tr>
     <tr><td class="nm">3</td><td class="nm">Execute and compare</td><td><span class="st solid">On main</span></td><td>The miner, validator, and coordinator run the batch, and the coordinator compares bytes, digests, and root.</td></tr>
     <tr><td class="nm">4</td><td class="nm">Commit</td><td><span class="st solid">On main</span></td><td>State, inputs, outputs, receipt, and head commit in one SQLite transaction.</td></tr>
-    <tr><td class="nm">5</td><td class="nm">Witness</td><td><span class="st gray">Partial</span></td><td>Host examples capture sparse witnesses for pinned chain184 fixtures; ledger capture is draft PR #216.</td></tr>
+    <tr><td class="nm">5</td><td class="nm">Witness</td><td><span class="st gray">Partial</span></td><td>Host programs capture sparse state witnesses for pinned test fixtures; capture from the ledger is in draft.</td></tr>
     <tr><td class="nm">6</td><td class="nm">Guest execution</td><td><span class="st gray">Partial</span></td><td>The payment guest covers one fixed two-transaction window without deposits or withdrawals.</td></tr>
     <tr><td class="nm">7</td><td class="nm">Groth16 proof</td><td><span class="st line">One local run</span></td><td>One proof of the payment guest exists, with a synthetic publication and predecessor.</td></tr>
-    <tr><td class="nm">8</td><td class="nm">L1 verification</td><td><span class="st line">Verifier only</span></td><td>The adapted verifier accepted that proof on an isolated spec 498 chain.</td></tr>
-    <tr><td class="nm">9</td><td class="nm">Withdrawal payout</td><td><span class="st dim">Code and tests</span></td><td>The claim path is on main with negative tests; the 40,000-rao withdrawal in issue #31 is pending.</td></tr>
+    <tr><td class="nm">8</td><td class="nm">L1 verification</td><td><span class="st line">Verifier only</span></td><td>The adapted verifier accepted that proof on an isolated private Subtensor chain.</td></tr>
+    <tr><td class="nm">9</td><td class="nm">Withdrawal payout</td><td><span class="st dim">Code and tests</span></td><td>The claim path is on main with negative tests only; no withdrawal has been paid.</td></tr>
   </table>
-  <p style="font-size:18px; color:var(--faint); margin-top:12px;">Steps 1 to 4 use the chain79 test TaoCoin profile or the legacy AptosCoin fixture. Steps 5 to 7 use the separate chain184 fixture. One rao is one billionth of a TAO.</p>
-  <div class="source">Source: <a href="https://github.com/junhoyeo/ranvier/blob/cafcb8c361708e8af3096ea7ea823878e298a054/docs/ARCHITECTURE.md">docs/ARCHITECTURE.md, transaction lifecycle</a></div>
+  <p style="font-size:18px; color:var(--faint); margin-top:12px;">Steps 1 to 4 and steps 5 to 7 run on two different local test states, so no single transaction has gone through all nine steps yet.</p>
   <div class="footer"><div class="brand"><b>Ranvier</b><span>Track 1: Build a Subnet | December 2026</span></div><div>10 / 21</div></div>
 </section>
 
@@ -467,7 +460,6 @@ svg text { font-family:'Google Sans', system-ui, sans-serif; }
       <p style="font-size:19px; line-height:1.5; color:var(--ink2); margin-top:10px;">Request keys are at most 128 bytes, signed batches at most 4 MiB, and full messages at most 64 MiB. Bodies must arrive within 10 seconds, and client exchanges within 90 seconds.</p>
     </div>
   </div>
-  <div class="source">Sources: <a href="https://github.com/junhoyeo/ranvier/blob/cafcb8c361708e8af3096ea7ea823878e298a054/crates/ranvier-node/NATIVE_HTTP.md">crates/ranvier-node/NATIVE_HTTP.md</a>; <a href="https://github.com/junhoyeo/ranvier/blob/cafcb8c361708e8af3096ea7ea823878e298a054/crates/ranvier-node/NATIVE_LEDGER.md">crates/ranvier-node/NATIVE_LEDGER.md</a></div>
   <div class="footer"><div class="brand"><b>Ranvier</b><span>Track 1: Build a Subnet | December 2026</span></div><div>11 / 21</div></div>
 </section>
 
@@ -521,7 +513,6 @@ executed_at_secs</div>
     </div>
   </div>
   <p style="font-size:20px; line-height:1.5; color:var(--ink2); margin-top:22px; max-width:1680px;">The agent holds no custody: <span class="mono">agent_pay</span> calls <span class="mono">execute_payment</span>, which moves the funds inside the module. Before the grant checks, the vault must exist (103), the amount must be positive (1), and the statement digest must not be empty (108). A grant limits what the signer can spend from this vault. It does not determine whether an allowed payment matches the owner’s intent.</p>
-  <div class="source">Sources: <a href="https://github.com/junhoyeo/ranvier/blob/cafcb8c361708e8af3096ea7ea823878e298a054/move/sources/payment_vault.move">move/sources/payment_vault.move</a>; <a href="https://github.com/junhoyeo/ranvier/blob/cafcb8c361708e8af3096ea7ea823878e298a054/move/scripts/agent_pay.move">move/scripts/agent_pay.move</a>; <a href="https://github.com/junhoyeo/ranvier/blob/cafcb8c361708e8af3096ea7ea823878e298a054/README.md">README, bounded spend payment vault</a></div>
   <div class="footer"><div class="brand"><b>Ranvier</b><span>Track 1: Build a Subnet | December 2026</span></div><div>12 / 21</div></div>
 </section>
 
@@ -564,7 +555,6 @@ executed_at_secs</div>
     </div>
   </div>
   <p style="font-size:17px; color:var(--faint); margin-top:20px;">Apple M1 Max, 10 logical cores, 64 GiB, macOS 26.2; Rust 1.90.0; December 2, 2026. The host was shared with other jobs, with a one-minute load average of 66.85 at the start of the 32 distinct vault suite.</p>
-  <div class="source">Source: <a href="https://github.com/junhoyeo/ranvier/blob/cafcb8c361708e8af3096ea7ea823878e298a054/docs/benchmarks/durable-native-ledger/README.md">docs/benchmarks/durable-native-ledger/README.md</a></div>
   <div class="footer"><div class="brand"><b>Ranvier</b><span>Track 1: Build a Subnet | December 2026</span></div><div>13 / 21</div></div>
 </section>
 
@@ -575,7 +565,7 @@ executed_at_secs</div>
   <div class="title narrow">Eleven guest changes cut the two-transaction payment window from 734.2M to <em>38.6M RV64 steps</em></div>
   <div style="display:grid; grid-template-columns:1040px 1fr; column-gap:56px; margin-top:32px;">
     <div>
-      <div class="label">Cumulative RV64 steps after each change (PR #188)</div>
+      <div class="label">Cumulative RV64 steps after each change</div>
       <div class="bars" style="margin-top:12px;">
         <div class="row" style="grid-template-columns:400px 1fr; height:40px;"><div class="lab">Rebuilt baseline</div><div class="track"><div class="bar" style="width:84%"></div><span class="val" style="left:84%">734.2M</span></div></div>
         <div class="row" style="grid-template-columns:400px 1fr; height:40px;"><div class="lab">Direct authenticated reads</div><div class="track"><div class="bar" style="width:25.97%"></div><span class="val" style="left:25.97%">227.0M</span></div></div>
@@ -592,7 +582,7 @@ executed_at_secs</div>
       </div>
     </div>
     <div>
-      <div class="label">Batch guest (PR #187)</div>
+      <div class="label">Batch measurement program</div>
       <table class="tbl" style="margin-top:6px;">
         <colgroup><col><col style="width:150px"></colgroup>
         <tr><th>Batch</th><th class="r">RV64 steps</th></tr>
@@ -607,7 +597,6 @@ executed_at_secs</div>
       <p style="font-size:17px; line-height:1.5; color:var(--faint); margin-top:14px;">RV64 steps count the instructions SP1 executes in the guest; they are not proof time. The batch guest is a measurement program with its own 256-byte output.</p>
     </div>
   </div>
-  <div class="source">Sources: <a href="https://github.com/junhoyeo/ranvier/blob/cafcb8c361708e8af3096ea7ea823878e298a054/docs/STATUS.md">docs/STATUS.md (PR #188 and PR #187)</a>; <a href="https://github.com/junhoyeo/ranvier/blob/cafcb8c361708e8af3096ea7ea823878e298a054/docs/design/BATCHED-SETTLEMENT.md">docs/design/BATCHED-SETTLEMENT.md</a></div>
   <div class="footer"><div class="brand"><b>Ranvier</b><span>Track 1: Build a Subnet | December 2026</span></div><div>14 / 21</div></div>
 </section>
 
@@ -615,7 +604,7 @@ executed_at_secs</div>
 <section class="slide">
   <div class="corner"><div class="logo lg"><img src="assets/logos/succinct.png" alt="Succinct SP1"></div><div class="logo lg"><img src="assets/logos/bittensor.png" alt="Bittensor"></div></div>
   <div class="kicker">A6 Proof: Groth16 run and on-chain check</div>
-  <div class="title narrow">One CPU proving run took 55 minutes, and the verifier call on Subtensor 498 used <em>255,117 gas</em></div>
+  <div class="title narrow">One CPU proving run took 55 minutes, and the verifier call on a private Subtensor chain used <em>255,117 gas</em></div>
   <div style="display:grid; grid-template-columns:860px 1fr; column-gap:64px; margin-top:34px;">
     <div>
       <div class="label">Proving stages, seconds</div>
@@ -629,7 +618,6 @@ executed_at_secs</div>
       <dl class="kv" style="margin-top:26px; grid-template-columns:190px 1fr;">
         <dt>Total</dt><dd>3,311.3 seconds for the complete supervisor</dd>
         <dt>Settings</dt><dd>Four threads under a 50 GiB memory cap; a first attempt with SP1 defaults reached the cap after 300 seconds</dd>
-        <dt>Guest key</dt><dd class="mono">0x00789e57…ea8129a8</dd>
         <dt>Outputs</dt><dd>873 bytes of public values and a 356-byte Solidity proof</dd>
       </dl>
     </div>
@@ -637,7 +625,7 @@ executed_at_secs</div>
       <div class="label">BN254 precompile addresses</div>
       <table class="tbl" style="margin-top:6px;">
         <colgroup><col><col style="width:140px"><col style="width:190px"></colgroup>
-        <tr><th>Operation</th><th>Ethereum</th><th>Subtensor 498</th></tr>
+        <tr><th>Operation</th><th>Ethereum</th><th>Subtensor</th></tr>
         <tr><td style="font-size:19px; padding:10px 16px;">Addition</td><td class="mono" style="font-size:19px; padding:10px 16px;">0x06</td><td class="mono nm" style="font-size:19px; padding:10px 16px;">0x09</td></tr>
         <tr><td style="font-size:19px; padding:10px 16px;">Multiplication</td><td class="mono" style="font-size:19px; padding:10px 16px;">0x07</td><td class="mono" style="font-size:19px; padding:10px 16px;">0x07</td></tr>
         <tr><td style="font-size:19px; padding:10px 16px;">Pairing</td><td class="mono" style="font-size:19px; padding:10px 16px;">0x08</td><td class="mono" style="font-size:19px; padding:10px 16px;">0x08</td></tr>
@@ -654,8 +642,7 @@ executed_at_secs</div>
       </table>
     </div>
   </div>
-  <p style="font-size:17px; color:var(--faint); margin-top:14px;">The chain ran runtime spec 498 with chain ID 42, zero peers, and manual sealing. The test checked the verifier alone, with a synthetic payment context; it made no settlement or payout.</p>
-  <div class="source">Sources: <a href="https://github.com/junhoyeo/ranvier/blob/cafcb8c361708e8af3096ea7ea823878e298a054/docs/evidence/payment-groth16-1d71844.md">docs/evidence/payment-groth16-1d71844.md</a>; <a href="https://github.com/junhoyeo/ranvier/blob/cafcb8c361708e8af3096ea7ea823878e298a054/contracts/tao-proof/SP1-VERSION-CONTROL.md">contracts/tao-proof/SP1-VERSION-CONTROL.md</a>; <a href="https://github.com/junhoyeo/ranvier/blob/cafcb8c361708e8af3096ea7ea823878e298a054/contracts/tao-proof/qualification/PAIRED-HISTORY.md">contracts/tao-proof/qualification/PAIRED-HISTORY.md</a></div>
+  <p style="font-size:17px; color:var(--faint); margin-top:14px;">The chain was a private Subtensor development chain with no peers and manually sealed blocks. The test checked the verifier alone, with a synthetic payment context; it made no settlement or payout.</p>
   <div class="footer"><div class="brand"><b>Ranvier</b><span>Track 1: Build a Subnet | December 2026</span></div><div>15 / 21</div></div>
 </section>
 
@@ -696,7 +683,6 @@ executed_at_secs</div>
       <p style="margin-top:12px; font-size:18px; color:var(--faint);">The accepted head becomes the SHA-256 digest of the public values, so two publications with the same statement still produce different heads.</p>
     </div>
   </div>
-  <div class="source">Sources: <a href="https://github.com/junhoyeo/ranvier/blob/cafcb8c361708e8af3096ea7ea823878e298a054/docs/design/tao-proof-binding.md">docs/design/tao-proof-binding.md</a>; <a href="https://github.com/junhoyeo/ranvier/blob/cafcb8c361708e8af3096ea7ea823878e298a054/contracts/tao-proof/src/TaoProofSettlement.sol">contracts/tao-proof/src/TaoProofSettlement.sol</a>; <a href="https://github.com/junhoyeo/ranvier/blob/cafcb8c361708e8af3096ea7ea823878e298a054/contracts/tao-proof/NATIVE-PUBLICATION-SETTLEMENT.md">contracts/tao-proof/NATIVE-PUBLICATION-SETTLEMENT.md</a></div>
   <div class="footer"><div class="brand"><b>Ranvier</b><span>Track 1: Build a Subnet | December 2026</span></div><div>16 / 21</div></div>
 </section>
 
@@ -730,7 +716,7 @@ executed_at_secs</div>
       <p style="font-size:18px; line-height:1.5; color:var(--ink2); margin-top:2px;"><b style="color:#000;">C</b> is 1 only when status, abort code, writes, events, gas, sequence numbers, and the state root all match. <b style="color:#000;">D</b> is 0 after the deadline, and a timeout counts as a miss. The miner’s claimed latency is kept for audit and never enters <b style="color:#000;">u</b>. The reference validator implements this formula; the native service does not score yet.</p>
     </div>
     <div>
-      <div class="label">Testnet procedure (issue #4)</div>
+      <div class="label">Testnet procedure</div>
       <ul class="steps" style="margin-top:6px;">
         <li><span class="badge">1</span><span><b>Preflight</b> reads only <span class="mono">test.finney.opentensor.ai</span> and checks the genesis hash, runtime spec, and metadata SHA-256.</span></li>
         <li><span class="badge">2</span><span><b>Preview</b> derives the checkpoint call and fee without opening a wallet.</span></li>
@@ -741,7 +727,6 @@ executed_at_secs</div>
       <div class="card" style="margin-top:16px; padding:20px 24px;"><p style="font-size:19px; color:#000;">At finalized Testnet block 8,574,857, the dedicated keys held 0 rao and no NetUID, so no checkpoint has been published yet.</p></div>
     </div>
   </div>
-  <div class="source">Sources: <a href="https://github.com/junhoyeo/ranvier/blob/cafcb8c361708e8af3096ea7ea823878e298a054/crates/ranvier-node/src/validator.rs">crates/ranvier-node/src/validator.rs</a>; <a href="https://github.com/junhoyeo/ranvier/blob/cafcb8c361708e8af3096ea7ea823878e298a054/docs/testnet-operator.md">docs/testnet-operator.md</a>; <a href="https://github.com/junhoyeo/ranvier/issues/4">issue #4</a></div>
   <div class="footer"><div class="brand"><b>Ranvier</b><span>Track 1: Build a Subnet | December 2026</span></div><div>17 / 21</div></div>
 </section>
 
@@ -801,7 +786,6 @@ account = SHA3-256(BCS(FunctionInfo)
       <div class="card" style="margin-top:12px; padding:20px 24px;"><p style="font-size:18px;">Local tests rejected 18 altered action fields, wrong gas metadata, an expired authorization, a high-S signature, and a replay. The current settlement guest rejects account-abstraction signers, so this path needs a new guest qualification.</p></div>
     </div>
   </div>
-  <div class="source">Sources: <a href="https://github.com/junhoyeo/ranvier/blob/cafcb8c361708e8af3096ea7ea823878e298a054/docs/design/ETHEREUM-TYPED-ACTIONS.md">docs/design/ETHEREUM-TYPED-ACTIONS.md</a>; <a href="https://github.com/junhoyeo/ranvier/blob/cafcb8c361708e8af3096ea7ea823878e298a054/examples/typed-actions/golden.json">examples/typed-actions/golden.json</a>; <a href="https://github.com/junhoyeo/ranvier/issues/191">issue #191</a></div>
   <div class="footer"><div class="brand"><b>Ranvier</b><span>Track 1: Build a Subnet | December 2026</span></div><div>18 / 21</div></div>
 </section>
 
@@ -811,14 +795,14 @@ account = SHA3-256(BCS(FunctionInfo)
   <div class="title">Both DeFi ports run in local Move tests, and <em>proof coverage</em> is the next gate</div>
   <div style="display:grid; grid-template-columns:1fr 1fr; column-gap:32px; margin-top:36px;">
     <div class="card" style="padding:34px 40px; height:600px;">
-      <div style="display:flex; gap:18px; align-items:center;"><div class="logo full"><img src="assets/logos/flowx.jpg" alt="FlowX"></div><div><h3 style="font-size:28px;">Concentrated-liquidity DEX</h3><div style="font-size:17px; color:var(--faint); margin-top:2px;">Based on the FlowX CLMM, issue #189</div></div></div>
+      <div style="display:flex; gap:18px; align-items:center;"><div class="logo full"><img src="assets/logos/flowx.jpg" alt="FlowX"></div><div><h3 style="font-size:28px;">Concentrated-liquidity DEX</h3><div style="font-size:17px; color:var(--faint); margin-top:2px;">Based on the FlowX CLMM</div></div></div>
       <ul class="steps" style="margin-top:14px;">
         <li><span class="badge o">1</span><span>Separate modules handle tick math, price math, swap math, liquidity, the tick bitmap, positions, the oracle, pools, and the router.</span></li>
         <li><span class="badge o">2</span><span>Fee tiers are 100, 500, 3,000, and 10,000 millionths, with tick spacings of 2, 10, 60, and 200.</span></li>
         <li><span class="badge o">3</span><span><span class="mono">swap_exact_in</span> takes a minimum output, a price limit, and a deadline; a swap fills completely or aborts.</span></li>
         <li><span class="badge o">4</span><span>The tick math is a clean-room implementation with exact Q64.64 floors, checked at every valid tick.</span></li>
       </ul>
-      <div style="margin-top:10px; font-size:17px; color:var(--faint);">Warm diagnostic executions in draft PR #208, in RV64 steps, with no proof generated</div>
+      <div style="margin-top:10px; font-size:17px; color:var(--faint);">Warm diagnostic executions in RV64 steps, with no proof generated</div>
       <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:8px;">
         <div style="background:#fff; border-radius:14px; padding:12px 16px;"><b style="font-size:24px;">39.3M</b><div style="font-size:16px; color:var(--muted);">swap, 0 tick rows</div></div>
         <div style="background:#fff; border-radius:14px; padding:12px 16px;"><b style="font-size:24px;">43.9M</b><div style="font-size:16px; color:var(--muted);">swap, 1 tick row</div></div>
@@ -826,9 +810,9 @@ account = SHA3-256(BCS(FunctionInfo)
       </div>
     </div>
     <div class="card" style="padding:34px 40px; height:600px;">
-      <div style="display:flex; gap:18px; align-items:center;"><div class="logo full"><img src="assets/logos/aave.png" alt="Aave"></div><div><h3 style="font-size:28px;">Lending market</h3><div style="font-size:17px; color:var(--faint); margin-top:2px;">Port of Aave V3 for Aptos, issue #190</div></div></div>
+      <div style="display:flex; gap:18px; align-items:center;"><div class="logo full"><img src="assets/logos/aave.png" alt="Aave"></div><div><h3 style="font-size:28px;">Lending market</h3><div style="font-size:17px; color:var(--faint); margin-top:2px;">Port of Aave V3 for Aptos</div></div></div>
       <ul class="steps" style="margin-top:14px;">
-        <li><span class="badge o">1</span><span>The sources are copied unchanged from <span class="mono">aave/aptos-aave-v3</span> at <span class="mono">919362b</span> under Apache-2.0, with manifests pointed at Ranvier’s pinned framework.</span></li>
+        <li><span class="badge o">1</span><span>The sources are copied unchanged from Aave V3 for Aptos at a pinned revision, under Apache-2.0, with manifests pointed at Ranvier’s pinned framework.</span></li>
         <li><span class="badge o">2</span><span>Six packages hold 40 modules and 164,972 bytes of bytecode.</span></li>
         <li><span class="badge o">3</span><span>A local publish took 19 chunks and 291,119 gas; the largest chunk used 117,354 gas, 5.87% of the 2,000,000 per-transaction limit.</span></li>
         <li><span class="badge o">4</span><span>The lifecycle test supplies, borrows, repays part, withdraws collateral, lowers a price until the health factor falls below 1, and liquidates.</span></li>
@@ -836,7 +820,6 @@ account = SHA3-256(BCS(FunctionInfo)
       </ul>
     </div>
   </div>
-  <div class="source">Sources: <a href="https://github.com/junhoyeo/ranvier/blob/cafcb8c361708e8af3096ea7ea823878e298a054/move-packages/ranvier-clmm/README.md">move-packages/ranvier-clmm/README.md</a>; <a href="https://github.com/junhoyeo/ranvier/blob/cafcb8c361708e8af3096ea7ea823878e298a054/CLEAN-ROOM.md">CLEAN-ROOM.md</a>; <a href="https://github.com/junhoyeo/ranvier/blob/cafcb8c361708e8af3096ea7ea823878e298a054/move-vendor/aave/README.md">move-vendor/aave/README.md</a>; <a href="https://github.com/junhoyeo/ranvier/blob/cafcb8c361708e8af3096ea7ea823878e298a054/docs/STATUS.md">docs/STATUS.md</a></div>
   <div class="footer"><div class="brand"><b>Ranvier</b><span>Track 1: Build a Subnet | December 2026</span></div><div>19 / 21</div></div>
 </section>
 
@@ -845,27 +828,26 @@ account = SHA3-256(BCS(FunctionInfo)
   <div class="corner"><div class="logo lg"><img src="assets/logos/move.jpg" alt="Move"></div></div>
   <div class="kicker">A11 Open deployment: Remaining gates</div>
   <div class="title narrow">Open deployment needs the bytecode verifier to run <em>inside the proof</em></div>
-  <p class="sub">The settlement guest on main rejects module writes because it cannot yet verify new modules inside the proof. The checklist in issue #225 lists 13 gates; one is merged. A diagnostic proof of a minimal AMM publish and call verified locally on December 6, 2026, in draft PR #252.</p>
+  <p class="sub">The settlement guest on main rejects module writes because it cannot yet verify new modules inside the proof. The open deployment checklist lists 13 gates; one is merged. A diagnostic proof of a minimal AMM publish and call verified locally on December 6, 2026; that work is in draft.</p>
   <div style="display:grid; grid-template-columns:1fr 1fr; column-gap:56px; margin-top:22px;">
     <ul class="checks">
-      <li><span class="st solid">Merged</span><span>Scope the verified-module cache to the verified parent state (#212).</span></li>
-      <li><span class="st line">Draft PR</span><span>Accept publish, call, and upgrade from any account in the native node (#214).</span></li>
-      <li><span class="st line">Draft PR</span><span>Capture every read with a Merkle proof, including absent keys (#216).</span></li>
-      <li><span class="st line">Draft PR</span><span>Share one batch entry point between the native node and the guest (#229).</span></li>
-      <li><span class="st line">Draft PR</span><span>Run the publish verifier, linking, and compatibility checks inside the proof (#224).</span></li>
-      <li><span class="st line">Draft PR</span><span>Bind the spec and verifier configuration in public values, from an audited genesis (#210).</span></li>
-      <li><span class="st line">Draft PR</span><span>Enforce one output rule for reserved addresses, on-chain config, and TaoCoin supply (#223).</span></li>
+      <li><span class="st solid">Merged</span><span>Scope the verified-module cache to the verified parent state.</span></li>
+      <li><span class="st line">In draft</span><span>Accept publish, call, and upgrade from any account in the native node.</span></li>
+      <li><span class="st line">In draft</span><span>Capture every read with a Merkle proof, including absent keys.</span></li>
+      <li><span class="st line">In draft</span><span>Share one batch entry point between the native node and the guest.</span></li>
+      <li><span class="st line">In draft</span><span>Run the publish verifier, linking, and compatibility checks inside the proof.</span></li>
+      <li><span class="st line">In draft</span><span>Bind the spec and verifier configuration in public values, from an audited genesis.</span></li>
+      <li><span class="st line">In draft</span><span>Enforce one output rule for reserved addresses, on-chain config, and TaoCoin supply.</span></li>
     </ul>
     <ul class="checks">
-      <li><span class="st dim">Open</span><span>Show that exactly one TaoCoin mint capability is reachable (#210 audit).</span></li>
-      <li><span class="st line">Draft PR</span><span>Meter proving work as gas, with per-transaction and per-batch limits (#218).</span></li>
-      <li><span class="st line">Draft PR</span><span>Commit replay bytes in public values and check them on L1 (#215, #217).</span></li>
-      <li><span class="st line">Draft PR</span><span>Add forced inclusion and an escape hatch (#219, #221, #222, #226, #227).</span></li>
-      <li><span class="st dim">Open</span><span>Prove a batch in which one account publishes the AMM or Aave package and another calls it, accepted by the private 498 vault.</span></li>
+      <li><span class="st dim">Open</span><span>Show that exactly one TaoCoin mint capability is reachable.</span></li>
+      <li><span class="st line">In draft</span><span>Meter proving work as gas, with per-transaction and per-batch limits.</span></li>
+      <li><span class="st line">In draft</span><span>Commit replay bytes in public values and check them on L1.</span></li>
+      <li><span class="st line">In draft</span><span>Add forced inclusion and an escape hatch.</span></li>
+      <li><span class="st dim">Open</span><span>Prove a batch in which one account publishes the AMM or Aave package and another calls it, accepted by the settlement contract on the private chain.</span></li>
       <li><span class="st dim">Owner decision</span><span>Commission an external security audit.</span></li>
     </ul>
   </div>
-  <div class="source">Sources: <a href="https://github.com/junhoyeo/ranvier/issues/225">issue #225, Open Move deployments to all accounts (checklist as of December 6, 2026)</a>; <a href="https://github.com/junhoyeo/ranvier/pull/252">draft PR #252</a></div>
   <div class="footer"><div class="brand"><b>Ranvier</b><span>Track 1: Build a Subnet | December 2026</span></div><div>20 / 21</div></div>
 </section>
 
