@@ -373,8 +373,8 @@
                   />
                 </svg>
                 <p class="font-mono text-pretty text-subtle italic">
-                  Medians of six fresh ledgers for 32 payments to distinct test vaults; the ticker also lists the smaller workloads. Each run
-                  was one batch on a shared host with a load average of 66.85, so these are not throughput figures.
+                  Medians of six fresh ledgers for 32 payments to distinct test vaults. The host was shared with other jobs, with a one-minute
+                  load average of 66.85 when this suite started, so each figure describes one batch, not sustained throughput.
                 </p>
               </div>
             </div>
@@ -769,7 +769,8 @@
             <div class="mt-24">
               <h3 class="max-w-[40ch] text-2xl tracking-tight text-balance text-neutral-200">Pipeline status</h3>
               <p class="mt-4 max-w-[56ch] font-mono text-base/7 text-pretty text-neutral-400">
-                Steps 1 to 4 run on main. Steps 5 to 9 exist as separate parts that are not yet connected to each other or to steps 1 to 4.
+                As of December 6, 2026, steps 1 to 4 run on main. Steps 5 to 9 exist as separate parts that are not yet connected to each
+                other or to steps 1 to 4.
               </p>
               <ol role="list" class="mt-8 divide-y divide-white/10 rounded-md border border-white/10 bg-panel">
                 <li class="grid grid-cols-[2rem_1fr] gap-x-3 gap-y-2 px-4 py-4 sm:px-6 lg:grid-cols-[2rem_13rem_9rem_1fr] lg:items-baseline lg:gap-x-6">
@@ -1152,14 +1153,15 @@
                   <h3 class="mt-2 text-xl text-neutral-200">Settle a proven batch</h3>
                   <p class="mt-3 font-mono text-base/7 text-pretty text-neutral-400 sm:text-sm/6">
                     On a private Subtensor runtime, bind a real execution proof to the published transactions and the prior accepted state. Show that
-                    the contract advances once and rejects a duplicate or conflicting successor.
+                    the contract advances once and rejects a duplicate or conflicting successor. Then, after an audit and a reviewed deployment,
+                    repeat on public Testnet.
                   </p>
                 </div>
                 <div class="flex-1 border-t border-white/10 bg-well/60 px-6 py-5 sm:px-8">
                   <p class="font-mono text-sm/5 tracking-wide text-subtle uppercase sm:text-xs/5">Status</p>
                   <p class="mt-2 font-mono text-base/7 text-pretty text-neutral-400 sm:text-sm/6">
-                    The settlement contract is on main and has run only on a private chain. Public deployment will wait for audited artifacts and a
-                    reviewed deployment.
+                    The settlement contract is on main. On a private chain it rejected a deliberately wrong proof; no real proof has advanced it
+                    yet.
                   </p>
                 </div>
               </article>
@@ -1315,7 +1317,8 @@
                     </p>
                   </div>
                   <p class="mt-3 font-mono text-base/7 text-pretty text-neutral-300 sm:text-sm/6">
-                    The first application to take through settlement on the private Subtensor runtime.
+                    The first application to take through settlement on the private Subtensor runtime, and then on public Testnet after an audit
+                    and a reviewed deployment.
                   </p>
                 </div>
                 </div>
