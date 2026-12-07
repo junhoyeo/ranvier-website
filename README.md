@@ -17,7 +17,7 @@ Vercel serves the landing page and the deck PDF from this repository at `https:/
 | --- | --- |
 | `site/index.html` | The page. Static HTML with Tailwind CSS classes. |
 | `site/app.js` | Enhancements: the ticker loop, bar reveal, chart tooltips, the utility readout, and the roadmap buttons. The page reads completely without it. |
-| `site/assets/` | WOFF2 fonts and grayscale logo tiles from `tools/make_web_assets.py`, plus `hero-pleated-sheet.png`, the selected Higgsfield-generated hero artwork (concept 9). |
+| `site/assets/` | WOFF2 fonts and grayscale logo tiles from `tools/make_web_assets.py`, plus `hero-pleated-sheet.png`, the selected Higgsfield-generated hero artwork (concept 9), with its background removed into a true PNG alpha channel. |
 | `src/input.css` | Tailwind input: font faces, theme colors, and a few custom utilities. |
 
 ```sh
