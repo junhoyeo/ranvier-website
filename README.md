@@ -4,7 +4,7 @@ The Ranvier presentation for Track 1 (Build a Subnet): eight main slides and an 
 
 ## Hosting
 
-Vercel serves the PDF from this repository. `https://ranvier-network.vercel.app/checkpoint1` redirects (307, temporary) to the PDF named in `vercel.json`. The build step copies only that PDF into `public/`, so no other file in the repository is served. When a new version ships, change the file name in both the `buildCommand` and the redirect `destination` of `vercel.json`.
+Vercel serves the PDF from this repository. `https://ranvier-network.vercel.app/checkpoint1` redirects (307, temporary) to the PDF named in `vercel.json`. The build step copies the v2 and v3 PDFs into `public/`; both versions remain available at their direct URLs, and `/checkpoint1` currently selects v3. No source files are served. When a new version ships, change the file name in both the `buildCommand` and the redirect `destination` of `vercel.json`.
 
 Every response carries `X-Robots-Tag: noindex`.
 
