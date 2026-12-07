@@ -7,14 +7,19 @@
   "redirects": [
     {
       "source": "/checkpoint1",
-      "destination": "/Ranvier_Track1_Deck_draft_v2.pdf",
+      "destination": "/Ranvier_Track1_Deck_draft_v3.pdf",
       "permanent": false
     }
   ],
   "headers": [
     {
       "source": "/(.*)",
-      "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }]
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
+        }
+      ]
     }
   ]
 }

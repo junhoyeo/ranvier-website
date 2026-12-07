@@ -41,11 +41,10 @@ export function createSiteServer({ live }) {
       response.end();
       return;
     }
-    const deck = config.redirects.find((rule) => rule.source === "/checkpoint1")?.destination;
     let path;
     if (!live) path = within(out, url.pathname);
     else if (url.pathname === "/styles.css") path = join(out, "styles.css");
-    else if (url.pathname === deck) path = join(root, deck.slice(1));
+    else if (/^\/Ranvier_Track1_Deck_draft_v\d+\.pdf$/.test(url.pathname)) path = join(root, url.pathname.slice(1));
     else path = within(site, url.pathname);
     try {
       if (!path) throw new Error("outside the served folder");

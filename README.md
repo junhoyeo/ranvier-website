@@ -7,8 +7,8 @@ The Ranvier presentation for Track 1 (Build a Subnet): eight main slides and an 
 Vercel serves the landing page and the deck PDF from this repository at `https://ranvier-network.vercel.app`.
 
 - `/` is the landing page in `site/`.
-- `/checkpoint1` redirects (307, temporary) to the PDF named in the redirect `destination` of `vercel.json`. When a new version ships, change that file name; the build reads it from there.
-- `npm run build` (`tools/build-site.mjs`) writes `public/`: the page, its script, its assets, the compiled stylesheet, and that one PDF. No other file in the repository is served.
+- `/checkpoint1` redirects (307, temporary) to the PDF named in the redirect `destination` of `vercel.json`. It currently selects v3. When a new version ships, change that file name; the build reads it from there.
+- `npm run build` (`tools/build-site.mjs`) writes `public/`: the page, its script, its assets, the compiled stylesheet, and the versioned deck PDFs. No other file in the repository is served.
 - Every file response carries `X-Robots-Tag: noindex`.
 
 ## Landing page

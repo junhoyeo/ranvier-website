@@ -34,9 +34,13 @@ const FONTS = ['400 16px "Google Sans"', '500 16px "Google Sans"', '400 16px "Go
   const deck = await head("/checkpoint1");
   if (deck.status !== 307 || !/^\/Ranvier_Track1_Deck_draft_v\d+\.pdf$/.test(deck.location || "")) issues.push(`/checkpoint1 returned ${deck.status} to ${deck.location}`);
   else if ((await head(deck.location)).status !== 200) issues.push(`${deck.location} is not served`);
+  for (const version of [2, 3]) {
+    const path = `/Ranvier_Track1_Deck_draft_v${version}.pdf`;
+    if ((await head(path)).status !== 200) issues.push(`${path} is not served`);
+  }
   for (const path of ["/deck.html", "/vercel.json", "/README.md", "/src/input.css", "/tools/build-site.mjs", "/.env.local", "/assets/.DS_Store", "/assets/logos/aave.png"]) {
     const { status } = await head(path);
-    if (status !== 404) issues.push(`${path} returned ${status}; only the page, its assets, and the deck PDF may be served`);
+    if (status !== 404) issues.push(`${path} returned ${status}; only the page, its assets, and versioned deck PDFs may be served`);
   }
 
   const browser = await chromium.launch({ channel: "chrome" });
