@@ -1,7 +1,7 @@
 {
-  "name": "ranvier-site",
+  "name": "ranvier-website",
   "private": true,
-  "description": "Landing page and deck redirect for ranvier-network.vercel.app",
+  "description": "Ranvier website and investor relations (IR) materials, including presentation decks and technical appendices.",
   "license": "AGPL-3.0-or-later",
   "scripts": {
     "build": "node tools/build-site.mjs",
