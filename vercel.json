@@ -1,8 +1,8 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "buildCommand": "rm -rf public && mkdir -p public && cp Ranvier_Track1_Deck_draft_v2.pdf Ranvier_Track1_Deck_draft_v3.pdf public/",
-  "installCommand": "",
+  "installCommand": "npm ci",
+  "buildCommand": "npm run build",
   "outputDirectory": "public",
   "redirects": [
     {
