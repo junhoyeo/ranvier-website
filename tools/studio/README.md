@@ -22,3 +22,16 @@ disposable output directory if you do not want those PNGs alongside the script.
 
 `export_webp.py` uses the project’s existing Pillow installation only; it does not resize
 or strip alpha. Quality 100 writes lossless WebP; the default 92 is a compact lossy export.
+
+## Ecosystem landing
+
+Run the following in the website checkout with Blender 5, Pillow and fontTools.
+The two WebP files preserve the alpha channel and trim only the transparent border.
+The last command also exports a lighter copy of the original December fold artwork
+for the developer section and the 1200 × 630 social card using the bundled fonts.
+
+```sh
+env SAMPLES=14 SIZE=1512 OUTPUT_DIR=/tmp/ranvier-studio blender --background --factory-startup --threads 4 --python-exit-code 1 --python tools/studio/ecosystem.py
+python3 tools/studio/export_webp.py /tmp/ranvier-studio/ecosystem.png /tmp/ranvier-studio/lending.png --quality 94 --trim --output-dir site/assets/3d
+python3 tools/studio/landing_assets.py
+```

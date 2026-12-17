@@ -3,22 +3,22 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Ranvier — Autopilot for your treasury</title>
-    <meta name="theme-color" content="#090909" />
+    <title>Ranvier: Build DeFi apps for Bittensor</title>
+    <meta name="theme-color" content="#0b0b0c" />
     <meta
       name="description"
-      content="Put a trading budget on autopilot. Set limits in your wallet and check every swap with Ranvier."
+      content="Explore a shared Move execution layer for Bittensor. Try Autopilot, test a native exchange and build DeFi apps with Ranvier."
     />
-    <meta property="og:title" content="Ranvier — Your agent trades. You set the rules." />
+    <meta property="og:title" content="Ranvier: Build DeFi apps for Bittensor" />
     <meta
       property="og:description"
-      content="Delegate trades with a signed mandate. Follow each decision, inspect receipts and revoke access from your wallet."
+      content="Discover trading, lending and payment apps built with Move. Try a trading agent and verify a swap in your browser."
     />
     <meta property="og:type" content="website" />
-    <meta property="og:image" content="/assets/3d/share.png" />
+    <meta property="og:image" content="/assets/3d/ecosystem-share.png" />
     <link rel="icon" type="image/svg+xml" href="/assets/ranvier.svg" />
     <link rel="preload" href="/assets/fonts/Geist.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href="/assets/3d/vault.webp" as="image" />
+    <link rel="preload" href="/assets/3d/ecosystem.webp" as="image" />
     <link rel="stylesheet" href="/styles.css" />
     <script src="/app.js" defer></script>
   </head>
@@ -27,9 +27,10 @@
     <header class="nav wrap">
       <a href="/" class="brand"><img src="/assets/ranvier.svg" width="36" height="24" alt="" />Ranvier</a>
       <nav aria-label="Main">
-        <a href="#how">How it works</a>
-        <a href="#playground">Playground</a>
+        <a href="#ecosystem">Ecosystem</a>
+        <a href="#playground">Autopilot</a>
         <a href="#network">Network</a>
+        <a href="#build">Developers</a>
       </nav>
       <div class="nav-end">
         <a class="deck" href="/checkpoint1">Read the deck <span aria-hidden="true">↗</span></a>
@@ -39,20 +40,29 @@
     <main id="main">
       <section class="hero wrap" aria-labelledby="headline">
         <div class="intro">
-          <div class="eyebrow"><i></i> Ranvier Autopilot</div>
-          <h1 id="headline">Your agent trades.<br />You set the <em>rules.</em></h1>
+          <div class="eyebrow"><i></i> Verifiable Move execution</div>
+          <h1 id="headline">Build DeFi apps<br />for <em>Bittensor.</em></h1>
           <p>
-            Give your agent a trading budget. Set the limit on each swap, check every receipt and revoke
-            access from your wallet.
+            Ranvier is a shared Move runtime for trading, lending and payments. Try Autopilot to see an agent
+            trade within limits you sign.
           </p>
           <div class="buttons">
-            <a class="button primary" href="/app/">Try the demo <span aria-hidden="true">↗</span></a>
-            <a class="button muted" href="#playground">Test the limits</a>
+            <a class="button primary" href="#ecosystem"
+              ><span class="wide-label">Explore the ecosystem</span
+              ><span class="small-label">Explore apps</span> <span aria-hidden="true">↓</span></a
+            >
+            <a class="button muted" href="/app/">Try Autopilot <span aria-hidden="true">↗</span></a>
           </div>
         </div>
-        <div class="machine" aria-hidden="true">
+        <div class="machine">
           <div class="aura"></div>
-          <svg class="circuit" viewBox="-480 -370 960 740" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <svg
+            class="circuit"
+            aria-hidden="true"
+            viewBox="-480 -370 960 740"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+          >
             <defs>
               <linearGradient id="light" x1="0" y1="0" x2="1" y2="0">
                 <stop stop-color="#693216" stop-opacity=".2" />
@@ -69,46 +79,89 @@
           <div class="coreFloat">
             <img
               class="core"
-              src="/assets/3d/vault.webp"
-              width="915"
-              height="781"
-              alt=""
+              src="/assets/3d/ecosystem.webp"
+              width="1212"
+              height="816"
+              alt="Four application modules connected to the Ranvier execution layer."
               fetchpriority="high"
             />
+            <a href="#autopilot" class="port port-agent">Autopilot</a>
+            <a href="#market" class="port port-market">Exchange</a>
+            <a href="#payments" class="port port-payments">Payments</a>
+            <a href="#lending" class="port port-lending">Lending</a>
           </div>
-          <img class="token in" src="/assets/3d/coin.webp" alt="" />
-          <img class="token out" src="/assets/3d/btc.webp" alt="" />
         </div>
       </section>
-      <section class="steps wrap" id="how" aria-label="How it works">
-        <article>
-          <img src="/assets/3d/wallet.webp" alt="" />
-          <h2>Sign a mandate</h2>
-          <p>Set a spending cap, a price limit and an expiry. Keep your private key in your wallet.</p>
-        </article>
-        <article>
-          <img src="/assets/3d/agent.webp" alt="" />
-          <h2>Let your agent run</h2>
-          <p>Set a recurring swap. The vault checks each order against your rules before funds move.</p>
-        </article>
-        <article>
-          <img src="/assets/3d/receipt.webp" alt="" />
-          <h2>Check every trade</h2>
-          <p>Open the receipt to see what moved, what got blocked and how much budget remains.</p>
-        </article>
+      <section class="ecosystem wrap" id="ecosystem" aria-labelledby="eco-title">
+        <div class="eco-title">
+          <div>
+            <div class="eyebrow"><i></i> The Ranvier ecosystem</div>
+            <h2 id="eco-title">One runtime. <em>Many apps.</em></h2>
+          </div>
+          <p>
+            Each app defines its own rules in Move. A trading app can cap each swap, while a payments app can
+            limit how much an agent pays a supplier.
+          </p>
+        </div>
+        <div class="applications">
+          <article id="autopilot">
+            <img src="/assets/3d/agent.webp" alt="" width="320" height="235" />
+            <span class="availability">Interactive demo</span>
+            <h3>Autopilot</h3>
+            <p>Schedule recurring buys, set a budget and see which orders your vault blocks.</p>
+            <a class="textlink" href="/app/">Try the demo <span aria-hidden="true">↗</span></a>
+          </article>
+          <article id="market">
+            <img src="/assets/3d/swap.webp" alt="" width="313" height="257" />
+            <span class="availability">Local market</span>
+            <h3>Native Market</h3>
+            <p>Swap tUSDC for tBTC. Two vaults can trade against one pool without sharing balances.</p>
+            <a class="textlink" href="/app/?wallet&amp;native"
+              >Open Native Market <span aria-hidden="true">↗</span></a
+            >
+          </article>
+          <article id="payments">
+            <img src="/assets/3d/wallet.webp" alt="" width="320" height="269" />
+            <span class="availability">Move example</span>
+            <h3>Agent payments</h3>
+            <p>
+              Give an agent a spending allowance for services. Check every payment against the remaining
+              budget.
+            </p>
+            <a
+              class="textlink"
+              href="https://github.com/junhoyeo/ranvier/blob/feat/ranvier-autopilot/move/sources/payment_vault.move"
+              >Read the module <span aria-hidden="true">↗</span></a
+            >
+          </article>
+          <article id="lending">
+            <img src="/assets/3d/lending.webp" alt="" width="509" height="344" />
+            <span class="availability">Local prototype</span>
+            <h3>Lending</h3>
+            <p>
+              Test a vault that supplies assets to a lending pool and lets the owner withdraw them. Borrowing
+              is disabled.
+            </p>
+            <a
+              class="textlink"
+              href="https://github.com/junhoyeo/ranvier/tree/feat/ranvier-autopilot/move-profiles/native-lending"
+              >Run the example <span aria-hidden="true">↗</span></a
+            >
+          </article>
+        </div>
       </section>
       <section class="playground wrap" id="playground">
-        <div class="story">
-          <div class="eyebrow"><i></i> Interactive demo</div>
-          <h2>When the agent<br />gets it wrong.</h2>
+        <div class="story" id="how">
+          <div class="eyebrow" id="demo"><i></i> Autopilot demo</div>
+          <h2 id="problem">Your agent trades.<br />You set the <em>rules.</em></h2>
           <p>
-            What if a bad instruction makes your agent try to spend more than you signed for? Change the order
-            size to see which trades the vault would allow.
+            Give Autopilot a limit of 100 tUSDC per swap. Try a larger order and see how the vault responds
+            before any funds move.
           </p>
           <a class="textlink" href="/app/">Open the full demo <span aria-hidden="true">↗</span></a>
         </div>
         <form class="testbench" id="trial">
-          <div class="caption"><strong>Swap request</strong><span>FlowX CLMM</span></div>
+          <div class="caption"><strong>Swap request</strong><span>Simulation</span></div>
           <div class="route">
             <div class="currency"><img src="/assets/3d/coin.webp" alt="" /> tUSDC</div>
             <img src="/assets/3d/swap.webp" alt="to" width="34" />
@@ -126,11 +179,11 @@
           </div>
         </form>
       </section>
-      <section class="network" id="network">
+      <section class="network" id="network" aria-labelledby="stack-title">
         <div class="wrap">
-          <div class="eyebrow"><i></i> The Ranvier network</div>
-          <h2>From wallet to receipt.</h2>
-          <div class="architecture">
+          <div class="eyebrow" id="bittensor"><i></i> Inside Ranvier</div>
+          <h2 id="stack-title">How a trade gets verified.</h2>
+          <div class="architecture" id="how-it-works" data-step="0">
             <div class="exploded" aria-hidden="true">
               <img class="tier top" src="/assets/3d/top.webp" alt="" />
               <img class="tier mid" src="/assets/3d/mid.webp" alt="" />
@@ -138,47 +191,81 @@
             </div>
             <div class="layers">
               <details name="stack" open>
-                <summary><img src="/assets/3d/shield.webp" alt="" />Move vaults</summary>
+                <summary><img src="/assets/3d/shield.webp" alt="" />Move execution</summary>
                 <p>
-                  Trade against one shared pool while keeping a separate vault and daily budget.
-                  Your agent buys only within the limits you sign.
+                  An app sets the rules. For Autopilot, the vault checks the agent, order size and minimum
+                  amount out before a swap can change the balance.
                 </p>
-                <a class="textlink" href="/app/?wallet&amp;native">Open Native Market ↗</a>
+                <a class="textlink" href="/app/#funded">Follow a test trade from deposit to withdrawal ↗</a>
               </details>
               <details name="stack">
-                <summary><img src="/assets/3d/agent.webp" alt="" />Agent execution</summary>
+                <summary><img src="/assets/3d/agent.webp" alt="" />Independent replay</summary>
                 <p>
-                  Give an agent a narrow job like buying tBTC on a schedule. Change its allowance or revoke
-                  access without sharing the wallet that owns the vault.
+                  In the local network, a miner runs signed transactions and a validator repeats the work from
+                  the same starting state. They compare the outputs to catch any disagreement.
                 </p>
-                <a class="textlink" href="/app/#funded">Follow a trade from deposit to withdrawal ↗</a>
+                <a
+                  class="textlink"
+                  href="https://github.com/junhoyeo/ranvier/blob/feat/ranvier-autopilot/tools/autopilot/native_jobs.py"
+                  >See the replay code ↗</a
+                >
               </details>
               <details name="stack">
                 <summary><img src="/assets/3d/receipt.webp" alt="" />SP1 proofs</summary>
                 <p>
-                  Check the price, amount and budget behind a swap. Download its proof and verify those
-                  numbers independently.
+                  A proof lets you check that a signed swap produced the recorded result. Verify a completed
+                  trade in your browser without connecting a wallet.
                 </p>
                 <a class="textlink" href="/app/#execution">Verify a Move swap ↗</a>
               </details>
               <details name="stack">
                 <summary><img src="/assets/3d/vault.webp" alt="" />Bittensor settlement</summary>
                 <p>
-                  Follow a swap from its proof to its settlement on a private Subtensor network. Check the
-                  trade amounts and the block that finalized the record.
+                  A settlement contract checks the proof before accepting a new balance. Inspect the
+                  transaction and finality record from a private Subtensor network.
                 </p>
+                <a class="textlink" href="/app/#execution">Inspect the settlement ↗</a>
               </details>
             </div>
           </div>
+          <a class="proof-strip" id="results" href="/app/#execution">
+            <img src="/assets/3d/receipt.webp" alt="" width="291" height="320" />
+            <div>
+              <span class="availability">Recorded swap on private Subtensor</span>
+              <strong>100 tUSDC <span aria-hidden="true">→</span> 0.00124937 tBTC</strong>
+            </div>
+            <div class="checkpoint">
+              <span>Settlement block <b>#786</b></span>
+              <span>Finality checkpoint <b>#1024</b></span>
+            </div>
+            <span class="textlink">Verify in browser <span aria-hidden="true">↗</span></span>
+          </a>
         </div>
       </section>
-      <section class="closing wrap">
-        <h2>Give your agent a budget.</h2>
-        <a class="button primary" href="/app/">Try Autopilot <span aria-hidden="true">↗</span></a>
+      <section class="closing wrap" id="build" aria-labelledby="build-title">
+        <div id="roadmap">
+          <div class="eyebrow"><i></i> For developers</div>
+          <h2 id="build-title">What will you build?</h2>
+          <p>
+            Start with a Move module and test your own DeFi app locally. We are working toward letting
+            independent teams publish their apps on Ranvier and prove how they run.
+          </p>
+          <div class="buttons">
+            <a
+              class="button primary"
+              href="https://github.com/junhoyeo/ranvier/blob/feat/ranvier-autopilot/tools/autopilot/NATIVE_MARKET.md"
+              >Build on Ranvier <span aria-hidden="true">↗</span></a
+            >
+            <a class="textlink" href="https://github.com/junhoyeo/ranvier/tree/feat/ranvier-autopilot"
+              >View source <span aria-hidden="true">↗</span></a
+            >
+          </div>
+        </div>
       </section>
     </main>
     <footer class="wrap">
       <a class="brand" href="/"><img src="/assets/ranvier.svg" alt="" width="30" height="20" />Ranvier</a>
+      <a href="#ecosystem">Ecosystem</a>
       <a href="/checkpoint1">Deck <span aria-hidden="true">↗</span></a>
       <a href="#main">Back to top <span aria-hidden="true">↑</span></a>
     </footer>
