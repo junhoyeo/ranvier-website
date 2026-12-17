@@ -66,6 +66,11 @@ test("only same-origin wallet calls use the preview engine", async (t) => {
   assert.equal(init.redirect, "error");
   assert(!JSON.stringify(init).includes("private-browser-cookie"));
   assert(!JSON.stringify(init).includes("test-only"));
+  const valid = "receipts/2/chain";
+  const evidence = await send(request({ method: "GET", url: "/api/v1/" + valid, query: { route: valid } }));
+  assert.equal(evidence.code, 200);
+  assert.equal(fetch.mock.calls[1].arguments[0], upstream + "/api/v1/" + valid);
+  assert.equal(fetch.mock.calls[1].arguments[1].headers.Authorization, token);
   const headers = request().headers;
   for (const [fields, status] of [
     [{ headers: { ...headers, host: "other.example" } }, 403],
@@ -73,6 +78,19 @@ test("only same-origin wallet calls use the preview engine", async (t) => {
     [{ headers: { ...headers, authorization: "" } }, 401],
     [{ headers: { ...headers, "sec-fetch-site": "cross-site" } }, 403],
     [{ method: "GET" }, 404],
+    [
+      {
+        method: "GET",
+        url: "/api/v1/" + valid,
+        query: { route: valid },
+        headers: { ...headers, authorization: "" },
+      },
+      401,
+    ],
+    [
+      { method: "GET", url: "/api/v1/receipts/2/chain/extra", query: { route: "receipts/2/chain/extra" } },
+      404,
+    ],
     [{ url: "/api/v1/state", query: { route: "actions" } }, 404],
     [{ url: "/api/gateway?route=rpc", query: { route: "rpc" } }, 404],
     [{ query: { route: ["actions", "agent"] } }, 404],
@@ -82,5 +100,5 @@ test("only same-origin wallet calls use the preview engine", async (t) => {
     assert.equal((await send(request(fields))).code, status);
   process.env.VERCEL_ENV = "production";
   assert.equal((await send(request())).code, 503);
-  assert.equal(fetch.mock.callCount(), 1);
+  assert.equal(fetch.mock.callCount(), 2);
 });

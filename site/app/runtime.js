@@ -217,6 +217,11 @@ function validateEvent(event) {
         integer(finality.number, "private checkpoint height", 1);
         bytes32(finality.registryBlockHash, "private registry block hash");
         bytes32(finality.marketBlockHash, "private market block hash");
+        if (
+          finality.browserEvidence !== undefined &&
+          (!finality.marketProof || !/^[a-f0-9]{64}$/.test(finality.browserEvidence))
+        )
+          fail("invalid chain evidence reference");
         if (finality.marketProof !== undefined)
           validateMarketProof(finality.marketProof, proof.privateSettlement);
       }
@@ -742,6 +747,27 @@ export class Runtime {
     )
       fail("engine did not confirm the requested schedule");
     return updated;
+  }
+
+  async chainEvidence(receipt) {
+    integer(receipt.id, "receipt id", 1);
+    const pin = receipt.proof.privateFinality;
+    if (!pin?.browserEvidence) fail("missing witness reference");
+    const data = await this.#request(`/receipts/${receipt.id}/chain`);
+    if (
+      !isObject(data) ||
+      data.version !== 1 ||
+      data.kind !== receipt.proof.kind ||
+      data.transaction !== receipt.txHash ||
+      data.checkpoint !== pin.checkpoint ||
+      typeof data.export !== "string" ||
+      data.export.length > 2796204 ||
+      !Array.isArray(data.captures) ||
+      data.captures.length !== 2 ||
+      !isObject(data.witness)
+    )
+      fail("unrelated private settlement evidence");
+    return data;
   }
 
   async receipt(id) {

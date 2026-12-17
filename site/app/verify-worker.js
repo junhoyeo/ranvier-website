@@ -125,12 +125,14 @@ self.onmessage = async ({ data }) => {
     if (data.chain) {
       self.postMessage("checking-chain");
       const { verifyChain } = await import("./finality.js");
-      await verifyChain(data.receipt, data.kind);
+      await verifyChain(data.receipt, data.kind, data.bundle);
     }
     self.postMessage("verified");
   } catch (error) {
     self.postMessage(
-      error.message === "Receipt mismatch" || error instanceof WebAssembly.RuntimeError
+      error.message === "Receipt mismatch" ||
+        error.message?.startsWith("Contract code verification:") ||
+        error instanceof WebAssembly.RuntimeError
         ? "invalid"
         : "unavailable",
     );

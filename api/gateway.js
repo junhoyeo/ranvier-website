@@ -13,7 +13,7 @@ const posts = new Set([
   "actions",
   "agent",
 ]);
-const readPath = /^(?:state|receipts\/[1-9][0-9]{0,14})$/;
+const readPath = /^(?:state|receipts\/[1-9][0-9]{0,14}(?:\/chain)?)$/;
 const bearer = /^Bearer [a-f0-9]{64}$/;
 const requestKey = /^[a-zA-Z0-9_-]{8,100}$/;
 

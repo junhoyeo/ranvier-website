@@ -2,6 +2,7 @@
 // Run in a disposable worker. Inputs are the recorded private chain's two
 // signed transactions and their trie witnesses; no wallet or RPC is involved.
 import { loadArchive, loadPinned } from "./sample.js";
+import { checkContracts } from "./contract-code.js";
 
 const wasmHash = "bfa83cb2c46e81d4bc9587c1cfbf8ebeebea68d712461229e9305d8025f3309c";
 const captures = {
@@ -69,17 +70,33 @@ async function verifier(binary) {
   };
 }
 
-export async function verifyChain(receipt, kind) {
+export async function verifyChain(input, kind, bundle = null) {
+  const live = !input.event;
+  const receipt = live ? { ...input.proofs[kind], event: input } : input;
   const { privateReceipt: record, privateSettlement: market, privateFinality: finality, event } = receipt;
   check(Object.hasOwn(captures, kind) && record.kind === kind && market.kind === kind);
   const root = "/app/chain/" + kind + "/";
-  const [wasm, history, registryCapture, marketCapture, witness] = await Promise.all([
-    loadPinned("/app/chain/verify.wasm", wasmHash),
-    loadPinned(root + "export.bin", finality.exportSha256),
-    loadArchive(root + "registry.json", captures[kind][0]),
-    loadArchive(root + "market.json", captures[kind][1]),
-    loadArchive(root + "witness.json", witnessPins[kind]),
-  ]);
+  if (live) {
+    check(
+      bundle?.version === 1 &&
+        bundle.kind === kind &&
+        bundle.transaction === event.txHash &&
+        bundle.checkpoint === finality.checkpoint &&
+        bundle.captures?.length === 2 &&
+        typeof bundle.export === "string" &&
+        bundle.export.length <= 2796204,
+    );
+  }
+  await checkContracts(receipt, kind);
+  const wasm = await loadPinned("/app/chain/verify.wasm", wasmHash);
+  const [history, registryCapture, marketCapture, witness] = live
+    ? [Uint8Array.from(atob(bundle.export), (c) => c.charCodeAt(0)), ...bundle.captures, bundle.witness]
+    : await Promise.all([
+        loadPinned(root + "export.bin", finality.exportSha256),
+        loadArchive(root + "registry.json", captures[kind][0]),
+        loadArchive(root + "market.json", captures[kind][1]),
+        loadArchive(root + "witness.json", witnessPins[kind]),
+      ]);
   check(new DataView(history.buffer).getBigUint64(0, true) === BigInt(finality.number));
   const values = Uint8Array.from(receipt.publicValues.slice(2).match(/../g), (x) => parseInt(x, 16));
   const digest = hex(new Uint8Array(await crypto.subtle.digest("SHA-256", values)));
@@ -135,7 +152,12 @@ export async function verifyChain(receipt, kind) {
     };
   }
   const records = [record, market],
-    pins = [finality.registry, finality.market];
+    pins = live
+      ? ["registry", "market"].map((role) => ({
+          blockHash: finality[role + "BlockHash"],
+          stateRoot: finality.marketProof[role + "StateRoot"],
+        }))
+      : [finality.registry, finality.market];
   const transactions = [registryCapture, marketCapture].map((capture, i) => ({
     ...Object.fromEntries(
       Object.entries(capture).map(([key, v]) => [key.replace(/_([a-z])/g, (_, c) => c.toUpperCase()), v]),

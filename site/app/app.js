@@ -885,7 +885,8 @@ async function receipt(id) {
     (local ? "Native receipt" : "Demo receipt") + " #" + id,
   );
   if (local) $("sheet").querySelector('[data-action="download"]').onclick = () => downloadReceipt(e);
-  if (local && e.proof.status === "proven") addVerifier(e, e.proof.kind);
+  if (local && e.proof.status === "proven")
+    addVerifier(e, e.proof.kind, Boolean(e.proof.privateFinality?.browserEvidence));
 }
 function addVerifier(receipt, kind, chain = false) {
   const panel = document.createElement("div");
@@ -894,11 +895,15 @@ function addVerifier(receipt, kind, chain = false) {
   $("sheet").querySelector(".sheet-actions").before(panel);
   const control = panel.querySelector("button");
   const result = panel.querySelector("p");
-  control.onclick = () => {
+  control.onclick = async () => {
     control.disabled = true;
     result.textContent = L("Checking the proof and trade details…", "증명과 거래 내역을 확인하고 있어요…");
-    let worker, timer;
+    let worker,
+      timer,
+      finished = false;
     const finish = (state) => {
+      if (finished) return;
+      finished = true;
       clearTimeout(timer);
       worker?.terminate();
       $("dialog").removeEventListener("close", cancel);
@@ -947,14 +952,15 @@ function addVerifier(receipt, kind, chain = false) {
               "Both transactions, contract code and balances match checkpoint #",
               "두 거래, 계약 코드, 잔액이 일치합니다. 체크포인트 #",
             ) +
-            receipt.privateFinality.number +
+            (receipt.privateFinality ?? receipt.proof.privateFinality).number +
             ".";
         }
       };
       worker.onerror = () => finish("unavailable");
       $("dialog").addEventListener("close", cancel, { once: true });
       timer = setTimeout(() => finish("unavailable"), chain ? 60000 : 30000);
-      worker.postMessage({ receipt, kind, chain });
+      const bundle = chain && !receipt.event ? await engine.chainEvidence(receipt) : null;
+      if (!finished) worker.postMessage({ receipt, kind, chain, bundle });
     } catch {
       finish("unavailable");
     }
