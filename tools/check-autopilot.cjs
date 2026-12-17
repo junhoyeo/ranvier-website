@@ -50,6 +50,7 @@ async function run() {
     await wait("dialog", "Private Subtensor receipt");
     await wait("dialog", "#32");
     await wait("dialog", "#290");
+    await wait("dialog", "#512");
     await click(".verify-device button");
     await wait(".verify-device", "Policy proof verified.", 30000);
     const outcomes = await page.evaluate(async () => {

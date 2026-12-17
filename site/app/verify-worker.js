@@ -71,7 +71,11 @@ function executionBinding(event, artifacts, values) {
     requireThat("0x" + hex(values.slice(start, end)) === value);
   if (a.vault) requireThat("0x" + hex(values.slice(142, 174)) === a.vault);
   requireThat(
-    a.usdc - b.usdc === event.amount && b.btc - a.btc === event.output && a.actionNonce + 1 === b.actionNonce,
+    a.usdc - b.usdc === event.amount &&
+      b.btc - a.btc === event.output &&
+      a.actionNonce + 1 === b.actionNonce &&
+      (b.used - a.used) * 1e6 === event.amount &&
+      ["epoch", "agent", "owner", "slippageBps"].every((field) => a[field] === b[field]),
   );
   requireThat(Number.isSafeInteger(a.slippageBps) && a.slippageBps >= 0 && a.slippageBps <= 500);
   const min = (BigInt(event.amount) * BigInt(10000 - a.slippageBps) + 7999999n) / 8000000n;

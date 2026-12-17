@@ -25,6 +25,8 @@ cpSync(join(site, "app.js"), join(out, "app.js"));
 cpSync(join(site, "app"), join(out, "app"), { recursive: true });
 const walletRelay = process.env.RANVIER_WALLET_RELAY;
 const walletApi = process.env.RANVIER_WALLET_API;
+if (process.env.VERCEL_ENV === "production" && (walletRelay || walletApi))
+  throw Error("The public demo requires a local trading engine");
 if (walletRelay && walletRelay !== "1") throw Error("RANVIER_WALLET_RELAY must be exactly 1 when enabled");
 if (walletRelay && walletApi)
   throw Error("RANVIER_WALLET_RELAY and RANVIER_WALLET_API are mutually exclusive");

@@ -361,6 +361,7 @@ async function reserveTx(action) {
 }
 
 function walletDialog() {
+  const needsLocalEngine = !hostedWalletRelay && gateway.startsWith("http://127.");
   const endpoint = hostedWalletRelay
     ? `<input type="hidden" name="endpoint" value="${escape(gateway)}">`
     : `<label>${L("Wallet gateway", "지갑 게이트웨이")}<input type="url" name="endpoint" required spellcheck="false" value="${escape(gateway)}"></label>`;
@@ -369,10 +370,11 @@ function walletDialog() {
     : button("paired", L("Use a pairing key", "연결 키로 접속"));
   show(
     L("Open your vault", "내 금고 열기"),
-    `<p>${L("Sign in to open your Move vault. Trading starts only after you sign a separate mandate.", "지갑으로 로그인해 내 Move 금고를 열어 보세요. 거래는 별도로 위임에 서명해야 시작됩니다.")}</p>
+    `<p>${needsLocalEngine ? L("Run a local engine to trade with a test wallet. You can try the demo without connecting.", "테스트 지갑으로 거래하려면 로컬 엔진을 실행하세요. 연결 없이 데모를 사용하실 수 있어요.") : L("Sign in to open your Move vault. Trading starts only after you sign a separate mandate.", "지갑으로 로그인해 내 Move 금고를 열어 보세요. 거래는 별도로 위임에 서명해야 시작됩니다.")}</p>
     <div class="network">${icon("wallet")} ${L("Private network · Test assets only", "비공개 네트워크 · 테스트 자산 전용")}</div>
     <form id="wallet-login" autocomplete="off">
       ${endpoint}
+      ${needsLocalEngine ? `<a class="text-button" href="https://github.com/junhoyeo/ranvier/tree/feat/ranvier-autopilot/tools/autopilot#sign-in-with-a-wallet" target="_blank" rel="noopener noreferrer">${L("Set up a local engine", "로컬 엔진 설정하기")} ↗</a>` : ""}
       <div role="status" aria-live="polite" id="login-status"></div>
       <button type="submit" class="button primary">${icon("wallet")}${L("Sign in with wallet", "지갑으로 로그인")}</button>
       ${advanced}
@@ -808,7 +810,7 @@ function addVerifier(receipt, kind) {
 
 async function sample() {
   const archive = await example();
-  const { event, settlement, programKey, proofBytes, included, market } = archive;
+  const { event, settlement, programKey, proofBytes, included, market, finality } = archive;
   show(
     L("A proven swap", "증명된 스왑"),
     `<p>${L("Recorded on a local Move ledger with test assets. This is a separate run from your demo.", "로컬 Move 원장에서 실행한 테스트 거래예요. 현재 데모와는 별도입니다.")}</p>
@@ -826,6 +828,10 @@ async function sample() {
        "#" + included.block + " · " + short(included.txHash),
      ],
      [L("Private ledger settlement", "비공개 원장 정산"), "#" + market.block + " · " + short(market.txHash)],
+     [
+       L("Private GRANDPA checkpoint", "비공개 GRANDPA 체크포인트"),
+       "#" + finality.number + " · " + short(finality.checkpoint),
+     ],
      ["Groth16", (proofBytes.length - 2) / 2 + " bytes"],
      [L("Verification key", "검증 키"), short(programKey)],
    ])}</dl>

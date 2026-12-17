@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // An archived native run. Browser checks bind the download to the recorded
-// example; cryptographic Groth16 verification is performed by the Solidity verifier.
+// example. The separate device check runs the SP1 verifier in a Web Worker.
 const hash = "3348c4b0c41b67a4b1639b2cfd4544e5938f134547d1ab1b24c298cefbcbe948";
-const inclusionHash = "5baaaa3454327434a12027c64649f9dae937e8690fb0db6eceff1fa9e77ac3fe";
+const inclusionHash = "34ffb0ecb8c553b7e870812f5acf8320d5f98ec68a6dbe158a583152633ec543";
 async function loadArchive(url, expected) {
   const res = await fetch(url);
   if (!res.ok) throw new Error("The proof archive is unavailable.");
@@ -39,5 +39,13 @@ export async function example() {
     market.balances.btc + market.makerBalances.btc !== 36_000_000
   )
     throw new Error("Private settlement does not match the recorded swap.");
-  return { ...trade, included, market };
+  const { finality } = history;
+  if (
+    finality.registry.transaction !== included.txHash ||
+    finality.market.transaction !== market.txHash ||
+    finality.number < market.block ||
+    market.block <= included.block
+  )
+    throw new Error("The private checkpoint does not cover both transactions.");
+  return { ...trade, included, market, finality };
 }
