@@ -49,6 +49,7 @@ async function run() {
     await wait("dialog", "0.00124937 tBTC");
     await wait("dialog", "Private Subtensor receipt");
     await wait("dialog", "#32");
+    await wait("dialog", "#290");
     assert.equal(
       await page.locator("dialog a[download]").last().getAttribute("href"),
       "/app/private-policy.json",

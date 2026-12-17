@@ -676,6 +676,11 @@ function proofRows(e) {
         L("Private Subtensor receipt", "비공개 Subtensor 기록"),
         "#" + proof.privateReceipt.block + " · " + short(proof.privateReceipt.txHash),
       ]);
+    if (proof.privateSettlement)
+      results.push([
+        L("Private ledger settlement", "비공개 원장 정산"),
+        "#" + proof.privateSettlement.block + " · " + short(proof.privateSettlement.txHash),
+      ]);
     if (proof.settlement?.txHash)
       results.push([L("Settlement transaction", "정산 거래"), short(proof.settlement.txHash)]);
   }
@@ -727,11 +732,11 @@ async function receipt(id) {
   if (local) $("sheet").querySelector('[data-action="download"]').onclick = () => downloadReceipt(e);
 }
 async function sample() {
-  const { event, settlement, programKey, proofBytes, included } = await example();
+  const { event, settlement, programKey, proofBytes, included, market } = await example();
   show(
     L("A proven swap", "증명된 스왑"),
     `<p>${L("Recorded on a local Move ledger with test assets. This is a separate run from your demo.", "로컬 Move 원장에서 실행한 테스트 거래예요. 현재 데모와는 별도입니다.")}</p>
-   <div class="network">${icon("shield")} ${L("SP1 policy proof verified on Anvil", "Anvil에서 SP1 정책 증명 검증 완료")}</div>
+   <div class="network">${icon("shield")} ${L("Policy proof verified · Private Subtensor", "정책 증명 검증 완료 · 비공개 Subtensor")}</div>
    <dl>${rows([
      [L("From", "지불"), fmt(event.amount / 1e6) + " tUSDC"],
      [L("Received", "수령"), fmt(event.output / 1e8) + " tBTC"],
@@ -744,6 +749,7 @@ async function sample() {
        L("Private Subtensor receipt", "비공개 Subtensor 기록"),
        "#" + included.block + " · " + short(included.txHash),
      ],
+     [L("Private ledger settlement", "비공개 원장 정산"), "#" + market.block + " · " + short(market.txHash)],
      ["Groth16", (proofBytes.length - 2) / 2 + " bytes"],
      [L("Verification key", "검증 키"), short(programKey)],
    ])}</dl>

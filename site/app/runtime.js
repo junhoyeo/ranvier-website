@@ -134,6 +134,28 @@ function validateEvent(event) {
         bytes32(record.txHash, "private transaction");
         bytes32(record.blockHash, "private block hash");
       }
+      if (proof.privateSettlement) {
+        const market = proof.privateSettlement;
+        if (
+          !proof.privateReceipt ||
+          market.chainId !== 42 ||
+          market.status !== "settled-private" ||
+          market.kind !== kind ||
+          market.transaction !== event.txHash ||
+          market.registry !== proof.privateReceipt.registry ||
+          market.statementSha256 !== proof.privateReceipt.statementSha256
+        )
+          fail("private settlement does not match the registered proof");
+        integer(market.block, "settlement block", 1);
+        bytes32(market.txHash, "private settlement hash");
+        for (const field of ["usdc", "btc", "used", "actionNonce", "epoch"])
+          if (market.balances?.[field] !== event.after[field]) fail("private balance mismatch");
+        if (
+          market.balances.usdc + market.makerBalances?.usdc !== 20_000_000_000 ||
+          market.balances.btc + market.makerBalances?.btc !== 36_000_000
+        )
+          fail("private asset supply mismatch");
+      }
       if (proof.settlement?.status === "settled-local") {
         if (proof.settlement.chainId !== 31337) fail("unexpected settlement network");
         bytes32(proof.settlement.txHash, "settlement hash");
