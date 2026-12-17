@@ -40,6 +40,8 @@ The default gateway is `http://127.0.0.1:29815`. For remote deployments, set `RA
 
 For the multi-owner test, run a disposable gateway with `--wallet-origin https://ranvier.test`, build the app and run `RANVIER_TEST_WALLET_API=http://127.0.0.1:39715 npm run check:wallet`. Two ephemeral wallets sign different mandates at desktop and mobile screen sizes, then exercise autonomous execution after logout, a blocked trade and independent revocation.
 
+To exercise the **public site** with an isolated local test gateway, configure that gateway's `--wallet-origin https://ranvier-network.vercel.app` and run `RANVIER_TEST_PUBLIC_SITE=1 RANVIER_TEST_WALLET_API=http://127.0.0.1:39716 npm run check:wallet`. Chrome loads the real production page without intercepting requests and grants local-network access only for that origin. Use a fresh data directory, port 39716 and two disposable wallet slots. No hosted transaction service is involved.
+
 ### Protected wallet preview
 
 For a hosted private test with no visitor-side API setup, use the [core launcher](https://github.com/junhoyeo/ranvier/blob/feat/ranvier-autopilot/tools/autopilot/deploy/PREVIEW.md). The build-time `RANVIER_WALLET_RELAY=1` and `RANVIER_WALLET_API` modes are exclusive. The preview function only serves its own deployment origin and wallet routes. Supply `RANVIER_RELAY_KEY` and `RANVIER_RELAY_UPSTREAM` only as deployment-specific runtime variables. Never set them in the static build. Production requests cannot use this gateway.

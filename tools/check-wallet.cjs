@@ -15,8 +15,10 @@ async function main() {
   const deployment = process.env.RANVIER_TEST_DEPLOYMENT;
   if (deployment) assert.match(deployment, deploymentPattern);
   else assert.match(base || "", /^http:\/\/127\.0\.0\.1:\d{1,5}$/);
-  const origin = deployment || "https://ranvier.test";
-  const server = deployment ? null : createSiteServer({ live: false });
+  const publicSite = process.env.RANVIER_TEST_PUBLIC_SITE === "1";
+  assert(!(publicSite && deployment));
+  const origin = deployment || (publicSite ? "https://ranvier-network.vercel.app" : "https://ranvier.test");
+  const server = deployment || publicSite ? null : createSiteServer({ live: false });
   const previewFetch = deployment ? createPreviewFetcher(deployment, 4) : null;
   if (server) await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
   const browser = await chromium.launch({ channel: "chrome" });
@@ -32,22 +34,23 @@ async function main() {
       });
     }
     if (!deployment) await page.context().grantPermissions(["local-network-access"], { origin });
-    await page.route(origin + "/**", async (route) => {
-      const url = new URL(route.request().url());
-      if (deployment) {
-        const request = route.request();
-        const response = await previewFetch({
-          path: url.pathname + url.search,
-          method: request.method(),
-          headers: await request.allHeaders(),
-          body: request.postDataBuffer(),
-        });
-        await route.fulfill({ status: response.status, headers: response.headers, body: response.body });
-      } else {
-        const response = await page.request.get("http://127.0.0.1:" + server.address().port + url.pathname);
-        await route.fulfill({ response });
-      }
-    });
+    if (!publicSite)
+      await page.route(origin + "/**", async (route) => {
+        const url = new URL(route.request().url());
+        if (deployment) {
+          const request = route.request();
+          const response = await previewFetch({
+            path: url.pathname + url.search,
+            method: request.method(),
+            headers: await request.allHeaders(),
+            body: request.postDataBuffer(),
+          });
+          await route.fulfill({ status: response.status, headers: response.headers, body: response.body });
+        } else {
+          const response = await page.request.get("http://127.0.0.1:" + server.address().port + url.pathname);
+          await route.fulfill({ response });
+        }
+      });
     const signed = [];
     page.on("pageerror", (error) => errors.push(error.message));
     await page.exposeFunction("signForTest", async (raw) => {
