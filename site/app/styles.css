@@ -1182,3 +1182,18 @@ body {
 .proof-panel:hover {
   border-color: #ff9a6866;
 }
+
+#wallet-login {
+  display: grid;
+  gap: 12px;
+  margin-top: 18px;
+}
+#login-status {
+  font-size: 13px;
+  color: #ffb488;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+#login-status:empty {
+  display: none;
+}

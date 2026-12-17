@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { createVault } from "./demo.js";
 import { Runtime } from "./runtime.js";
+import { signIn } from "./sign-in.js";
 import { sendReserveTransaction } from "./reserve.js";
 import "./art.js";
 import { example } from "./sample.js";
@@ -12,6 +13,9 @@ const isDev = ["localhost", "127.0.0.1"].includes(location.hostname);
 const runtimeURL = isDev ? query.get("runtime") : null;
 let local = runtimeURL !== null;
 const engineURL = "http://127.0.0.1:29813";
+const gateway =
+  document.querySelector('meta[name="ranvier-wallet-api"]')?.content || "http://127.0.0.1:29815";
+let walletSession = false;
 let engine,
   last,
   draft,
@@ -103,12 +107,16 @@ function draw() {
   $("mode-button").querySelector("b").textContent = local ? L("Move VM", "Move VM") : L("Demo", "데모");
   $("wallet").textContent = local
     ? short(engine?.owner) || L("Connect wallet", "지갑 연결")
-    : L("Connect engine", "엔진 연결");
+    : L("Connect wallet", "지갑 연결");
   $("mode-detail").hidden = !local;
   $("mode-detail").textContent = unavailable
     ? L("Engine offline · Agent status unknown", "엔진 연결 끊김 · 자동 운용 상태 확인 불가")
     : L("Native Move execution · Test assets", "Move VM 실행 · 테스트 자산");
-  $("reset").textContent = local ? L("Return to demo", "데모로 돌아가기") : L("Reset demo", "초기화");
+  $("reset").textContent = walletSession
+    ? L("Sign out", "로그아웃")
+    : local
+      ? L("Return to demo", "데모로 돌아가기")
+      : L("Reset demo", "초기화");
   $("notice").textContent = local
     ? L(
         "Private lab · Test assets only · Reference price 80,000 tUSDC per tBTC",
@@ -331,13 +339,66 @@ async function reserveTx(action) {
   else reserveDialog();
 }
 
+function walletDialog() {
+  show(
+    L("Open your vault", "내 금고 열기"),
+    `<p>${L("Sign in with your Ethereum wallet to open your private Move vault. Trading starts only after you sign a separate mandate.", "이더리움 지갑으로 로그인해 비공개 Move 금고를 열어요. 별도로 위임에 서명해야 거래가 시작됩니다.")}</p>
+    <div class="network">${icon("wallet")} ${L("Test assets · No funds move at sign-in", "테스트 자산 · 로그인할 때 자산이 이동하지 않습니다")}</div>
+    <form id="wallet-login" autocomplete="off">
+      <label>${L("Wallet gateway", "지갑 게이트웨이")}<input type="url" name="endpoint" required spellcheck="false" value="${escape(gateway)}"></label>
+      <div role="status" aria-live="polite" id="login-status"></div>
+      <button type="submit" class="button primary">${icon("wallet")}${L("Sign in with wallet", "지갑으로 로그인")}</button>
+      ${button("paired", L("Use a pairing key", "연결 키로 접속"))}
+    </form>`,
+    "Ranvier · EIP-712",
+  );
+}
+async function openWorkspace(form) {
+  const hint = $("login-status");
+  const submitButton = form.querySelector("[type=submit]");
+  submitButton.disabled = true;
+  hint.textContent = L(
+    "Confirm the sign-in message in your wallet. Opening a new vault can take a few seconds.",
+    "지갑에서 로그인 메시지를 확인하세요. 새 금고는 여는 데 시간이 조금 걸려요.",
+  );
+  try {
+    const session = await signIn(form.elements.endpoint.value.trim());
+    if (!form.isConnected || !$("dialog").open) return session.logout();
+    engine = session;
+    local = walletSession = true;
+    last = draft = null;
+    history.replaceState(null, "", "/app/?wallet");
+    close();
+    listen();
+  } catch (error) {
+    hint.textContent = error.message;
+  } finally {
+    submitButton.disabled = false;
+  }
+}
+async function signOut() {
+  if (!walletSession) return;
+  const current = engine;
+  if (current) {
+    current.owner = null;
+    current.current = null;
+  }
+  last = draft = null;
+  close();
+  draw();
+  try {
+    await current?.logout();
+  } finally {
+    location.replace("/app/?wallet");
+  }
+}
 function chooseMode() {
   if (local) {
     show(
       L("Disconnect engine?", "엔진 연결을 해제할까요?"),
       `<p>${L("Leaving this workspace clears the connection. Your agent keeps running until you stop it or revoke its mandate.", "이 작업 공간을 닫으면 연결이 해제돼요. 자동 운용을 중지하거나 권한을 회수할 때까지 에이전트는 계속 실행됩니다.")}</p>
         <div class="network"><code>${escape(engine?.base || "")}</code></div>
-        <div class="sheet-actions"><a class="button primary" href="/app/">${L("Return to demo", "데모로 돌아가기")}</a>${button("close", L("Stay connected", "연결 유지"))}</div>`,
+        <div class="sheet-actions">${walletSession ? button("logout", L("Sign out", "로그아웃"), "primary") : `<a class="button primary" href="/app/">${L("Return to demo", "데모로 돌아가기")}</a>`}${button("close", L("Stay connected", "연결 유지"))}</div>`,
     );
     return;
   }
@@ -382,7 +443,8 @@ async function pair(form) {
   }
 }
 async function connect() {
-  if (!local) return chooseMode();
+  if (!local) return walletDialog();
+  if (walletSession) return chooseMode();
   if (!engine || unavailable) return refresh(true);
   await engine.connect();
   if (!engine.current.owner) edit();
@@ -659,6 +721,7 @@ async function refresh(interactive = false) {
     unavailable = false;
   } catch (error) {
     unavailable = true;
+    if (walletSession && engine.sessionExpired) return signOut();
     if (interactive)
       show(
         L("Local engine unavailable", "로컬 엔진 연결 실패"),
@@ -675,6 +738,7 @@ async function submit(work) {
   try {
     await work();
   } catch (error) {
+    if (walletSession && engine?.sessionExpired) return signOut();
     errorPanel(error);
   } finally {
     busy = false;
@@ -684,6 +748,7 @@ async function submit(work) {
 }
 document.addEventListener("submit", (e) => {
   e.preventDefault();
+  if (e.target.id === "wallet-login") return submit(() => openWorkspace(e.target));
   if (e.target.id === "pair") return submit(() => pair(e.target));
   const raw = new FormData(e.target);
   if (e.target.id === "cadence")
@@ -725,6 +790,8 @@ document.addEventListener("click", (e) => {
       await refresh(true);
     },
     sample,
+    paired: chooseMode,
+    logout: signOut,
     reserve: () => reserveDialog(),
     reserveTx: () => reserveTx(arg),
     wallet: connect,
@@ -765,6 +832,7 @@ $("dialog").addEventListener("click", (e) => {
 });
 function listen() {
   const resetWallet = () => {
+    if (walletSession) return void signOut();
     engine.owner = null;
     draft = null;
     close();
@@ -795,5 +863,6 @@ if (local) {
   }, 30000);
 }
 draw();
-if (!local && (query.has("connect") || query.has("runtime"))) chooseMode();
+if (!local && query.has("wallet")) walletDialog();
+else if (!local && (query.has("connect") || query.has("runtime"))) chooseMode();
 else if (!local && location.hash === "#proof") submit(sample);

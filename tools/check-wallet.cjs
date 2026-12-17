@@ -1,0 +1,123 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Two disposable signing wallets against a real, isolated test-asset engine.
+const { chromium } = require("playwright");
+const assert = require("node:assert/strict");
+const { createRequire } = require("node:module");
+const { resolve } = require("node:path");
+
+async function main() {
+  const { createSiteServer } = await import("./serve.mjs");
+  const { Wallet } = createRequire(
+    resolve(process.env.RANVIER_CORE || "../ranvier", "examples/typed-actions/package.json"),
+  )("ethers");
+  const base = process.env.RANVIER_TEST_WALLET_API;
+  assert.match(base || "", /^http:\/\/127\.0\.0\.1:\d{1,5}$/);
+  const origin = "https://ranvier.test";
+  const server = createSiteServer({ live: false });
+  await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
+  const browser = await chromium.launch({ channel: "chrome" });
+  const errors = [];
+  async function freshWallet(width) {
+    const wallet = Wallet.createRandom();
+    const page = await browser.newPage({ viewport: { width, height: 900 }, reducedMotion: "reduce" });
+    await page.context().grantPermissions(["local-network-access"], { origin });
+    await page.route(origin + "/**", async (route) => {
+      const path = new URL(route.request().url()).pathname;
+      const response = await page.request.get("http://127.0.0.1:" + server.address().port + path);
+      await route.fulfill({ response });
+    });
+    const signed = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.exposeFunction("signForTest", async (raw) => {
+      const data = JSON.parse(raw);
+      const name = data.primaryType;
+      assert.equal(data.message.owner, wallet.address.toLowerCase());
+      if (name === "SignIn") {
+        assert.equal(data.message.origin, origin);
+        assert.equal(data.message.audience, base);
+      } else assert.equal(name, "Mandate");
+      signed.push(name);
+      return wallet.signTypedData(data.domain, { [name]: data.types[name] }, data.message);
+    });
+    await page.addInitScript((owner) => {
+      window.ethereum = {
+        request: async ({ method, params }) => {
+          if (["eth_accounts", "eth_requestAccounts"].includes(method)) return [owner];
+          if (method === "eth_chainId") return "0x1";
+          if (method === "eth_signTypedData_v4") return window.signForTest(params[1]);
+          throw Error("Unexpected request: " + method);
+        },
+      };
+    }, wallet.address);
+    const wait = async (selector, expected) => {
+      try {
+        await page.locator(selector).filter({ hasText: expected }).first().waitFor({ timeout: 45000 });
+      } catch {
+        throw Error("Missing " + expected + ": " + (await page.locator("body").innerText()).slice(-550));
+      }
+    };
+    const click = (selector) => page.locator(selector).first().click({ timeout: 10000 });
+    const login = async () => {
+      await page.goto(origin + "/app/?wallet");
+      await page.locator("#wallet-login input").fill(base);
+      await click("#wallet-login [type=submit]");
+      await wait("#wallet", wallet.address.slice(0, 6).toLowerCase());
+      assert(
+        !(await page.evaluate(() => Object.keys(localStorage).length || Object.keys(sessionStorage).length)),
+      );
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    };
+    await login();
+    await wait("#live", "Ready to sign");
+    assert.deepEqual(signed, ["SignIn"]);
+    const grant = async (budget) => {
+      await click("#run");
+      await page.locator("#settings [name=budget]").fill(String(budget));
+      await click("#settings button");
+      await wait("dialog", "Sign in wallet");
+      await click('[data-action="sign"]');
+      await wait("#result", "Mandate signed");
+      assert.deepEqual(signed, ["SignIn", "Mandate"]);
+    };
+    return { page, login, click, wait, signed, grant };
+  }
+  try {
+    const [a, b] = await Promise.all([freshWallet(1200), freshWallet(375)]);
+    await Promise.all([a.grant(200), b.grant(500)]);
+    await a.click("#run");
+    await a.wait("#budget", "100 / 200");
+    await a.click('[data-action="agent"]');
+    await a.page.locator("[name=delay]").fill("5");
+    await a.click("#cadence button");
+    await a.wait("#live", "Agent running");
+    await a.click("#reset");
+    await a.click('[data-action="logout"]');
+    await a.wait("#wallet-login", "Sign in with wallet");
+    await b.click("#attack");
+    await b.click('[data-action="fire"]');
+    await b.wait("dialog", "E_TRADE_CAP");
+    await b.click(".close");
+    await b.wait("#budget", "500 / 500");
+    await b.click('[data-action="revoke"]');
+    await b.click('[data-action="sign"]');
+    await b.wait("#live", "Revoked");
+    await a.login();
+    await a.wait("#live", "Budget spent");
+    await a.wait("#feed", "Agent swap");
+    await a.wait("#budget", "0 / 200");
+    assert.deepEqual(a.signed, ["SignIn", "Mandate", "SignIn"]);
+    assert.deepEqual(b.signed, ["SignIn", "Mandate", "Mandate"]);
+    assert(!/Agent swap|Swap executed/.test(await b.page.locator("#feed").innerText()));
+    assert.deepEqual(errors, []);
+    console.log(
+      "Two-wallet HTTPS sign-in, separate mandates, autonomous fill after logout, cap rejection and isolated revocation passed.",
+    );
+  } finally {
+    await browser.close();
+    server.close();
+  }
+}
+main().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

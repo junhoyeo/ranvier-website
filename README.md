@@ -32,6 +32,14 @@ npm run check       # route/visual checks, requires Playwright and Chrome
 npm run check:app   # browser interactions and mobile layout
 ```
 
+### Multi-wallet sign-in
+
+`/app/?wallet` opens wallet sign-in. Each address gets an isolated test vault, agent, schedule and receipt history on a [wallet gateway](https://github.com/junhoyeo/ranvier/tree/feat/ranvier-autopilot/tools/autopilot#sign-in-with-a-wallet). The initial EIP-712 SignIn challenge grants no authority to trade. A separate Grant message creates a trading mandate. Reloading or changing wallets requires a new login. To end scheduled trading, stop or revoke before signing out.
+
+The default gateway is `http://127.0.0.1:29815`. For remote deployments, set `RANVIER_WALLET_API` to the exact HTTPS API origin at build time. The API must be configured for this website's exact origin. No query string can select a remote endpoint. The single-owner engine is still available through **Use a pairing key**.
+
+For the multi-owner test, run a disposable gateway with `--wallet-origin https://ranvier.test`, build the app and run `RANVIER_TEST_WALLET_API=http://127.0.0.1:39715 npm run check:wallet`. Two ephemeral wallets sign different mandates at desktop and mobile screen sizes, then exercise autonomous execution after logout, a blocked trade and independent revocation.
+
 ### Pair a hosted page
 
 From the protocol checkout, follow [the build and pairing guide](https://github.com/junhoyeo/ranvier/tree/feat/ranvier-autopilot/tools/autopilot#pair-the-hosted-app). Supply the exact origin of the website you opened, including `https://` and excluding any path. Enter the engine address and the generated 64-character pairing key in **Connect engine**. Allow the browser's local network prompt for loopback. The app never reads a pairing key or automatically connects to an engine from a hosted link. Disconnecting does not revoke mandates.

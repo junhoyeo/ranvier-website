@@ -247,22 +247,32 @@ function epoch(value, name) {
 /** Never persist the pairing secret or derive it from a link. */
 export class Runtime {
   #key;
+  #session;
   #api;
 
-  constructor(base, key = "") {
+  constructor(base, key = "", session = "", sessionExpiresAt = 0) {
     if (key && !/^[a-f0-9]{64}$/.test(key)) fail("invalid pairing key");
-    if (!key && !["127.0.0.1", "localhost"].includes(location.hostname))
+    if (session && !/^[a-f0-9]{64}$/.test(session)) fail("invalid session token");
+    if (
+      session &&
+      (!Number.isSafeInteger(sessionExpiresAt) || sessionExpiresAt <= Math.floor(Date.now() / 1000))
+    )
+      fail("invalid session expiry");
+    if (!key && !session && !["127.0.0.1", "localhost"].includes(location.hostname))
       fail("pair this app with your engine first");
     this.#key = key;
-    this.base = runtimeBase(base, Boolean(key));
+    this.#session = session;
+    this.base = runtimeBase(base, Boolean(key || session));
     this.#api = `${this.base}/api/v1`;
     this.owner = null;
     this.current = null;
+    this.sessionExpiresAt = session ? sessionExpiresAt : null;
+    this.sessionExpired = false;
   }
 
   async #request(path, { method = "GET", body } = {}) {
     const headers = { Accept: "application/json" };
-    if (this.#key) headers.Authorization = "Bearer " + this.#key;
+    if (this.#key || this.#session) headers.Authorization = "Bearer " + (this.#key || this.#session);
     if (body !== undefined) {
       headers["Content-Type"] = "application/json";
       headers["Idempotency-Key"] = crypto.randomUUID();
@@ -282,7 +292,17 @@ export class Runtime {
     } catch {
       fail("engine unreachable. Check the address, allowed app origin and browser network access.");
     }
-    if (response.status === 401) fail("pairing key rejected");
+    if (response.status === 401) {
+      if (this.#session) {
+        this.#session = "";
+        this.sessionExpiresAt = null;
+        this.sessionExpired = true;
+        this.owner = null;
+        this.current = null;
+        fail("session expired or rejected; sign in again");
+      }
+      fail("pairing key rejected");
+    }
     const json = await response.json().catch(() => null);
     if (!response.ok)
       fail(isObject(json) && typeof json.error === "string" ? json.error : `HTTP ${response.status}`);
@@ -478,5 +498,23 @@ export class Runtime {
     )
       fail("receipt does not match the selected trade");
     return receipt;
+  }
+
+  /** Invalidate an ephemeral session token at the runtime; never persists it locally. */
+  async logout() {
+    if (!this.#session) {
+      this.owner = null;
+      this.current = null;
+      return;
+    }
+    try {
+      await this.#request("/session/logout", { method: "POST", body: {} });
+    } finally {
+      this.#session = "";
+      this.sessionExpiresAt = null;
+      this.sessionExpired = true;
+      this.owner = null;
+      this.current = null;
+    }
   }
 }
