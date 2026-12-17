@@ -49,3 +49,32 @@ export async function example() {
     throw new Error("The private checkpoint does not cover both transactions.");
   return { ...trade, included, market, finality };
 }
+
+export async function executionExample() {
+  const trade = await loadArchive(
+    "/app/verified-execution.json",
+    "e4a799767acce36cd08d41d4a9f488404cc9631c719f92d950b66499fd07a70c",
+  );
+  const { privateReceipt: record, privateSettlement: market, event, settlement } = trade;
+  if (
+    trade.kind !== "execution" ||
+    record.kind !== "execution" ||
+    market.kind !== "execution" ||
+    record.transaction !== event.txHash ||
+    market.transaction !== event.txHash ||
+    record.id !== event.txHash ||
+    record.programKey !== trade.programKey ||
+    market.registry !== record.registry ||
+    market.statementSha256 !== record.statementSha256 ||
+    record.block >= market.block ||
+    market.status !== "settled-private" ||
+    settlement.status !== "settled-local" ||
+    ["usdc", "btc", "used", "actionNonce", "epoch"].some(
+      (k) => market.balances[k] !== event.after[k] || settlement.balances[k] !== event.after[k],
+    ) ||
+    market.balances.usdc + market.makerBalances.usdc !== 20_000_000_000 ||
+    market.balances.btc + market.makerBalances.btc !== 36_000_000
+  )
+    throw new Error("The execution record does not match this trade.");
+  return trade;
+}

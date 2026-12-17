@@ -3,7 +3,7 @@ const CHAIN_ID = 31337n;
 const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 const HASH = /^0x[0-9a-fA-F]{64}$/;
 const HEX = /^0x[0-9a-fA-F]*$/;
-const ACTIONS = new Set(["approveUsdc", "approveBtc", "deposit", "freeze", "withdraw"]);
+const ACTIONS = new Set(["approveUsdc", "approveBtc", "deposit", "freeze", "withdraw", "cancelOwner"]);
 const ALLOWANCE = Object.freeze({ approveUsdc: 20_000_000_000n, approveBtc: 6_000_000n });
 // Fixed selectors generated with `cast sig`.
 const SELECTOR = Object.freeze({
@@ -11,6 +11,13 @@ const SELECTOR = Object.freeze({
   fundOwner: "0x735fb8e0",
   freeze: "0x62a5af3b",
   exitOwner: "0x45287caf",
+  cancelUnmatchedOwner: "0x766b51a7",
+  frozen: "0x054f7d9c",
+  ownerFunded: "0xb69bb3ac",
+  makerFunded: "0xa438880a",
+  ownerExited: "0x8590b951",
+  ownerCancelled: "0x9d7c05af",
+  programKey: "0x93c8642a",
   owner: "0x8da5cb5b",
   reserve: "0xcd3293de",
   execution: "0x4918f569",
@@ -149,6 +156,7 @@ function payload(action, input) {
   if (action === "deposit") return { to: reserve.reserve, data: SELECTOR.fundOwner };
   if (action === "freeze") return { to: reserve.execution, data: SELECTOR.freeze };
   if (action === "withdraw") return { to: reserve.reserve, data: SELECTOR.exitOwner };
+  if (action === "cancelOwner") return { to: reserve.reserve, data: SELECTOR.cancelUnmatchedOwner };
   fail("unsupported reserve action");
 }
 
@@ -174,7 +182,7 @@ async function waitForReceipt(hash, owner, to) {
  * This never switches networks, accepts external calldata, or transfers native ETH.
  */
 export async function sendReserveTransaction(action, state) {
-  if (!ACTIONS.has(action)) fail("action must be approveUsdc, approveBtc, deposit, freeze, or withdraw");
+  if (!ACTIONS.has(action)) fail("unsupported reserve action");
   const input = normalized(state);
   await requireAnvil(input.owner);
   await verifyBindings(input);
@@ -186,4 +194,53 @@ export async function sendReserveTransaction(action, state) {
   if (typeof hash !== "string" || !HASH.test(hash)) fail("wallet returned an invalid transaction hash");
   await requireAnvil(input.owner);
   return waitForReceipt(hash, input.owner, transaction.to);
+}
+
+// Recovery works without the gateway, signed sessions or a trusted API snapshot.
+// Only read the owner and its fixed destinations from the selected Anvil chain.
+export async function readRecovery(reserveAddress, connect = false) {
+  const contract = address(reserveAddress, "reserve");
+  const accounts = await rpc(connect ? "eth_requestAccounts" : "eth_accounts");
+  const owner = address(accounts?.[0], "selected account");
+  await requireAnvil(owner);
+  const read = (target, field) => call(target, SELECTOR[field], field);
+  const getAddress = async (field) => wordAddress(await read(contract, field), field);
+  const [boundOwner, execution, usdc, btc, maker] = await Promise.all(
+    ["owner", "execution", "usdc", "btc", "maker"].map(getAddress),
+  );
+  if (boundOwner !== owner) fail("this wallet does not own the reserve");
+  const reserve = { chainId: Number(CHAIN_ID), reserve: contract, execution, usdc, btc, maker };
+  await verifyBindings({ owner, reserve });
+  const key = await read(execution, "programKey");
+  if (key.toLowerCase() !== "0x00f8d064e9ea00246f46cb053e8a662eb640c71d23a083f734edd7a74d234ee8")
+    fail("unrecognized Move execution program");
+  const flag = async (target, field) => {
+    const value = wordUint(await read(target, field), field);
+    if (value > 1n) fail("invalid " + field);
+    return value === 1n;
+  };
+  const [funded, matched, exited, cancelled, frozen, amountIn, amountOut] = await Promise.all([
+    flag(contract, "ownerFunded"),
+    flag(contract, "makerFunded"),
+    flag(contract, "ownerExited"),
+    flag(contract, "ownerCancelled"),
+    flag(execution, "frozen"),
+    read(execution, "usdc"),
+    read(execution, "btc"),
+  ]);
+  const x = wordUint(amountIn, "tUSDC"),
+    y = wordUint(amountOut, "tBTC");
+  if (x > 20_000_000_000n || y > 36_000_000n) fail("invalid reserve balance");
+  await requireAnvil(owner);
+  const action =
+    exited || cancelled
+      ? "closed"
+      : !funded
+        ? "unfunded"
+        : !frozen
+          ? "freeze"
+          : matched
+            ? "withdraw"
+            : "cancelOwner";
+  return { owner, reserve, action, usdc: Number(x), btc: Number(y) };
 }

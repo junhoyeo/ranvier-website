@@ -2,9 +2,9 @@
 import { createVault } from "./demo.js";
 import { Runtime } from "./runtime.js";
 import { signIn } from "./sign-in.js";
-import { sendReserveTransaction } from "./reserve.js";
+import { readRecovery, sendReserveTransaction } from "./reserve.js";
 import "./art.js";
-import { example } from "./sample.js";
+import { example, executionExample } from "./sample.js";
 
 const $ = (id) => document.getElementById(id);
 const demo = createVault();
@@ -338,6 +338,7 @@ function reserveDialog() {
       ["tBTC", fmt(r.balances.btc / 1e8)],
     ])}</dl>
     <p>${L("Select Anvil (31337) in your wallet for these transactions. Use Ethereum (1) for mandate signing.", "이 거래는 지갑에서 Anvil(31337)을 선택하세요. 위임 서명은 Ethereum(1)에서 진행해요.")}</p>
+    <details><summary>${L("Save recovery address", "복구 주소 확인")}</summary><p>${L("Save this reserve address for wallet recovery if the engine goes offline.", "엔진이 꺼진 경우 지갑에서 복구할 수 있도록 이 준비금 주소를 저장하세요.")}</p><code class="recovery-address">${escape(r.reserve)}</code></details>
     <div class="sheet-actions">${button("reserveTx:" + step, labels[step], "primary")}${button("close", L("Cancel", "취소"))}</div>`,
     "Anvil · " + L("Test tokens only", "테스트 토큰 전용"),
   );
@@ -354,6 +355,67 @@ async function reserveTx(action) {
   await engine.state();
   if (action === "deposit" || action === "withdraw") close();
   else reserveDialog();
+}
+
+let recovery;
+function recoverDialog() {
+  recovery = null;
+  show(
+    L("Recover a vault", "금고 복구"),
+    `<p>${L("Use the owner's wallet on Anvil 31337. You can check the settled balance and withdraw without the trading engine.", "Anvil 31337에서 소유자 지갑을 사용하세요. 거래 엔진 없이도 정산 잔액을 확인하고 출금할 수 있습니다.")}</p>
+    <form id="recover"><label>${L("Reserve contract", "준비금 계약")}<input name="contract" required autocomplete="off" spellcheck="false" pattern="0x[0-9a-fA-F]{40}" placeholder="0x…"></label>
+    <div class="sheet-actions"><button class="button primary" type="submit">${icon("wallet")}${L("Check balance", "잔액 확인")}</button></div></form>`,
+    L("Test assets · Wallet recovery", "테스트 자산 · 지갑 복구"),
+  );
+}
+
+function showRecovery(info) {
+  recovery = info;
+  const { owner, reserve: r, action } = info;
+  const labels = {
+    freeze: L("Close permanently", "영구 종료"),
+    withdraw: L("Withdraw to wallet", "내 지갑으로 출금"),
+    cancelOwner: L("Return unmatched deposit", "미체결 예치금 회수"),
+  };
+  const title =
+    action === "closed"
+      ? L("Already withdrawn", "출금 완료")
+      : action === "unfunded"
+        ? L("No owner deposit", "예치금 없음")
+        : L("Settled balance", "정산 잔액");
+  const canExit = Object.hasOwn(labels, action);
+  const warning = L(
+    "Closing is permanent. Pending trades cannot settle after you close. Withdrawal returns the settled tokens to the owner.",
+    "종료하면 진행 중인 거래는 정산할 수 없어요. 출금하면 확정된 토큰이 소유자 지갑으로 돌아갑니다.",
+  );
+  show(
+    title,
+    `<div class="network">${icon("vault")}Anvil 31337 · ${L("Test assets only", "테스트 자산 전용")}</div>
+    <dl>${rows([
+      [L("Owner", "소유자"), owner],
+      [L("Reserve", "준비금"), r.reserve],
+      ...(canExit
+        ? [
+            ["tUSDC", fmt(info.usdc / 1e6)],
+            ["tBTC", fmt(info.btc / 1e8)],
+          ]
+        : []),
+    ])}</dl>
+    ${action === "freeze" ? `<p class="warning">${warning}</p>` : ""}
+    <div class="sheet-actions">${canExit ? button("recoverTx", labels[action], "primary") : ""}${button("recover", L("Check another vault", "다른 금고 확인"))}</div>`,
+    L("Wallet recovery", "지갑 복구"),
+  );
+}
+
+async function recoverTx() {
+  const previous = recovery;
+  if (!previous || !["freeze", "withdraw", "cancelOwner"].includes(previous.action)) return;
+  const address = previous.reserve.reserve;
+  const current = await readRecovery(address);
+  if (!$("dialog").open || recovery !== previous) return;
+  if (JSON.stringify(previous) !== JSON.stringify(current)) return showRecovery(current);
+  await sendReserveTransaction(current.action, current);
+  if ($("dialog").open && recovery === previous) showRecovery(await readRecovery(address));
 }
 
 function walletDialog() {
@@ -374,6 +436,7 @@ function walletDialog() {
       <div role="status" aria-live="polite" id="login-status"></div>
       <button type="submit" class="button primary">${icon("wallet")}${L("Sign in with wallet", "지갑으로 로그인")}</button>
       ${advanced}
+      <button type="button" class="text-button" data-action="recover">${L("Recover a vault without the engine", "엔진 없이 금고 복구")}</button>
     </form>`,
     "Ranvier · EIP-712",
   );
@@ -850,6 +913,37 @@ function addVerifier(receipt, kind) {
   };
 }
 
+async function executionSample() {
+  const archive = await executionExample();
+  const { event, settlement, privateReceipt, privateSettlement, programKey } = archive;
+  show(
+    L("A proven Move swap", "Move 스왑 실행 증명"),
+    `<p>${L("This test wallet signed a trading mandate. Its agent exchanged 100 tUSDC for tBTC in a single Move transaction.", "테스트 지갑이 위임에 서명한 뒤 에이전트가 한 번의 Move 거래로 100 tUSDC를 tBTC로 바꿨습니다.")}</p>
+    <div class="network">${icon("shield")} ${L("Signed execution · Private test network", "서명된 거래 실행 · 비공개 테스트 네트워크")}</div>
+    <dl>${rows([
+      [L("Spent", "지불"), fmt(event.amount / 1e6) + " tUSDC"],
+      [L("Received", "수령"), fmt(event.output / 1e8) + " tBTC"],
+      [L("Minimum", "최소 수령량"), "0.00124375 tBTC"],
+      [L("Move transaction", "Move 거래"), short(event.txHash)],
+      [L("Anvil settlement", "Anvil 정산"), short(settlement.txHash)],
+      [
+        L("Private Subtensor receipt", "비공개 Subtensor 등록"),
+        "#" + privateReceipt.block + " · " + short(privateReceipt.txHash),
+      ],
+      [
+        L("Private settlement", "비공개 체인 정산"),
+        "#" + privateSettlement.block + " · " + short(privateSettlement.txHash),
+      ],
+      [L("Verification key", "검증 키"), short(programKey)],
+    ])}</dl>
+    <p>${L("SP1 replays the signed swap from the saved Move state. The on-device check verifies this execution proof. Chain finality is a separate check.", "SP1은 저장된 Move 상태에서 서명된 스왑을 다시 실행합니다. 기기에서 실행 증명을 확인할 수 있어요. 체인 최종성은 별도로 검증됩니다.")}</p>
+    ${receiptReferences(archive)}
+    <div class="sheet-actions"><a class="button primary" href="/app/verified-execution.json" download="ranvier-execution-proof.json">${L("Download proof", "증명 파일 받기")} ↓</a>${button("sample", L("See policy example", "정책 증명 보기"))}</div>`,
+    "SP1 · Groth16",
+  );
+  addVerifier(archive, "execution");
+}
+
 async function sample() {
   const archive = await example();
   const { event, settlement, programKey, proofBytes, included, market, finality } = archive;
@@ -879,7 +973,7 @@ async function sample() {
    ])}</dl>
     <p>${L("This proof checks the budget, price floor, expiry, nonce and balance changes. It does not prove the full Move VM execution.", "예산, 최소 수령량, 만료, nonce, 잔액 변동을 증명합니다. Move VM 실행 전체의 증명은 아닙니다.")}</p>
     <div class="sheet-actions"><a class="button primary" href="/app/verified-swap.json" download="ranvier-policy-proof.json">${L("Download proof", "증명 파일 받기")} ↓</a>
-    <a class="button secondary" href="/app/private-policy.json" download="ranvier-subtensor-record.json">${L("Chain record", "체인 기록")} ↓</a></div>`,
+    <a class="button secondary" href="/app/private-policy.json" download="ranvier-subtensor-record.json">${L("Chain record", "체인 기록")} ↓</a></div><button class="text-button sample" type="button" data-action="executionSample">${icon("receipt")}${L("Verify a full Move execution", "Move 실행 증명 확인")} →</button>`,
     "SP1 · Groth16",
   );
   addVerifier(archive, "policy");
@@ -938,6 +1032,11 @@ async function submit(work) {
 document.addEventListener("submit", (e) => {
   e.preventDefault();
   if (e.target.id === "swap-order") return submit(() => previewSwap(e.target));
+  if (e.target.id === "recover")
+    return submit(async () => {
+      const current = await readRecovery(e.target.elements.contract.value.trim(), true);
+      if (e.target.isConnected && $("dialog").open) showRecovery(current);
+    });
   if (e.target.id === "wallet-login") return submit(() => openWorkspace(e.target));
   if (e.target.id === "pair") return submit(() => pair(e.target));
   const raw = new FormData(e.target);
@@ -980,7 +1079,10 @@ document.addEventListener("click", (e) => {
       await refresh(true);
     },
     sample,
+    executionSample,
     paired: chooseMode,
+    recover: recoverDialog,
+    recoverTx,
     logout: signOut,
     reserve: () => reserveDialog(),
     reserveTx: () => reserveTx(arg),
@@ -1049,8 +1151,10 @@ function listen() {
   setTimeout(poll, 4000);
 }
 $("dialog").addEventListener("close", () => {
+  recovery = null;
   reviewedQuote = null;
-  if (location.hash === "#proof") history.replaceState(null, "", location.pathname + location.search);
+  if (["#proof", "#execution"].includes(location.hash))
+    history.replaceState(null, "", location.pathname + location.search);
   const form = $("pair");
   if (form) form.elements.pairing.value = "";
 });
@@ -1069,11 +1173,14 @@ if (local) {
   }, 30000);
 }
 draw();
-if (!local && query.has("wallet")) walletDialog();
+if (!local && query.has("recover")) recoverDialog();
+else if (!local && query.has("wallet")) walletDialog();
 else if (!local && (query.has("connect") || query.has("runtime"))) chooseMode();
 else if (!local && location.hash === "#proof") submit(sample);
+else if (!local && location.hash === "#execution") submit(executionSample);
 window.addEventListener("hashchange", () => {
   if (local || busy) return;
   if (location.hash === "#proof") submit(sample);
-  else if ($("sheet").querySelector('a[href="/app/verified-swap.json"]')) close();
+  else if (location.hash === "#execution") submit(executionSample);
+  else if ($("sheet").querySelector("a[download]")) close();
 });

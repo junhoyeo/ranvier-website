@@ -20,6 +20,7 @@ Vercel serves the website and versioned presentation PDFs from this repository a
 
 - `/` is the product pitch, with a working spending-limit playground and a layered 3D vault. The original Ranvier mark, Blender renders and licensed Geist font subset are bundled under `site/assets`.
 - `/app/` is a bilingual in-browser simulation with reset, attack controls, revoke and receipt replay. It does not sign wallet messages or run a server.
+- `/app/#execution` opens the signed Move execution example. The browser verifies a separate SP1 Groth16 proof over the 282-byte execution statement. The private Subtensor registry and market transactions were observed in blocks 781 and 786. This proof authenticates execution relative to a supplied Move parent, independently of chain finality.
 - `/app/#proof` opens a separate archived signed lab trade. **Verify proof on this device** checks the transaction commitment, all 15 public fields and the actual SP1 Groth16 proof in a Web Worker. The included proof covers policy arithmetic, not full Move execution. To independently verify the same exported public values and proof, run the Autopilot Solidity tests in the protocol repo.
 - `/app/?connect` pairs a hosted page with the operator's private Move runtime. The pairing key stays in the tab until reload. No wallet key or privileged API configuration is shipped to Vercel.
 - [The Blender studio](tools/studio/README.md) contains the original scene and render scripts for the vault, its three layers and all eight product icons.
@@ -45,6 +46,12 @@ To exercise the **public site** with an isolated local test gateway, configure t
 For two independently funded vaults, start a fresh core `stack.py` with `--wallet-origin https://ranvier.test --reserve --api-port 39731 --rpc-port 39732`, then run `RANVIER_TEST_WALLET_API=http://127.0.0.1:39731 RANVIER_TEST_ANVIL=http://127.0.0.1:39732 npm run check:funded`. To run the same test against the deployed app, use the production wallet origin on the local gateway and also set `RANVIER_TEST_PUBLIC_SITE=1` on the test command. The browser exercises per-wallet contract deployment, exact approvals, funding, a rejected order, freeze and withdrawal. Selecting Anvil preserves the same owner's reserve session. Changing accounts requires a new login.
 
 When connected to the optional [private settlement workers](https://github.com/junhoyeo/ranvier/tree/feat/ranvier-autopilot/tools/autopilot#run-the-wallet-gateway-with-private-settlement), an execution receipt distinguishes the registry transaction, the market settlement and a verified private GRANDPA checkpoint. **Transaction IDs** exposes the full identifiers. Only the engine's offline verifier can establish the private checkpoint; the browser button checks the SP1 proof.
+
+### Recover a test deposit when the engine is offline
+
+Save the full **reserve contract** from **Save recovery address** in the funding dialog. If the gateway goes offline, open [Wallet recovery](https://ranvier-network.vercel.app/app/?recover), select the original Anvil 31337 in the owner wallet, paste the saved contract address and check the settled amounts. **Close permanently** freezes that ledger and cancels pending settlements. **Withdraw to wallet** returns settled balances to the fixed owner. An unmatched deposit has a separate refund action. A different chain, wallet, verifier key or mismatched ledger is rejected. This route needs the original Anvil state and a wallet, but does not call the trading API.
+
+To exercise recovery against a disposable Anvil at port 39742 with the API port 39741 free, run `RANVIER_TEST_RECOVERY=1 RANVIER_TEST_WALLET_API=http://127.0.0.1:39741 RANVIER_TEST_ANVIL=http://127.0.0.1:39742 npm run check:funded`. It starts its own temporary engine, checks both wallets and shuts that engine down before owner recovery. Use the existing `RANVIER_CORE` override for a non-sibling core checkout and `RANVIER_TEST_RUNNER` if the execution host is outside its default location.
 
 ### Protected wallet preview
 

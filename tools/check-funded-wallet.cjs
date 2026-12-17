@@ -4,6 +4,10 @@ const assert = require("node:assert/strict");
 const { chromium } = require("playwright");
 const { createRequire } = require("node:module");
 const { resolve } = require("node:path");
+const { spawn } = require("node:child_process");
+const { mkdtemp, rm } = require("node:fs/promises");
+const { tmpdir } = require("node:os");
+const { once } = require("node:events");
 
 const LOCAL = /^http:\/\/127\.0\.0\.1:\d{1,5}$/;
 const CHAIN_ONE = "0x1";
@@ -44,6 +48,14 @@ async function main() {
   const siteOrigin = publicSite ? "https://ranvier-network.vercel.app" : "https://ranvier.test";
   const browser = await chromium.launch({ channel: "chrome" });
   const errors = [];
+  const recovery = process.env.RANVIER_TEST_RECOVERY === "1";
+  let gateway, privateData;
+  const stopGateway = async () => {
+    if (!gateway || gateway.exitCode !== null || gateway.signalCode) return;
+    const done = once(gateway, "exit");
+    gateway.kill("SIGINT");
+    await done;
+  };
 
   const erc20 = {
     balance: (token, account) => "0x" + selector.balanceOf.slice(2) + wordAddress(account),
@@ -137,6 +149,34 @@ async function main() {
   }
 
   try {
+    if (recovery) {
+      const core = resolve(process.env.RANVIER_CORE || "../ranvier");
+      privateData = await mkdtemp(resolve(tmpdir(), "ranvier-recovery-"));
+      gateway = spawn(
+        "python3",
+        [
+          "-u",
+          "tools/autopilot/server.py",
+          "--data",
+          privateData,
+          "--port",
+          new URL(api).port,
+          "--capacity",
+          "2",
+          "--wallet-origin",
+          siteOrigin,
+          "--reserve-rpc",
+          anvil,
+          ...(process.env.RANVIER_TEST_RUNNER ? ["--runner", process.env.RANVIER_TEST_RUNNER] : []),
+        ],
+        { cwd: core, stdio: ["ignore", "pipe", "inherit"] },
+      );
+      const ready = await Promise.race([
+        once(gateway.stdout, "data").then(([line]) => line.toString().includes("Wallet sign-in:")),
+        once(gateway, "exit").then(() => false),
+      ]);
+      assert(ready, "Unable to start the disposable recovery test gateway");
+    }
     const [a, b] = await Promise.all([walletPage(1200), walletPage(390)]);
     await Promise.all([a.login(), b.login()]);
     const [reserveA, reserveB] = await Promise.all([a.grant(200), b.grant(500)]);
@@ -156,6 +196,7 @@ async function main() {
     await a.page.evaluate(() => window.__fundedWalletChain("0x7a69"));
     await a.click("#reserve-panel [data-action='reserve']");
     await waitFor(a.page, "dialog", "Approve 20,000 tUSDC");
+    assert.equal(await a.page.locator(".recovery-address").textContent(), reserveA.reserve);
     await a.click("dialog [data-action='reserveTx:approveUsdc']");
     await waitFor(a.page, "dialog", "Approve 0.06 tBTC");
     assert.equal(
@@ -183,13 +224,34 @@ async function main() {
     await a.click('[data-action="fire"]');
     await waitFor(a.page, "dialog", "E_TRADE_CAP");
     await a.click(".close");
-    await a.page.evaluate(() => window.__fundedWalletChain("0x7a69"));
-    await a.click("#reserve-panel [data-action='reserve']");
-    await waitFor(a.page, "dialog", "Close permanently");
-    await a.click("dialog [data-action='reserveTx:freeze']");
-    await waitFor(a.page, "dialog", "Withdraw to wallet");
-    await a.click("dialog [data-action='reserveTx:withdraw']");
-    await a.page.locator("dialog").waitFor({ state: "hidden" });
+    if (recovery) {
+      await b.page.evaluate(() => window.__fundedWalletAccount(null));
+      await waitFor(b.page, "#wallet-login", "Sign in with wallet");
+      await a.page.goto(siteOrigin + "/app/?recover");
+      await stopGateway();
+      await assert.rejects(fetch(api + "/api/v1/state"), (error) => error.cause?.code === "ECONNREFUSED");
+      console.log("Gateway stopped. Reopening the recovery screen with only the wallet and Anvil.");
+      for (const user of [b, a]) {
+        await user.page.goto(siteOrigin + "/app/?recover");
+        await user.page.evaluate(() => window.__fundedWalletChain("0x7a69"));
+        await user.page.locator("#recover input").fill(reserveA.reserve);
+        await user.click("#recover [type=submit]");
+      }
+      await waitFor(b.page, "dialog", "does not own");
+      await waitFor(a.page, "dialog", "Settled balance");
+      await a.click("[data-action=recoverTx]");
+      await waitFor(a.page, "dialog", "Withdraw to wallet");
+      await a.click("[data-action=recoverTx]");
+      await waitFor(a.page, "dialog", "Already withdrawn");
+    } else {
+      await a.page.evaluate(() => window.__fundedWalletChain("0x7a69"));
+      await a.click("#reserve-panel [data-action='reserve']");
+      await waitFor(a.page, "dialog", "Close permanently");
+      await a.click("dialog [data-action='reserveTx:freeze']");
+      await waitFor(a.page, "dialog", "Withdraw to wallet");
+      await a.click("dialog [data-action='reserveTx:withdraw']");
+      await a.page.locator("dialog").waitFor({ state: "hidden" });
+    }
     assert.equal(
       await evmRead(reserveA.usdc, erc20.balance(reserveA.usdc, a.wallet.address)),
       aUsdcBefore,
@@ -215,8 +277,10 @@ async function main() {
       /revert|call exception|execution reverted/i,
     );
     for (const user of [a, b]) assert.deepEqual(user.signed, ["SignIn", "Mandate"]);
-    await b.page.evaluate(() => window.__fundedWalletAccount(null));
-    await waitFor(b.page, "#wallet", "Connect wallet");
+    if (!recovery) {
+      await b.page.evaluate(() => window.__fundedWalletAccount(null));
+      await waitFor(b.page, "#wallet-login", "Sign in with wallet");
+    }
     assert.deepEqual(errors, []);
     console.log(
       "Two-wallet funded reserve, wallet events, guarded cap abort, isolated close and exit passed.",
@@ -225,6 +289,8 @@ async function main() {
     await browser.close();
     server?.close();
     provider.destroy();
+    await stopGateway();
+    if (privateData) await rm(privateData, { recursive: true, force: true });
   }
 }
 

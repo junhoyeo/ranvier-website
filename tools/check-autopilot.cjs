@@ -58,7 +58,7 @@ async function run() {
     await wait(".verify-device", "Policy proof verified.", 30000);
     const outcomes = await page.evaluate(async () => {
       const trade = await (await fetch("/app/verified-swap.json")).json();
-      const verify = (receipt) =>
+      const verify = (receipt, kind = "policy") =>
         new Promise((done) => {
           const worker = new Worker("/app/verify-worker.js", { type: "module" });
           worker.onmessage = ({ data }) => {
@@ -69,7 +69,7 @@ async function run() {
             worker.terminate();
             done("error");
           };
-          worker.postMessage({ receipt, kind: "policy" });
+          worker.postMessage({ receipt, kind });
         });
       const altered = structuredClone(trade);
       altered.event.output++;
@@ -80,9 +80,18 @@ async function run() {
         artifacts: trade.artifacts,
         proofs: { policy: { ...trade, kind: "policy", status: "proven" } },
       };
-      return [await verify(altered), await verify({ ...trade, proofBytes: badProof }), await verify(live)];
+      const full = await (await fetch("/app/verified-execution.json")).json();
+      const changed = structuredClone(full);
+      changed.event.after.actionNonce++;
+      return [
+        await verify(altered),
+        await verify({ ...trade, proofBytes: badProof }),
+        await verify(live),
+        await verify(changed, "execution"),
+        await verify({ ...full, proofBytes: trade.proofBytes }, "execution"),
+      ];
     });
-    assert.deepEqual(outcomes, ["invalid", "invalid", "verified"]);
+    assert.deepEqual(outcomes, ["invalid", "invalid", "verified", "invalid", "invalid"]);
     assert.equal(
       await page.locator("dialog a[download]").last().getAttribute("href"),
       "/app/private-policy.json",
@@ -90,6 +99,16 @@ async function run() {
     assert.equal(
       await page.locator("dialog a[download]").first().getAttribute("href"),
       "/app/verified-swap.json",
+    );
+    await click('[data-action="executionSample"]');
+    await wait("dialog", "A proven Move swap");
+    await wait("dialog", "#781");
+    await wait("dialog", "#786");
+    await click(".verify-device button");
+    await wait(".verify-device", "Move execution proof verified", 30000);
+    assert.equal(
+      await page.locator("dialog a[download]").getAttribute("href"),
+      "/app/verified-execution.json",
     );
     await click(".close");
     await click("#run");
