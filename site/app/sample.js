@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Keep the two trades distinct. The device verifier independently checks
 // the selected statement; the chain verifier consumes the public captures.
-import { validateMarketProof } from "./runtime.js";
+import { importReceipt, validateMarketProof } from "./runtime.js";
 const pins = {
   policy: {
     receipt: "3348c4b0c41b67a4b1639b2cfd4544e5938f134547d1ab1b24c298cefbcbe948",
@@ -71,3 +71,28 @@ async function recordedSwap(kind) {
 
 export const example = () => recordedSwap("policy");
 export const executionExample = () => recordedSwap("execution");
+
+// Persist a verified public example in the same file format as a wallet receipt.
+// Keep the policy evidence hash stable: proof metadata never enters its signed event.
+export function sampleReceipt(trade, kind) {
+  const receipt = importReceipt({ ...trade, kind });
+  const { privateReceipt, privateSettlement, privateFinality: f } = trade;
+  Object.assign(receipt.proof, {
+    privateReceipt,
+    privateSettlement,
+    privateFinality: {
+      status: "finalized-private",
+      kind,
+      transaction: trade.txHash,
+      statementSha256: privateReceipt.statementSha256,
+      registryTxHash: f.registry.transaction,
+      marketTxHash: f.market.transaction,
+      registryBlockHash: f.registry.blockHash,
+      marketBlockHash: f.market.blockHash,
+      number: f.number,
+      checkpoint: f.checkpoint,
+      marketProof: f.marketProof,
+    },
+  });
+  return receipt;
+}

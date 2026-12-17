@@ -125,7 +125,8 @@ self.onmessage = async ({ data }) => {
     if (data.chain) {
       self.postMessage("checking-chain");
       const { verifyChain } = await import("./finality.js");
-      await verifyChain(data.receipt, data.kind, data.bundle);
+      const bundle = await verifyChain(data.receipt, data.kind, data.bundle);
+      if (data.receipt.event) return self.postMessage({ status: "verified", bundle });
     }
     self.postMessage("verified");
   } catch (error) {

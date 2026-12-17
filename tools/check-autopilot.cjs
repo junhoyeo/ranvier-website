@@ -57,6 +57,18 @@ async function run() {
     await click(".verify-device button");
     await wait(".verify-device[data-status=verified]", "Policy proof verified.", 30000);
     await wait(".verify-device", "match checkpoint #512");
+    const exportProof = async () => {
+      const saved = page.waitForEvent("download");
+      await click("#export-settlement");
+      const download = await saved;
+      const contents = require("node:fs").readFileSync(await download.path(), "utf8");
+      assert(!/signed_raw|artifactDir|privateKey|\/Users\/|\/tmp\/|Bearer /.test(contents));
+      const data = JSON.parse(contents);
+      assert.equal(data.format, "ranvier-private-settlement-v1");
+      assert.equal(data.bundle.transaction, data.receipt.txHash);
+      return data;
+    };
+    const policyFile = await exportProof();
     const outcomes = await page.evaluate(async () => {
       const trade = await (await fetch("/app/verified-swap.json")).json();
       const verify = (receipt, kind = "policy") =>
@@ -112,6 +124,7 @@ async function run() {
     await click(".verify-device button");
     await wait(".verify-device[data-status=verified]", "Move execution proof verified", 30000);
     await wait(".verify-device", "match checkpoint #1024");
+    const executionFile = await exportProof();
     const rejected = await page.evaluate(async () => {
       const { executionExample } = await import("/app/sample.js");
       const { verifyChain } = await import("/app/finality.js");
@@ -148,8 +161,17 @@ async function run() {
         mimeType: "application/json",
         buffer: Buffer.from(JSON.stringify(data)),
       });
+    const other = { ...executionFile, bundle: policyFile.bundle };
+    await choose(other);
+    await wait("#import-error", "matching settlement file");
     await choose({ status: "proven" });
     await wait("#import-error", "completed swap proof");
+    const broken = structuredClone(executionFile);
+    broken.bundle.witness.market.after.storage.proof = [];
+    await choose(broken);
+    await click(".verify-device button");
+    await wait(".verify-device[data-status=invalid]", "Verification failed");
+    await click('[data-action="import"]');
     const recorded = require("../site/app/verified-execution.json");
     const altered = structuredClone(recorded);
     altered.event.output += 1;
@@ -158,6 +180,8 @@ async function run() {
     await wait(".verify-device[data-status=invalid]", "Verification failed");
     assert.equal(await page.locator(".verify-reserve").count(), 0);
     for (const [file, message] of [
+      [executionFile, "match checkpoint #1024"],
+      [policyFile, "match checkpoint #512"],
       [recorded, "Move execution proof verified"],
       [require("../site/app/verified-swap.json"), "Policy proof verified"],
     ]) {

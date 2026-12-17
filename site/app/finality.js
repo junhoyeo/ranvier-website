@@ -5,19 +5,9 @@ import { loadArchive, loadPinned } from "./sample.js";
 import { checkContracts } from "./contract-code.js";
 
 const wasmHash = "bfa83cb2c46e81d4bc9587c1cfbf8ebeebea68d712461229e9305d8025f3309c";
-const captures = {
-  policy: [
-    "b47c807ad3f3be71bdf16b0a32bd038aa478a861556df101cbefc3633a554f63",
-    "3844843ff747c57679daf02ac6df04f2f772fb04a1623771853a1d717f9db38c",
-  ],
-  execution: [
-    "e8a0f6a5037a5a1cd58b753e1eaffeb8dbc82841ec415e49fcc5650bf1c7db33",
-    "b27406313e7e140a3fb1f44c780d9324cc41897278c1dedc250546f369142e67",
-  ],
-};
-const witnessPins = {
-  policy: "4e4a358ef5b247592e9f87a14c5402c2b8048874d7f30a1c029509193144084e",
-  execution: "d3ca4bc33325eaff423ab097e6d47c08ef3b1b970fff32f3ee09ea8491b9a34a",
+const evidencePins = {
+  policy: "073d4d2e037cf093c7c239e03d44a16d471743d3c88f5f335475945b7d2d4fbf",
+  execution: "ee23cc17b9698d7d39315dac1f936448195fd632ad03bc1b07f554fe09a94c8c",
 };
 const registered = "0xb24d3783539347a75bcf6160ad352f66dbf19b30b609ac584f7bfd1f186621e9";
 const settled = "0xf5591160ed1c5cda9ebf0ee9f7f8caf600a1cbfa098dd101365c9e4a44e98e5b";
@@ -74,29 +64,24 @@ export async function verifyChain(input, kind, bundle = null) {
   const live = !input.event;
   const receipt = live ? { ...input.proofs[kind], event: input } : input;
   const { privateReceipt: record, privateSettlement: market, privateFinality: finality, event } = receipt;
-  check(Object.hasOwn(captures, kind) && record.kind === kind && market.kind === kind);
-  const root = "/app/chain/" + kind + "/";
-  if (live) {
-    check(
-      bundle?.version === 1 &&
-        bundle.kind === kind &&
-        bundle.transaction === event.txHash &&
-        bundle.checkpoint === finality.checkpoint &&
-        bundle.captures?.length === 2 &&
-        typeof bundle.export === "string" &&
-        bundle.export.length <= 2796204,
-    );
-  }
+  check(Object.hasOwn(evidencePins, kind) && record.kind === kind && market.kind === kind);
+  if (!live) bundle = await loadArchive("/app/chain/" + kind + ".json", evidencePins[kind]);
+  check(
+    bundle?.version === 1 &&
+      bundle.kind === kind &&
+      bundle.transaction === event.txHash &&
+      bundle.checkpoint === finality.checkpoint &&
+      bundle.captures?.length === 2 &&
+      typeof bundle.export === "string" &&
+      bundle.export.length <= 2796204,
+  );
   await checkContracts(receipt, kind);
   const wasm = await loadPinned("/app/chain/verify.wasm", wasmHash);
-  const [history, registryCapture, marketCapture, witness] = live
-    ? [Uint8Array.from(atob(bundle.export), (c) => c.charCodeAt(0)), ...bundle.captures, bundle.witness]
-    : await Promise.all([
-        loadPinned(root + "export.bin", finality.exportSha256),
-        loadArchive(root + "registry.json", captures[kind][0]),
-        loadArchive(root + "market.json", captures[kind][1]),
-        loadArchive(root + "witness.json", witnessPins[kind]),
-      ]);
+  const history = Uint8Array.from(atob(bundle.export), (c) => c.charCodeAt(0));
+  const {
+    captures: [registryCapture, marketCapture],
+    witness,
+  } = bundle;
   check(new DataView(history.buffer).getBigUint64(0, true) === BigInt(finality.number));
   const values = Uint8Array.from(receipt.publicValues.slice(2).match(/../g), (x) => parseInt(x, 16));
   const digest = hex(new Uint8Array(await crypto.subtle.digest("SHA-256", values)));
@@ -194,4 +179,5 @@ export async function verifyChain(input, kind, bundle = null) {
         tx.blockHash === pins[i].blockHash,
     );
   }
+  return bundle;
 }

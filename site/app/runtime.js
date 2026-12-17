@@ -258,6 +258,25 @@ function validateEvent(event) {
   }
 }
 
+export function validateChainEvidence(receipt, data) {
+  const pin = receipt.proof.privateFinality;
+  if (!pin?.marketProof) fail("missing settlement state proof");
+  if (
+    !isObject(data) ||
+    data.version !== 1 ||
+    data.kind !== receipt.proof.kind ||
+    data.transaction !== receipt.txHash ||
+    data.checkpoint !== pin.checkpoint ||
+    typeof data.export !== "string" ||
+    data.export.length > 2796204 ||
+    !Array.isArray(data.captures) ||
+    data.captures.length !== 2 ||
+    !isObject(data.witness)
+  )
+    fail("unrelated private settlement evidence");
+  return data;
+}
+
 // Accept the application's live download and the standalone published SP1 archive.
 // Convert both to a live receipt before rendering or sending a copy to the worker.
 export function importReceipt(file) {
@@ -804,23 +823,8 @@ export class Runtime {
 
   async chainEvidence(receipt) {
     integer(receipt.id, "receipt id", 1);
-    const pin = receipt.proof.privateFinality;
-    if (!pin?.browserEvidence) fail("missing witness reference");
-    const data = await this.#request(`/receipts/${receipt.id}/chain`);
-    if (
-      !isObject(data) ||
-      data.version !== 1 ||
-      data.kind !== receipt.proof.kind ||
-      data.transaction !== receipt.txHash ||
-      data.checkpoint !== pin.checkpoint ||
-      typeof data.export !== "string" ||
-      data.export.length > 2796204 ||
-      !Array.isArray(data.captures) ||
-      data.captures.length !== 2 ||
-      !isObject(data.witness)
-    )
-      fail("unrelated private settlement evidence");
-    return data;
+    if (!receipt.proof.privateFinality?.browserEvidence) fail("missing witness reference");
+    return validateChainEvidence(receipt, await this.#request(`/receipts/${receipt.id}/chain`));
   }
 
   async receipt(id) {

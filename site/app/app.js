@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { createVault } from "./demo.js";
-import { Runtime, importReceipt } from "./runtime.js";
+import { Runtime, importReceipt, validateChainEvidence } from "./runtime.js";
 import { signIn } from "./sign-in.js";
 import { readRecovery, sendReserveTransaction, verifyReserveSettlement } from "./reserve.js";
 import "./art.js";
-import { example, executionExample } from "./sample.js";
+import { example, executionExample, sampleReceipt } from "./sample.js";
 
 const $ = (id) => document.getElementById(id);
 const demo = createVault();
@@ -899,11 +899,13 @@ function proofRows(e) {
   return results;
 }
 
-function downloadReceipt(e) {
-  const bytes = JSON.stringify(e, null, 2);
+function downloadReceipt(e, bundle = null) {
+  const bytes = bundle
+    ? JSON.stringify({ format: "ranvier-private-settlement-v1", receipt: e, bundle })
+    : JSON.stringify(e, null, 2);
   const url = URL.createObjectURL(new Blob([bytes], { type: "application/json" }));
   const link = document.createElement("a");
-  link.download = "ranvier-receipt-" + e.id + ".json";
+  link.download = (bundle ? "ranvier-settlement-" : "ranvier-receipt-") + e.id + ".json";
   link.href = url;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 30000);
@@ -964,23 +966,28 @@ function importDialog() {
     if (!file) return;
     input.value = "";
     try {
-      if (file.size > 1024 * 1024) throw Error("size");
-      const data = importReceipt(JSON.parse(await file.text()));
+      if (file.size > 4 * 1024 * 1024) throw Error("size");
+      const source = JSON.parse(await file.text());
+      const bundled = source?.format === "ranvier-private-settlement-v1";
+      if (!bundled && file.size > 1024 * 1024) throw Error("size");
+      const data = importReceipt(bundled ? source.receipt : source);
+      const bundle = bundled ? validateChainEvidence(data, source.bundle) : null;
       if (!input.isConnected || !$("dialog").open) return;
       const proof = data.proof;
       show(
         proof.kind === "execution" ? L("Move execution", "Move 실행") : L("Spending policy", "지출 정책"),
         `<div class="swap-result"><span>${icon("coin")}${fmt(data.amount / 1e6)} tUSDC</span>${icon("swap")}<span>${icon("btc")}${fmt(data.output / 1e8)} tBTC</span></div>
          <div class="receipt-reference"><span>${L("Move transaction", "Move 거래")}</span><code>${escape(data.txHash)}</code></div>
+         ${bundle ? `<p class="proof-note">${L("Includes both private Subtensor transactions and the checkpoint evidence.", "비공개 Subtensor의 두 거래와 체크포인트 증거를 포함합니다.")}</p>` : ""}
          <div class="sheet-actions">${button("import", L("Choose another file", "다른 파일 선택"))}</div>`,
         L("Saved receipt · Test assets", "저장한 영수증 · 테스트 자산"),
       );
-      addVerifier(data, proof.kind, false, true);
+      addVerifier(data, proof.kind, Boolean(bundle), true, bundle);
     } catch {
       if (input.isConnected)
         $("import-error").textContent = L(
-          "Choose a completed swap proof in JSON format (up to 1 MB).",
-          "증명 생성이 완료된 스왑의 JSON 파일(최대 1MB)을 선택하세요.",
+          "Choose a completed swap proof (up to 1 MB) or a matching settlement file (up to 4 MB).",
+          "스왑 증명(최대 1MB) 또는 해당 거래의 정산 증거 파일(최대 4MB)을 선택하세요.",
         );
     }
   };
@@ -1041,7 +1048,7 @@ function addReserveCheck(receipt, proofPanel, saved) {
   };
 }
 
-function addVerifier(receipt, kind, chain = false, saved = false) {
+function addVerifier(receipt, kind, chain = false, saved = false, savedEvidence = null) {
   const panel = document.createElement("div");
   panel.className = "verify-device";
   panel.innerHTML = `<button type="button" class="button secondary">${icon("shield")}${chain ? L("Verify proof and settlement", "증명과 정산 검증하기") : L("Verify proof on this device", "이 기기에서 증명 검증")}</button><p role="status" aria-live="polite"></p>`;
@@ -1053,7 +1060,8 @@ function addVerifier(receipt, kind, chain = false, saved = false) {
     result.textContent = L("Checking the proof and trade details…", "증명과 거래 내역을 확인하고 있어요…");
     let worker,
       timer,
-      finished = false;
+      finished = false,
+      bundle = savedEvidence;
     const finish = (state) => {
       if (finished) return;
       finished = true;
@@ -1095,16 +1103,31 @@ function addVerifier(receipt, kind, chain = false, saved = false) {
           return;
         }
         if (finished) return;
+        if (data?.status === "verified" && receipt.event && chain) {
+          bundle = data.bundle;
+          data = data.status;
+        }
         finish(data);
         if (
           data === "verified" &&
           !receipt.event &&
           kind === "execution" &&
-          (saved ? receipt.before.vault : state()?.reserve) &&
+          !chain &&
+          (saved ? receipt.before.vault && !receipt.proof.privateReceipt : state()?.reserve) &&
           receipt.proofs.execution.settlement?.status === "settled-local"
         )
           addReserveCheck(receipt, panel, saved);
         if (chain && data === "verified") {
+          if (bundle && !saved) {
+            const download = document.createElement("button");
+            download.type = "button";
+            download.className = "button secondary";
+            download.id = "export-settlement";
+            download.innerHTML = icon("receipt") + L("Save proof and settlement", "증명과 정산 기록 저장");
+            download.onclick = () =>
+              downloadReceipt(receipt.event ? sampleReceipt(receipt, kind) : receipt, bundle);
+            panel.append(download);
+          }
           result.textContent =
             (kind === "execution"
               ? L("Move execution proof verified.", "Move 실행 증명 검증 완료.")
@@ -1121,7 +1144,7 @@ function addVerifier(receipt, kind, chain = false, saved = false) {
       worker.onerror = () => finish("unavailable");
       $("dialog").addEventListener("close", cancel, { once: true });
       timer = setTimeout(() => finish("unavailable"), chain ? 60000 : 30000);
-      const bundle = chain && !receipt.event ? await engine.chainEvidence(receipt) : null;
+      if (chain && !saved && !receipt.event) bundle = await engine.chainEvidence(receipt);
       if (!finished) worker.postMessage({ receipt, kind, chain, bundle });
     } catch {
       finish("unavailable");
