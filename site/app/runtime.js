@@ -119,6 +119,21 @@ function validateEvent(event) {
             [event.preRoot, event.postRoot, event.txHash].map((x) => x.slice(2)).join(""))
       )
         fail("execution proof does not match this trade");
+      if (proof.privateReceipt) {
+        const record = proof.privateReceipt;
+        if (
+          record.status !== "included-private" ||
+          record.chainId !== 42 ||
+          record.runtime !== 498 ||
+          record.kind !== kind ||
+          record.transaction !== event.txHash ||
+          record.programKey !== proof.programKey
+        )
+          fail("private chain receipt does not match this trade");
+        integer(record.block, "private block", 1);
+        bytes32(record.txHash, "private transaction");
+        bytes32(record.blockHash, "private block hash");
+      }
       if (proof.settlement?.status === "settled-local") {
         if (proof.settlement.chainId !== 31337) fail("unexpected settlement network");
         bytes32(proof.settlement.txHash, "settlement hash");

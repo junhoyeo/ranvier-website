@@ -551,6 +551,11 @@ function proofRows(e) {
         : L("SP1 · Policy", "SP1 · 정책");
     if (proof.kind === "policy" && proof.status === "queued" && e.proofs?.execution) continue;
     results.push([title, proofStatus(proof)]);
+    if (proof.privateReceipt)
+      results.push([
+        L("Private Subtensor receipt", "비공개 Subtensor 기록"),
+        "#" + proof.privateReceipt.block + " · " + short(proof.privateReceipt.txHash),
+      ]);
     if (proof.settlement?.txHash)
       results.push([L("Settlement transaction", "정산 거래"), short(proof.settlement.txHash)]);
   }
@@ -602,7 +607,7 @@ async function receipt(id) {
   if (local) $("sheet").querySelector('[data-action="download"]').onclick = () => downloadReceipt(e);
 }
 async function sample() {
-  const { event, settlement, programKey, proofBytes } = await example();
+  const { event, settlement, programKey, proofBytes, included } = await example();
   show(
     L("A proven swap", "증명된 스왑"),
     `<p>${L("Recorded on a local Move ledger with test assets. This is a separate run from your demo.", "로컬 Move 원장에서 실행한 테스트 거래예요. 현재 데모와는 별도입니다.")}</p>
@@ -614,12 +619,17 @@ async function sample() {
      [L("Trade cap", "거래당 한도"), fmt(event.before.cap) + " tUSDC"],
      [L("Remaining", "남은 예산"), fmt(event.after.budget - event.after.used) + " tUSDC"],
      [L("Move transaction", "Move 거래"), short(event.txHash)],
-     [L("Local settlement", "로컬 정산"), short(settlement.txHash)],
+     [L("Anvil settlement", "Anvil 정산"), short(settlement.txHash)],
+     [
+       L("Private Subtensor receipt", "비공개 Subtensor 기록"),
+       "#" + included.block + " · " + short(included.txHash),
+     ],
      ["Groth16", (proofBytes.length - 2) / 2 + " bytes"],
      [L("Verification key", "검증 키"), short(programKey)],
    ])}</dl>
     <p>${L("This proof checks the budget, price floor, expiry, nonce and balance changes. It does not prove the full Move VM execution.", "예산, 최소 수령량, 만료, nonce, 잔액 변동을 증명합니다. Move VM 실행 전체의 증명은 아닙니다.")}</p>
-    <a class="button primary" href="/app/verified-swap.json" download="ranvier-policy-proof.json">${L("Download evidence", "증명 파일 받기")} ↓</a>`,
+    <div class="sheet-actions"><a class="button primary" href="/app/verified-swap.json" download="ranvier-policy-proof.json">${L("Download proof", "증명 파일 받기")} ↓</a>
+    <a class="button secondary" href="/app/private-policy.json" download="ranvier-subtensor-record.json">${L("Chain record", "체인 기록")} ↓</a></div>`,
     "Groth16 · Anvil 31337",
   );
 }

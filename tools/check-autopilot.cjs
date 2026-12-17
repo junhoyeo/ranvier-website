@@ -47,7 +47,16 @@ async function run() {
     await wait("#budget", "900");
     await click("#sample");
     await wait("dialog", "0.00124937 tBTC");
-    assert.equal(await page.locator("dialog a[download]").getAttribute("href"), "/app/verified-swap.json");
+    await wait("dialog", "Private Subtensor receipt");
+    await wait("dialog", "#32");
+    assert.equal(
+      await page.locator("dialog a[download]").last().getAttribute("href"),
+      "/app/private-policy.json",
+    );
+    assert.equal(
+      await page.locator("dialog a[download]").first().getAttribute("href"),
+      "/app/verified-swap.json",
+    );
     await click(".close");
     await click("#run");
     await wait("#budget", "800");
@@ -319,7 +328,10 @@ async function run() {
       await click(".close");
       await click("#sample");
       await wait("dialog", "0.00124937 tBTC");
-      assert.equal(await page.locator("dialog a[download]").getAttribute("href"), "/app/verified-swap.json");
+      assert.equal(
+        await page.locator("dialog a[download]").first().getAttribute("href"),
+        "/app/verified-swap.json",
+      );
       await click(".close");
       await click("#attack");
       await click('[data-action="fire"]');
