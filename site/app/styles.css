@@ -1221,6 +1221,39 @@ body {
   gap: 12px;
   margin-top: 18px;
 }
+.wallet-profiles {
+  display: flex;
+  gap: 4px;
+  border-radius: 14px;
+  padding: 4px;
+  background: #0e0e0f;
+}
+.wallet-profiles button {
+  flex: 1;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  padding: 9px 5px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  color: #bbb5b2;
+  font-size: 13px;
+}
+.wallet-profiles img {
+  width: 24px;
+  height: 24px;
+}
+.wallet-profiles button[aria-pressed="true"] {
+  color: #fff;
+  background: #2b211c;
+  border-color: #ff955550;
+}
+#profile-detail {
+  margin: 0;
+  font-size: 13px;
+}
 #login-status {
   font-size: 13px;
   color: #ffb488;
@@ -1240,6 +1273,16 @@ body {
 .verify-device p:not(:empty) {
   margin: 10px 0;
   font-size: 13px;
+}
+.verify-reserve label {
+  margin: 0 0 12px;
+}
+.sheet #import-error {
+  margin: 12px 0 0;
+  color: #ff9282;
+}
+.sheet #import-error:empty {
+  display: none;
 }
 .verify-device[data-status="verified"] p {
   color: #78dbb0;

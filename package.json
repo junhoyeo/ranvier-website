@@ -10,7 +10,8 @@
     "check:gateway": "node --test tools/check-gateway.cjs",
     "check:app": "node tools/check-autopilot.cjs",
     "check:wallet": "node tools/check-wallet.cjs",
-    "check:funded": "node tools/check-funded-wallet.cjs"
+    "check:funded": "node tools/check-funded-wallet.cjs",
+    "check:receipt": "node tools/check-saved-receipt.cjs"
   },
   "devDependencies": {
     "@tailwindcss/cli": "4.3.5",

@@ -134,6 +134,8 @@ function validateEvent(event) {
       proof.status !== "proven"
     )
       fail("unproven private receipt");
+    if (proof.settlement?.status === "settled-local" && proof.status !== "proven")
+      fail("settlement requires a completed proof");
     if (proof.privateDelivery !== undefined) {
       const delivery = proof.privateDelivery;
       if (
@@ -227,8 +229,26 @@ function validateEvent(event) {
       }
       if (proof.settlement?.status === "settled-local") {
         if (proof.settlement.chainId !== 31337) fail("unexpected settlement network");
-        if (proof.settlement.authorization !== undefined)
-          validateAuthorization(proof.settlement.authorization, event.before.epoch);
+        const record = proof.settlement;
+        if (kind === "execution") {
+          address(record.market, "settlement ledger");
+          if (record.reserve !== undefined) address(record.reserve, "settlement reserve");
+          address(record.verifier, "settlement verifier");
+          bytes32(proof.evidenceDigest, "execution digest");
+          if (
+            record.block !== undefined ||
+            record.blockHash !== undefined ||
+            record.executionEvent !== undefined
+          ) {
+            integer(record.block, "settlement block", 1);
+            bytes32(record.blockHash, "settlement block hash");
+            integer(record.executionEvent?.logIndex, "execution log index");
+            if (record.executionEvent.receiptDigest !== proof.evidenceDigest)
+              fail("settled statement does not match this trade");
+          }
+        }
+        if (record.authorization !== undefined)
+          validateAuthorization(record.authorization, event.before.epoch);
         bytes32(proof.settlement.txHash, "settlement hash");
         for (const k of ["usdc", "btc", "used", "actionNonce", "epoch"]) {
           if (proof.settlement.balances?.[k] !== event.after[k]) fail("settled balance mismatch");
@@ -236,6 +256,39 @@ function validateEvent(event) {
       }
     }
   }
+}
+
+// Accept the application's live download and the standalone published SP1 archive.
+// Convert both to a live receipt before rendering or sending a copy to the worker.
+export function importReceipt(file) {
+  if (!isObject(file) || !isObject(file.artifacts)) fail("not a receipt");
+  let receipt = file;
+  if (Object.hasOwn(file, "event")) {
+    const { event, artifacts, profile, kind = "policy" } = file;
+    if (
+      !isObject(event) ||
+      profile !== "lab-native-batch-v1" ||
+      !["execution", "policy"].includes(kind) ||
+      ["preRoot", "postRoot", "txHash"].some((key) => event[key] !== file[key]) ||
+      Object.hasOwn(event, "event")
+    )
+      fail("invalid archive");
+    const { programKey, publicValues, proofBytes, settlement, evidenceDigest } = file;
+    const proof = {
+      kind,
+      status: "proven",
+      programKey,
+      publicValues,
+      proofBytes,
+      settlement,
+      evidenceDigest,
+    };
+    receipt = { ...event, artifacts, id: 1, proof, proofs: { [kind]: proof } };
+  }
+  validateEvent(receipt);
+  if (receipt.type !== "swap" || !receipt.ok || receipt.proof.status !== "proven")
+    fail("a completed swap proof is required");
+  return receipt;
 }
 
 function validateState(value) {
@@ -781,6 +834,24 @@ export class Runtime {
       ["txHash", "preRoot", "postRoot"].some((field) => receipt[field] !== entry[field])
     )
       fail("receipt does not match the selected trade");
+    const record = receipt.proofs?.execution?.settlement;
+    const previous = entry.proofs?.execution?.settlement;
+    if (
+      previous?.status === "settled-local" &&
+      (previous.txHash !== record?.txHash ||
+        previous.market !== record?.market ||
+        previous.blockHash !== record?.blockHash ||
+        previous.authorization?.txHash !== record?.authorization?.txHash)
+    )
+      fail("settlement changed since the trade was selected");
+    if (this.current.reserve && record?.status === "settled-local") {
+      if (record.market !== this.current.reserve.execution) fail("settlement belongs to another reserve");
+      const grant = this.current.events.find(
+        (e) => e.type === "grant" && e.after.epoch === receipt.before.epoch,
+      );
+      if (grant && record.authorization && grant.txHash !== record.authorization.moveTxHash)
+        fail("settlement refers to another Move grant");
+    }
     return receipt;
   }
 

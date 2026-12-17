@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { createVault } from "./demo.js";
-import { Runtime } from "./runtime.js";
+import { Runtime, importReceipt } from "./runtime.js";
 import { signIn } from "./sign-in.js";
-import { readRecovery, sendReserveTransaction } from "./reserve.js";
+import { readRecovery, sendReserveTransaction, verifyReserveSettlement } from "./reserve.js";
 import "./art.js";
 import { example, executionExample } from "./sample.js";
 
@@ -437,6 +437,52 @@ async function recoverTx() {
   if ($("dialog").open && recovery === previous) showRecovery(await readRecovery(address));
 }
 
+function setupWalletProfiles() {
+  const form = $("wallet-login");
+  const input = form.elements.endpoint;
+  const profiles = [
+    {
+      endpoint: gateway,
+      guide: "sign-in-with-a-wallet",
+      label: L(
+        "Trade test balances with a signed mandate. No deposit required.",
+        "지갑으로 위임에 서명하고 테스트 잔액으로 거래합니다. 입금은 필요 없어요.",
+      ),
+    },
+    {
+      endpoint: "http://127.0.0.1:29816",
+      guide: "move-execution-receipts-and-token-reserves",
+      label: L(
+        "Deposit test tokens on your local Anvil network, then trade and withdraw.",
+        "로컬 Anvil 네트워크에서 테스트 토큰을 입금하고 거래한 뒤 출금하세요.",
+      ),
+    },
+  ];
+  const buttons = Array.from(form.querySelectorAll(".wallet-profiles button"));
+  const display = () => {
+    const selected = profiles.findIndex((p) => p.endpoint === input.value.trim().replace(/\/$/, ""));
+    buttons.forEach((item, index) => item.setAttribute("aria-pressed", String(index === selected)));
+    $("profile-detail").textContent =
+      profiles[selected]?.label ??
+      L(
+        "Custom engine. Check the address before signing in.",
+        "직접 지정한 엔진입니다. 로그인 전에 주소를 확인하세요.",
+      );
+    $("engine-guide").hash = profiles[selected]?.guide ?? profiles[0].guide;
+    $("login-status").textContent = "";
+  };
+  buttons.forEach((item, index) => {
+    item.onclick = () => {
+      if (busy) return;
+      input.value = profiles[index].endpoint;
+      display();
+    };
+  });
+  input.oninput = display;
+  if (query.has("funded")) input.value = profiles[1].endpoint;
+  display();
+}
+
 function walletDialog() {
   const needsLocalEngine = !hostedWalletRelay && gateway.startsWith("http://127.");
   const endpoint = hostedWalletRelay
@@ -450,8 +496,16 @@ function walletDialog() {
     `<p>${needsLocalEngine ? L("Run a local engine to trade with a test wallet. You can try the demo without connecting.", "테스트 지갑으로 거래하려면 로컬 엔진을 실행하세요. 연결 없이 데모를 사용하실 수 있어요.") : L("Sign in to open your Move vault. Trading starts only after you sign a separate mandate.", "지갑으로 로그인해 내 Move 금고를 열어 보세요. 거래는 별도로 위임에 서명해야 시작됩니다.")}</p>
     <div class="network">${icon("wallet")} ${L("Private network · Test assets only", "비공개 네트워크 · 테스트 자산 전용")}</div>
     <form id="wallet-login" autocomplete="off">
+      ${
+        needsLocalEngine
+          ? `<div class="wallet-profiles" role="group" aria-label="${L("Local vault type", "로컬 금고 종류")}">
+        <button type="button">${icon("agent")}${L("Test balance", "테스트 잔액")}</button>
+        <button type="button">${icon("vault")}${L("Token deposit", "토큰 입금")}</button>
+      </div><p id="profile-detail" aria-live="polite"></p>`
+          : ""
+      }
       ${endpoint}
-      ${needsLocalEngine ? `<a class="text-button" href="https://github.com/junhoyeo/ranvier/tree/feat/ranvier-autopilot/tools/autopilot#sign-in-with-a-wallet" target="_blank" rel="noopener noreferrer">${L("Set up a local engine", "로컬 엔진 설정하기")} ↗</a>` : ""}
+      ${needsLocalEngine ? `<a id="engine-guide" class="text-button" href="https://github.com/junhoyeo/ranvier/tree/feat/ranvier-autopilot/tools/autopilot#sign-in-with-a-wallet" target="_blank" rel="noopener noreferrer">${L("Set up a local engine", "로컬 엔진 설정하기")} ↗</a>` : ""}
       <div role="status" aria-live="polite" id="login-status"></div>
       <button type="submit" class="button primary">${icon("wallet")}${L("Sign in with wallet", "지갑으로 로그인")}</button>
       ${advanced}
@@ -459,11 +513,12 @@ function walletDialog() {
     </form>`,
     "Ranvier · EIP-712",
   );
+  if (needsLocalEngine) setupWalletProfiles();
 }
 async function openWorkspace(form) {
   const hint = $("login-status");
   const submitButton = form.querySelector("[type=submit]");
-  submitButton.disabled = true;
+  submitButton.disabled = form.elements.endpoint.readOnly = true;
   hint.textContent = L(
     "Confirm the sign-in message in your wallet. Opening a new vault can take a few seconds.",
     "지갑에서 로그인 메시지를 확인하세요. 새 금고는 여는 데 시간이 조금 걸려요.",
@@ -474,18 +529,19 @@ async function openWorkspace(form) {
     engine = session;
     local = walletSession = true;
     last = draft = null;
-    history.replaceState(null, "", "/app/?wallet");
+    history.replaceState(null, "", session.current.reserve ? "/app/?wallet&funded" : "/app/?wallet");
     close();
     listen();
   } catch (error) {
     hint.textContent = error.message;
   } finally {
-    submitButton.disabled = false;
+    submitButton.disabled = form.elements.endpoint.readOnly = false;
   }
 }
 async function signOut() {
   if (!walletSession) return;
   const current = engine;
+  const funded = Boolean(current?.current?.reserve);
   if (current) {
     current.owner = null;
     current.current = null;
@@ -496,7 +552,7 @@ async function signOut() {
   try {
     await current?.logout();
   } finally {
-    location.replace("/app/?wallet");
+    location.replace(funded ? "/app/?wallet&funded" : "/app/?wallet");
   }
 }
 function chooseMode() {
@@ -796,7 +852,8 @@ function proofStatus(proof) {
 function receiptReferences(proof) {
   const refs = [
     [L("Move transaction", "Move 거래"), proof.event?.txHash],
-    [L("Anvil settlement", "Anvil 정산"), proof.event && proof.settlement?.txHash],
+    [L("Anvil settlement", "Anvil 정산"), proof.settlement?.txHash],
+    [L("Anvil block", "Anvil 블록"), proof.settlement?.blockHash],
     [L("Wallet mandate", "지갑 위임"), proof.settlement?.authorization?.digest],
     [L("Move grant", "Move 위임"), proof.settlement?.authorization?.moveTxHash],
     [L("Anvil registration", "Anvil 등록"), proof.settlement?.authorization?.txHash],
@@ -888,7 +945,103 @@ async function receipt(id) {
   if (local && e.proof.status === "proven")
     addVerifier(e, e.proof.kind, Boolean(e.proof.privateFinality?.browserEvidence));
 }
-function addVerifier(receipt, kind, chain = false) {
+function importDialog() {
+  show(
+    L("Verify a saved swap", "저장한 스왑 검증"),
+    `<p>${L("Choose a Ranvier receipt or proof. The file stays on this device. No sign-in required.", "Ranvier 영수증이나 증명 파일을 선택하세요. 파일은 이 기기에서만 처리되며 로그인이 필요 없습니다.")}</p>
+     <div class="sheet-actions">
+       <button type="button" class="button primary" id="pick-receipt">${icon("receipt")}${L("Choose a JSON file", "JSON 파일 선택")}</button>
+       ${button("sample", L("Try an example", "예시 열기"))}
+     </div>
+     <input id="saved-receipt" type="file" accept=".json,application/json" hidden>
+     <p class="warning" role="alert" id="import-error"></p>`,
+    "SP1 · Groth16",
+  );
+  const input = $("saved-receipt");
+  $("pick-receipt").onclick = () => input.click();
+  input.onchange = async () => {
+    const file = input.files[0];
+    if (!file) return;
+    input.value = "";
+    try {
+      if (file.size > 1024 * 1024) throw Error("size");
+      const data = importReceipt(JSON.parse(await file.text()));
+      if (!input.isConnected || !$("dialog").open) return;
+      const proof = data.proof;
+      show(
+        proof.kind === "execution" ? L("Move execution", "Move 실행") : L("Spending policy", "지출 정책"),
+        `<div class="swap-result"><span>${icon("coin")}${fmt(data.amount / 1e6)} tUSDC</span>${icon("swap")}<span>${icon("btc")}${fmt(data.output / 1e8)} tBTC</span></div>
+         <div class="receipt-reference"><span>${L("Move transaction", "Move 거래")}</span><code>${escape(data.txHash)}</code></div>
+         <div class="sheet-actions">${button("import", L("Choose another file", "다른 파일 선택"))}</div>`,
+        L("Saved receipt · Test assets", "저장한 영수증 · 테스트 자산"),
+      );
+      addVerifier(data, proof.kind, false, true);
+    } catch {
+      if (input.isConnected)
+        $("import-error").textContent = L(
+          "Choose a completed swap proof in JSON format (up to 1 MB).",
+          "증명 생성이 완료된 스왑의 JSON 파일(최대 1MB)을 선택하세요.",
+        );
+    }
+  };
+}
+
+function addReserveCheck(receipt, proofPanel, saved) {
+  const panel = document.createElement("div");
+  panel.className = "verify-device verify-reserve";
+  panel.innerHTML = `<button type="button" class="button secondary">${icon("wallet")}${L("Check settlement in wallet", "지갑으로 정산 확인")}</button><p role="status" aria-live="polite"></p>`;
+  if (saved) {
+    panel.insertAdjacentHTML(
+      "afterbegin",
+      `<label>${L("Your saved reserve address", "저장해 둔 금고 주소")}<input type="text" required placeholder="0x…" maxlength="42" spellcheck="false" autocomplete="off"></label>`,
+    );
+  }
+  proofPanel.after(panel);
+  const control = panel.querySelector("button");
+  const result = panel.querySelector("p");
+  result.textContent = L(
+    "Select Anvil (31337). This only reads the settlement block.",
+    "지갑에서 Anvil(31337)을 선택하세요. 정산 블록을 읽기만 합니다.",
+  );
+  control.onclick = async () => {
+    control.disabled = true;
+    panel.dataset.status = "pending";
+    result.textContent = L(
+      "Checking the transaction, contracts and balances…",
+      "정산 거래와 계약, 잔액을 확인하고 있어요…",
+    );
+    let timeout;
+    try {
+      const { block, mandate } = await Promise.race([
+        verifyReserveSettlement(saved ? panel.querySelector("input").value.trim() : state(), receipt),
+        new Promise((_, reject) => {
+          timeout = setTimeout(() => reject(Error("timeout")), 30000);
+        }),
+      ]);
+      panel.dataset.status = "verified";
+      result.textContent =
+        L("Anvil block #", "Anvil 블록 #") +
+        block +
+        (mandate
+          ? L(" · Signed mandate, swap and balances match.", " · 서명한 위임, 스왑, 잔액이 일치합니다.")
+          : L(
+              " · Swap and balances match. This older vault has no on-chain grant record.",
+              " · 스왑과 잔액이 일치합니다. 이전 버전 금고라 체인에 별도 위임 기록이 없습니다.",
+            ));
+    } catch (error) {
+      control.disabled = false;
+      panel.dataset.status = "invalid";
+      result.textContent = L(
+        "Settlement not verified. Check the original wallet and Anvil network (31337), then retry.",
+        "정산을 검증하지 못했습니다. 원래 사용한 지갑과 Anvil 네트워크(31337)를 확인하고 다시 시도하세요.",
+      );
+    } finally {
+      clearTimeout(timeout);
+    }
+  };
+}
+
+function addVerifier(receipt, kind, chain = false, saved = false) {
   const panel = document.createElement("div");
   panel.className = "verify-device";
   panel.innerHTML = `<button type="button" class="button secondary">${icon("shield")}${chain ? L("Verify proof and settlement", "증명과 정산 검증하기") : L("Verify proof on this device", "이 기기에서 증명 검증")}</button><p role="status" aria-live="polite"></p>`;
@@ -941,7 +1094,16 @@ function addVerifier(receipt, kind, chain = false) {
           );
           return;
         }
+        if (finished) return;
         finish(data);
+        if (
+          data === "verified" &&
+          !receipt.event &&
+          kind === "execution" &&
+          (saved ? receipt.before.vault : state()?.reserve) &&
+          receipt.proofs.execution.settlement?.status === "settled-local"
+        )
+          addReserveCheck(receipt, panel, saved);
         if (chain && data === "verified") {
           result.textContent =
             (kind === "execution"
@@ -1009,7 +1171,8 @@ async function archivedReceipt(kind) {
       <a class="button primary" href="/app/${pair}.json" download="ranvier-${kind}-proof.json">${L("Download proof", "증명 파일 받기")} ↓</a>
       <a class="button secondary" href="/app/private-${kind}.json" download="ranvier-${kind}-chain.json">${L("Chain record", "체인 기록")} ↓</a>
     </div>
-    <button type="button" class="text-button sample" data-action="${full ? "policySample" : "executionSample"}">${icon("receipt")}${full ? L("See the policy proof", "정책 증명 보기") : L("Verify a full Move execution", "Move 실행 증명 확인")} →</button>`,
+    <button type="button" class="text-button sample" data-action="${full ? "policySample" : "executionSample"}">${icon("receipt")}${full ? L("See the policy proof", "정책 증명 보기") : L("Verify a full Move execution", "Move 실행 증명 확인")} →</button>
+    ${button("import", L("Verify a saved receipt", "저장한 영수증 검증"))}`,
     "SP1 · Groth16 · " + L("Test assets", "테스트 자산"),
   );
   addVerifier(trade, kind, true);
@@ -1170,6 +1333,7 @@ document.addEventListener("click", (e) => {
       await refresh(true);
     },
     sample: executionSample,
+    import: importDialog,
     policySample: sample,
     executionSample,
     paired: chooseMode,
@@ -1231,7 +1395,7 @@ function listen() {
     // test reserve session; every action rechecks the selected account and chain.
     if (state()?.reserve && /^0x(?:0*1|0*7a69)$/i.test(chain)) {
       draft = reviewedQuote = null;
-      if (!busy && !$("sheet").querySelector('[data-action^="reserveTx:"]')) close();
+      if (!busy && !$("sheet").querySelector('[data-action^="reserveTx:"], .verify-reserve')) close();
       return;
     }
     resetWallet();
@@ -1246,7 +1410,7 @@ function listen() {
 $("dialog").addEventListener("close", () => {
   recovery = null;
   reviewedQuote = null;
-  if (["#proof", "#execution"].includes(location.hash))
+  if (["#proof", "#execution", "#verify"].includes(location.hash))
     history.replaceState(null, "", location.pathname + location.search);
   const form = $("pair");
   if (form) form.elements.pairing.value = "";
@@ -1278,11 +1442,13 @@ draw();
 if (!local && query.has("recover")) recoverDialog();
 else if (!local && query.has("wallet")) walletDialog();
 else if (!local && (query.has("connect") || query.has("runtime"))) chooseMode();
+else if (!local && location.hash === "#verify") importDialog();
 else if (!local && location.hash === "#proof") submit(sample);
 else if (!local && location.hash === "#execution") submit(executionSample);
 window.addEventListener("hashchange", () => {
   if (local || busy) return;
-  if (location.hash === "#proof") submit(sample);
+  if (location.hash === "#verify") importDialog();
+  else if (location.hash === "#proof") submit(sample);
   else if (location.hash === "#execution") submit(executionSample);
   else if ($("sheet").querySelector("a[download]")) close();
 });

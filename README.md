@@ -33,11 +33,19 @@ npm run check       # route/visual checks, requires Playwright and Chrome
 npm run check:app   # browser interactions and mobile layout
 ```
 
+### Verify a saved receipt
+
+Open [Verify a saved swap](https://ranvier-network.vercel.app/app/#verify) and choose a completed receipt or a public proof JSON (up to 1 MB). The app checks SP1 in a worker without uploading your file or contacting the trading engine. The file's trade amount, output and Move transaction remain unverified until the check passes. This step does not authenticate other metadata or private chain finality.
+
+For a funded execution, select the original wallet and Anvil network (31337). Enter the reserve address you saved when funding and choose **Check settlement in wallet**. In the connected app the same check uses the current vault. It reads the mined transaction, proof calldata, logs, five contracts and balances by canonical block hash. The signed grant is checked on new deployments; the previous reserve ABI is identified separately. These reads trust your wallet's RPC and need historical state. The app never sends a transaction or switches networks to verify a receipt.
+
+To run the read-only Chrome test on a completed fill, set `RANVIER_TEST_RECEIPT` to its JSON path, `RANVIER_TEST_RESERVE` to the independently saved address, and `RANVIER_TEST_ANVIL` to the loopback RPC URL. Run `npm run check:receipt` after building. Regenerate the deployed-code fingerprints with `python3 tools/build-reserve-code-pins.py --output site/app/reserve-code-pins.js` against the sibling core repository with commit `05729556` available for the legacy template.
+
 ### Multi-wallet sign-in
 
 `/app/?wallet` opens wallet sign-in. Each address gets an isolated test vault, agent, schedule and receipt history on a [wallet gateway](https://github.com/junhoyeo/ranvier/tree/feat/ranvier-autopilot/tools/autopilot#sign-in-with-a-wallet). The initial EIP-712 SignIn challenge grants no authority to trade. A separate Grant message creates a trading mandate. Reloading or changing wallets requires a new login. To end scheduled trading, stop or revoke before signing out. For current engines, **Start agent** accepts whole tUSDC per buy, an interval and an optional tBTC balance. A fill can overshoot the target. These are scheduling preferences within the signed mandate. An older engine offers cadence only.
 
-The default gateway is `http://127.0.0.1:29815`. For remote deployments, set `RANVIER_WALLET_API` to the exact HTTPS API origin at build time. The API must be configured for this website's exact origin. No query string can select a remote endpoint. The single-owner engine is still available through **Use a pairing key**.
+For a local engine, **Test balance** selects `http://127.0.0.1:29815` and [Token deposit](https://ranvier-network.vercel.app/app/?wallet&funded) selects `http://127.0.0.1:29816`. The second profile expects a `--reserve` engine and a separate Anvil chain, usually on port 18548. You can edit either address before signing in. For remote deployments, set `RANVIER_WALLET_API` to the exact HTTPS API origin at build time. The API must be configured for this website's exact origin. No query string can select a remote endpoint. The single-owner engine is still available through **Use a pairing key**.
 
 For the multi-owner test, run a disposable gateway with `--wallet-origin https://ranvier.test`, build the app and run `RANVIER_TEST_WALLET_API=http://127.0.0.1:39715 npm run check:wallet`. Two ephemeral wallets sign different mandates at desktop and mobile screen sizes, then exercise autonomous execution after logout, a blocked trade and independent revocation. Set `RANVIER_TEST_TARGET=1` on a fresh gateway to buy 37 manually, buy 25 automatically, stop at 0.0607 tBTC and retain 138 tUSDC of budget.
 

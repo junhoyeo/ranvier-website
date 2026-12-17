@@ -141,6 +141,31 @@ async function run() {
       await page.locator("dialog a[download]").first().getAttribute("href"),
       "/app/verified-execution.json",
     );
+    await click('[data-action="import"]');
+    const choose = async (data) =>
+      page.locator("#saved-receipt").setInputFiles({
+        name: "swap.json",
+        mimeType: "application/json",
+        buffer: Buffer.from(JSON.stringify(data)),
+      });
+    await choose({ status: "proven" });
+    await wait("#import-error", "completed swap proof");
+    const recorded = require("../site/app/verified-execution.json");
+    const altered = structuredClone(recorded);
+    altered.event.output += 1;
+    await choose(altered);
+    await click(".verify-device button");
+    await wait(".verify-device[data-status=invalid]", "Verification failed");
+    assert.equal(await page.locator(".verify-reserve").count(), 0);
+    for (const [file, message] of [
+      [recorded, "Move execution proof verified"],
+      [require("../site/app/verified-swap.json"), "Policy proof verified"],
+    ]) {
+      await click('[data-action="import"]');
+      await choose(file);
+      await click(".verify-device button");
+      await wait(".verify-device[data-status=verified]", message);
+    }
     await click(".close");
     await click("#run");
     await wait("#budget", "800");

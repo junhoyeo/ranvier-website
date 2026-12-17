@@ -224,7 +224,10 @@ async function main() {
         return wallet.signTypedData(typed.domain, { [type]: typed.types[type] }, typed.message);
       }
       assert.equal(chain, ANVIL, `${method} must use Anvil 31337`);
-      if (["eth_call", "eth_getTransactionReceipt"].includes(method)) return provider.send(method, params);
+      if (
+        ["eth_call", "eth_getCode", "eth_getTransactionReceipt", "eth_getTransactionByHash"].includes(method)
+      )
+        return provider.send(method, params);
       if (method === "eth_sendTransaction") {
         const tx = params[0];
         assert.equal(String(tx.from).toLowerCase(), wallet.address.toLowerCase());
@@ -253,8 +256,14 @@ async function main() {
     }, wallet.address);
     const click = (locator) => page.locator(locator).first().click({ timeout: 15000 });
     const login = async () => {
-      await page.goto(siteOrigin + "/app/?wallet");
-      await page.locator('#wallet-login input[name="endpoint"]').fill(api);
+      await page.goto(siteOrigin + "/app/?wallet&funded");
+      const endpoint = page.locator('#wallet-login input[name="endpoint"]');
+      assert.equal(await endpoint.inputValue(), "http://127.0.0.1:29816");
+      await click(".wallet-profiles button:first-child");
+      assert.equal(await endpoint.inputValue(), "http://127.0.0.1:29815");
+      await click(".wallet-profiles button:last-child");
+      assert.equal(await endpoint.inputValue(), "http://127.0.0.1:29816");
+      await endpoint.fill(api);
       const response = page.waitForResponse(
         (r) => r.url() === api + "/api/v1/state" && r.request().method() === "GET",
       );
@@ -401,6 +410,12 @@ async function main() {
       await waitFor(a.page, "dialog", "Settled on Anvil");
       await a.click(".verify-device button");
       await waitFor(a.page, ".verify-device", "Move execution proof verified");
+      await a.click(".verify-reserve button");
+      await waitFor(a.page, ".verify-reserve", "Settlement not verified");
+      await a.page.evaluate(() => window.__fundedWalletChain("0x7a69"));
+      await a.click(".verify-reserve button");
+      await waitFor(a.page, ".verify-reserve[data-status=verified]", "Anvil block #" + receipt.blockNumber);
+      await waitFor(a.page, ".verify-reserve", settlement.authorization ? "Signed mandate" : "older vault");
       await a.click(".close");
       await a.page.goto(siteOrigin + "/app/?recover");
       await a.page.evaluate(() => window.__fundedWalletChain("0x7a69"));
