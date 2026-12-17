@@ -41,6 +41,12 @@ async function run() {
     await page.goto(base);
     await page.locator("#size").fill("100");
     await wait("#decision", "Within your limit");
+    await page.locator('input[name="limit"][value="50"]').check();
+    await wait("#decision", "Order blocked");
+    await wait("#detail", "50 tUSDC over");
+    await page.locator('input[name="limit"][value="250"]').check();
+    await wait("#decision", "Within your limit");
+    await page.locator('input[name="limit"][value="100"]').check();
     await page.locator("#size").fill("125");
     await wait("#decision", "Order blocked");
     await click(".nav-end .button");

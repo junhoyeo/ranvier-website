@@ -40,11 +40,11 @@ for points, color in [
 ]:
     draw.polygon([(81 + x * .48, 70 + y * .48) for x, y in points], color)
 draw.text((139, 65), "Ranvier", font=face("Geist", 41, 640), fill=ivory, anchor="lt")
-title = face("Geist", 70, 565)
-draw.text((65, 227), "Build DeFi apps", font=title, fill=ivory, anchor="lt")
-draw.text((65, 311), "for Bittensor.", font=title, fill=orange, anchor="lt")
-draw.text((69, 535), "VERIFIABLE MOVE EXECUTION", font=face("GoogleSansCode-Regular", 21), fill="#cfb7aa", anchor="lt")
-with Image.open(art / "ecosystem.webp") as machine:
-    machine.thumbnail((557, 460), Image.Resampling.LANCZOS)
-    canvas.paste(machine, (607, (630 - machine.height) // 2), machine)
-canvas.save(art / "ecosystem-share.png", optimize=True)
+title = face("Geist", 65, 565)
+draw.text((65, 227), "Your agent trades.", font=title, fill=ivory, anchor="lt")
+draw.text((65, 311), "You set the rules.", font=title, fill=orange, anchor="lt")
+draw.text((69, 535), "RANVIER AUTOPILOT", font=face("GoogleSansCode-Regular", 21), fill="#cfb7aa", anchor="lt")
+with Image.open(art / "autopilot.webp") as machine:
+    machine.thumbnail((480, 506), Image.Resampling.LANCZOS)
+    canvas.paste(machine, (906 - machine.width // 2, (630 - machine.height) // 2), machine)
+canvas.save(art / "autopilot-share.png", optimize=True)

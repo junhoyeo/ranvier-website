@@ -2,24 +2,29 @@
 // The landing page is a deterministic policy preview. No wallet is connected here.
 const slider = document.getElementById("size");
 const panel = document.getElementById("outcome");
-const cap = 100;
+const trial = document.getElementById("trial");
 
 function preview() {
+  const cap = Number(trial.elements.limit.value);
   const amount = slider.valueAsNumber;
+  const capLabel = document.getElementById("cap");
+  const percent = (value) =>
+    (100 * (value - Number(slider.min))) / (Number(slider.max) - Number(slider.min)) + "%";
+  capLabel.textContent = cap + " limit";
+  trial.style.setProperty("--limit", percent(cap));
   const allowed = amount <= cap;
-  const position = (100 * (amount - Number(slider.min))) / (Number(slider.max) - Number(slider.min));
-  slider.style.setProperty("--pos", position + "%");
+  slider.style.setProperty("--pos", percent(amount));
   slider.setAttribute("aria-valuetext", amount + " tUSDC");
   document.getElementById("size-value").value = amount + " tUSDC";
   panel.classList.toggle("ok", allowed);
   document.getElementById("symbol").src = "/assets/3d/" + (allowed ? "shield" : "lock") + ".webp";
   document.getElementById("decision").textContent = allowed ? "Within your limit" : "Order blocked";
   document.getElementById("detail").textContent = allowed
-    ? "A " + amount + " tUSDC swap fits your mandate."
+    ? "This order fits your " + cap + " tUSDC limit."
     : amount - cap + " tUSDC over your limit. No funds moved.";
 }
-slider.addEventListener("input", preview);
-document.getElementById("trial").addEventListener("submit", (event) => event.preventDefault());
+trial.addEventListener("input", preview);
+trial.addEventListener("submit", (event) => event.preventDefault());
 preview();
 
 const diagram = document.querySelector(".architecture");

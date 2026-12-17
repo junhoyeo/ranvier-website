@@ -110,19 +110,20 @@ def render(name):
     bpy.ops.render.render(write_still=True)
 
 
-start = set(s.objects)
-bank()
-icon = attach(start, 0, 0, 0, .12, .51)
-cam.data.ortho_scale = 1.64
-s.render.resolution_percentage = 38
-render("lending")
-for part in list(icon.children) + [icon]:
-    bpy.data.objects.remove(part, do_unlink=True)
+if __name__ == "__main__":
+    start = set(s.objects)
+    bank()
+    icon = attach(start, 0, 0, 0, .12, .51)
+    cam.data.ortho_scale = 1.64
+    s.render.resolution_percentage = 38
+    render("lending")
+    for part in list(icon.children) + [icon]:
+        bpy.data.objects.remove(part, do_unlink=True)
 
-s.render.resolution_percentage = 100
-cam.data.ortho_scale = 9.15
-build_vault()
-for draw, x, y in [(agent, -3.28, 0), (swap, 0, 3.28), (bank, 3.28, 0), (wallet, 0, -3.28)]:
-    module(draw, x, y)
-    wires(y != 0, 1 if x + y > 0 else -1)
-render("ecosystem")
+    s.render.resolution_percentage = 100
+    cam.data.ortho_scale = 9.15
+    build_vault()
+    for draw, x, y in [(agent, -3.28, 0), (swap, 0, 3.28), (bank, 3.28, 0), (wallet, 0, -3.28)]:
+        module(draw, x, y)
+        wires(y != 0, 1 if x + y > 0 else -1)
+    render("ecosystem")
