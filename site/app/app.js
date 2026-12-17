@@ -999,6 +999,7 @@ function listen() {
 }
 $("dialog").addEventListener("close", () => {
   reviewedQuote = null;
+  if (location.hash === "#proof") history.replaceState(null, "", location.pathname + location.search);
   const form = $("pair");
   if (form) form.elements.pairing.value = "";
 });
@@ -1020,3 +1021,8 @@ draw();
 if (!local && query.has("wallet")) walletDialog();
 else if (!local && (query.has("connect") || query.has("runtime"))) chooseMode();
 else if (!local && location.hash === "#proof") submit(sample);
+window.addEventListener("hashchange", () => {
+  if (local || busy) return;
+  if (location.hash === "#proof") submit(sample);
+  else if ($("sheet").querySelector('a[href="/app/verified-swap.json"]')) close();
+});

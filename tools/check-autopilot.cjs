@@ -47,6 +47,9 @@ async function run() {
     await wait("#budget", "900");
     await click("#sample");
     await wait("dialog", "0.00124937 tBTC");
+    await click(".close");
+    await page.goto(base + "/app/#proof");
+    await wait("dialog", "A proven swap");
     await wait("dialog", "Private Subtensor receipt");
     await wait("dialog", "#32");
     await wait("dialog", "#290");
