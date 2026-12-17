@@ -1247,3 +1247,62 @@ body {
 .verify-device[data-status="invalid"] p {
   color: #ff9282;
 }
+
+#cadence {
+  display: grid;
+  gap: 14px;
+  margin-top: 18px;
+}
+#cadence .schedule-note {
+  font-size: 13px;
+  line-height: 1.5;
+  margin: 0;
+}
+#cadence .warning:empty {
+  display: none;
+}
+#cadence .sheet-actions,
+#cadence .warning {
+  margin-top: 0;
+}
+
+.swap-result {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 5px;
+  border-block: 1px solid #ffffff19;
+  padding: 15px 0;
+  font-size: 16px;
+  font-weight: 550;
+  letter-spacing: -0.025em;
+}
+.swap-result span {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+.swap-result span:last-child {
+  justify-items: end;
+  text-align: right;
+}
+.swap-result img {
+  width: 42px;
+}
+.swap-result > img {
+  width: 34px;
+}
+.market-details dl div {
+  flex-wrap: wrap;
+}
+.market-details dd {
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 395px) {
+  .swap-result {
+    font-size: 14px;
+  }
+  .swap-result > img {
+    width: 26px;
+  }
+}

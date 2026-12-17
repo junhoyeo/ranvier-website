@@ -53,11 +53,17 @@ export function createVault() {
       enabled: true,
       used: 0,
       grantId: serial + 1,
+      automatic: false,
+      orderUSDC: cap,
+      targetBtc: null,
+      intervalSeconds: 10,
+      nextRun: null,
     });
     return record("grant", time, before);
   }
   function revoke() {
     const before = snapshot();
+    stop();
     state.enabled = false;
     return record("revoke", Date.now(), before);
   }
@@ -77,10 +83,12 @@ export function createVault() {
       slippage: type === "slip" ? +(state.slippage + 2).toFixed(2) : 0,
     };
   }
-  function run(type, time = Date.now()) {
+  function run(type, time = Date.now(), automatic = false) {
     if (!["swap", "transfer", "limit", "slip"].includes(type)) return null;
     const before = snapshot(),
-      { amount, slippage } = request(type);
+      requested = request(type);
+    const { slippage } = requested;
+    const amount = automatic ? Math.min(state.orderUSDC, requested.amount) : requested.amount;
     const code = evaluate(type, amount, slippage, terms(), before, time);
     const ok = code === "OK";
     const output = ok ? amount / price : 0;
@@ -89,7 +97,50 @@ export function createVault() {
       state.btc = +(state.btc + output).toFixed(8);
       state.used += amount;
     }
-    return record(type, time, before, { ok, code, amount, output, slippage });
+    if (state.automatic && (!canSchedule(time) || (automatic && !ok))) stop();
+    return record(type, time, before, { ok, code, amount, output, slippage, automatic });
+  }
+  function canSchedule(time) {
+    return (
+      active(time) && nextAmount() > 0 && (!state.targetBtc || Math.round(state.btc * 1e8) < state.targetBtc)
+    );
+  }
+  function stop() {
+    state.automatic = false;
+    state.nextRun = null;
+  }
+  function schedule(intervalSeconds, orderUSDC, targetBtc) {
+    const now = Date.now();
+    if (
+      !active(now) ||
+      !Number.isInteger(intervalSeconds) ||
+      intervalSeconds < 5 ||
+      intervalSeconds > 86400 ||
+      !Number.isInteger(orderUSDC) ||
+      orderUSDC < 1 ||
+      orderUSDC > nextAmount() ||
+      (targetBtc !== null &&
+        (!Number.isSafeInteger(targetBtc) ||
+          targetBtc > 36_000_000 ||
+          targetBtc <= Math.round(state.btc * 1e8)))
+    )
+      throw Error("Invalid demo schedule");
+    Object.assign(state, {
+      automatic: true,
+      intervalSeconds,
+      orderUSDC,
+      targetBtc,
+      nextRun: Math.floor(now / 1000) + intervalSeconds,
+    });
+  }
+  function tick(now = Date.now()) {
+    if (!state.automatic || now < state.nextRun * 1000) return null;
+    if (!canSchedule(now)) {
+      stop();
+      return null;
+    }
+    state.nextRun = Math.floor(now / 1000) + state.intervalSeconds;
+    return run("swap", now, true);
   }
   function check(e) {
     const { type, amount, slippage, time, policy: p, before: a, after: b } = e;
@@ -117,5 +168,19 @@ export function createVault() {
     run("swap", time - 2 * 60000);
   }
   reset();
-  return { state, value, grant, revoke, active, nextAmount, request, run, check, reset };
+  return {
+    state,
+    value,
+    grant,
+    revoke,
+    active,
+    nextAmount,
+    request,
+    run,
+    check,
+    reset,
+    schedule,
+    stop,
+    tick,
+  };
 }

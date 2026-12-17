@@ -133,7 +133,7 @@ function draw() {
   const left = s.budget - s.used;
   const funded = !local || Boolean(s.owner);
   const valid = s.enabled && s.expiresAt * 1000 > Date.now();
-  const protectedNow = valid && last && !last.ok;
+  const protectedNow = valid && !s.automatic && last && !last.ok;
   const reserve = s.reserve;
   const atCapacity = s.proofQueue?.saturated;
   const locked = reserve && funded && (reserve.stage !== "active" || reserve.pending);
@@ -155,9 +155,9 @@ function draw() {
                   ? L("Protected", "차단 완료")
                   : s.automatic
                     ? L("Agent running", "자동 운용 중")
-                    : local
-                      ? L("Authorized", "위임 완료")
-                      : L("Autopilot on", "자동 운용 중");
+                    : s.targetBtc && satoshis(s) >= s.targetBtc
+                      ? L("Target reached", "목표 달성")
+                      : L("Authorized", "위임 완료");
   $("live").className = "live" + (protectedNow ? " protected" : !valid ? " off" : "");
   $("live").innerHTML = "<i></i>" + status;
   $("hero").dataset.power = protectedNow ? "hold" : funded && !valid ? "off" : busy ? "run" : "on";
@@ -193,6 +193,17 @@ function draw() {
     [L("Protocol", "프로토콜"), "FlowX CLMM"],
     [L("Per trade", "거래당 한도"), fmt(s.cap) + " tUSDC"],
     [L("Max slippage", "최대 슬리피지"), s.slippageBps / 100 + "%"],
+    ...(s.automatic
+      ? [
+          [
+            L("Recurring buy", "정기 매수"),
+            fmt(s.orderUSDC ?? s.cap) + " tUSDC / " + fmt(s.intervalSeconds) + L("s", "초"),
+          ],
+        ]
+      : []),
+    ...(s.targetBtc && (s.automatic || satoshis(s) >= s.targetBtc)
+      ? [[L("Target balance", "목표 보유량"), fmt(s.targetBtc / 1e8) + " tBTC"]]
+      : []),
     [
       L("Expires in", "남은 시간"),
       !funded ? "—" : valid ? Math.floor(minutes / 60) + "h " + (minutes % 60) + "m" : status,
@@ -200,7 +211,7 @@ function draw() {
   ]);
   $("mandate-actions").innerHTML =
     button("review", L("Review mandate", "위임 조건 보기")) +
-    (local && valid && ((!locked && !atCapacity && left) || s.automatic)
+    (valid && ((!locked && !atCapacity && left) || s.automatic)
       ? button("agent", s.automatic ? L("Stop agent", "운용 중지") : L("Start agent", "자동 운용"), "primary")
       : "") +
     (s.enabled
@@ -776,9 +787,12 @@ function proofStatus(proof) {
 }
 function receiptReferences(proof) {
   const refs = [
+    [L("Move transaction", "Move 거래"), proof.event?.txHash],
+    [L("Anvil settlement", "Anvil 정산"), proof.event && proof.settlement?.txHash],
     [L("Registration", "등록"), proof.privateReceipt?.txHash],
     [L("Settlement", "정산"), proof.privateSettlement?.txHash],
     [L("Private checkpoint", "비공개 체크포인트"), proof.privateFinality?.checkpoint],
+    [L("Verification key", "검증 키"), proof.event && proof.programKey],
   ].filter(([, hash]) => hash);
   if (!refs.length) return "";
   return `<details class="receipt-references"><summary>${L("Transaction IDs", "거래 식별자")}</summary>${refs.map(([title, hash]) => `<div class="receipt-reference"><span>${title}</span><code>${escape(hash)}</code></div>`).join("")}</details>`;
@@ -810,6 +824,7 @@ function proofRows(e) {
         L("Private development checkpoint", "비공개 개발 체크포인트"),
         `#${proof.privateFinality.number} · ${short(proof.privateFinality.checkpoint)}`,
       ]);
+    results.push(...marketRows(proof));
     if (proof.settlement?.txHash)
       results.push([L("Settlement transaction", "정산 거래"), short(proof.settlement.txHash)]);
   }
@@ -861,10 +876,10 @@ async function receipt(id) {
   if (local) $("sheet").querySelector('[data-action="download"]').onclick = () => downloadReceipt(e);
   if (local && e.proof.status === "proven") addVerifier(e, e.proof.kind);
 }
-function addVerifier(receipt, kind) {
+function addVerifier(receipt, kind, chain = false) {
   const panel = document.createElement("div");
   panel.className = "verify-device";
-  panel.innerHTML = `<button type="button" class="button secondary">${icon("shield")}${L("Verify proof on this device", "이 기기에서 증명 검증")}</button><p role="status" aria-live="polite"></p>`;
+  panel.innerHTML = `<button type="button" class="button secondary">${icon("shield")}${chain ? L("Verify proof and settlement", "증명과 정산 검증하기") : L("Verify proof on this device", "이 기기에서 증명 검증")}</button><p role="status" aria-live="polite"></p>`;
   $("sheet").querySelector(".sheet-actions").before(panel);
   const control = panel.querySelector("button");
   const result = panel.querySelector("p");
@@ -902,93 +917,156 @@ function addVerifier(receipt, kind) {
     const cancel = () => finish("cancelled");
     try {
       worker = new Worker(new URL("./verify-worker.js", import.meta.url), { type: "module" });
-      worker.onmessage = ({ data }) => finish(data);
+      worker.onmessage = ({ data }) => {
+        if (data === "checking-chain") {
+          result.textContent = L(
+            "Proof verified. Checking the private chain…",
+            "증명 검증 완료. 비공개 체인을 확인하고 있어요…",
+          );
+          return;
+        }
+        finish(data);
+        if (chain && data === "verified") {
+          result.textContent =
+            (kind === "execution"
+              ? L("Move execution proof verified.", "Move 실행 증명 검증 완료.")
+              : L("Policy proof verified.", "정책 증명 검증 완료.")) +
+            " " +
+            L(
+              "Both transactions, contract code and balances match checkpoint #",
+              "두 거래, 계약 코드, 잔액이 일치합니다. 체크포인트 #",
+            ) +
+            receipt.privateFinality.number +
+            ".";
+        }
+      };
       worker.onerror = () => finish("unavailable");
       $("dialog").addEventListener("close", cancel, { once: true });
-      timer = setTimeout(() => finish("unavailable"), 30000);
-      worker.postMessage({ receipt, kind });
+      timer = setTimeout(() => finish("unavailable"), chain ? 60000 : 30000);
+      worker.postMessage({ receipt, kind, chain });
     } catch {
       finish("unavailable");
     }
   };
 }
 
-async function executionSample() {
-  const archive = await executionExample();
-  const { event, settlement, privateReceipt, privateSettlement, programKey } = archive;
-  show(
-    L("A proven Move swap", "Move 스왑 실행 증명"),
-    `<p>${L("This test wallet signed a trading mandate. Its agent exchanged 100 tUSDC for tBTC in a single Move transaction.", "테스트 지갑이 위임에 서명한 뒤 에이전트가 한 번의 Move 거래로 100 tUSDC를 tBTC로 바꿨습니다.")}</p>
-    <div class="network">${icon("shield")} ${L("Signed execution · Private test network", "서명된 거래 실행 · 비공개 테스트 네트워크")}</div>
-    <dl>${rows([
-      [L("Spent", "지불"), fmt(event.amount / 1e6) + " tUSDC"],
-      [L("Received", "수령"), fmt(event.output / 1e8) + " tBTC"],
-      [L("Minimum", "최소 수령량"), "0.00124375 tBTC"],
-      [L("Move transaction", "Move 거래"), short(event.txHash)],
-      [L("Anvil settlement", "Anvil 정산"), short(settlement.txHash)],
-      [
-        L("Private Subtensor receipt", "비공개 Subtensor 등록"),
-        "#" + privateReceipt.block + " · " + short(privateReceipt.txHash),
-      ],
-      [
-        L("Private settlement", "비공개 체인 정산"),
-        "#" + privateSettlement.block + " · " + short(privateSettlement.txHash),
-      ],
-      [L("Verification key", "검증 키"), short(programKey)],
-    ])}</dl>
-    <p>${L("SP1 replays the signed swap from the saved Move state. The on-device check verifies this execution proof. Chain finality is a separate check.", "SP1은 저장된 Move 상태에서 서명된 스왑을 다시 실행합니다. 기기에서 실행 증명을 확인할 수 있어요. 체인 최종성은 별도로 검증됩니다.")}</p>
-    ${receiptReferences(archive)}
-    <div class="sheet-actions"><a class="button primary" href="/app/verified-execution.json" download="ranvier-execution-proof.json">${L("Download proof", "증명 파일 받기")} ↓</a>${button("sample", L("See policy example", "정책 증명 보기"))}</div>`,
-    "SP1 · Groth16",
-  );
-  addVerifier(archive, "execution");
+function marketRows(proof) {
+  const market = proof.privateFinality?.marketProof;
+  if (!market) return [];
+  const pair = (balances) => fmt(balances.usdc / 1e6) + " tUSDC · " + fmt(balances.btc / 1e8) + " tBTC";
+  return [
+    [L("Vault after swap", "체결 후 금고"), pair(market.balances)],
+    [L("Maker after swap", "체결 후 마켓메이커"), pair(market.makerBalances)],
+  ];
 }
 
-async function sample() {
-  const archive = await example();
-  const { event, settlement, programKey, proofBytes, included, market, finality } = archive;
+async function archivedReceipt(kind) {
+  const full = kind === "execution";
+  const trade = full ? await executionExample() : await example();
+  const { event, privateReceipt: record, privateSettlement: market, privateFinality: finality } = trade;
+  const pair = full ? "verified-execution" : "verified-swap";
+  const amount = fmt(event.amount / 1e6) + " tUSDC";
+  const output = fmt(event.output / 1e8) + " tBTC";
+  const transfer = `<div class="swap-result"><span>${icon("coin")}${amount}</span>${icon("swap")}<span>${icon("btc")}${output}</span></div>`;
+  const details = [
+    [L("Minimum received", "최소 수령량"), "0.00124375 tBTC"],
+    [L("Remaining budget", "남은 예산"), fmt(event.after.budget - event.after.used) + " tUSDC"],
+    [
+      L("Private Subtensor receipt", "비공개 Subtensor 등록"),
+      "#" + record.block + " · " + short(record.txHash),
+    ],
+    [L("Market settlement", "마켓 정산"), "#" + market.block + " · " + short(market.txHash)],
+    [
+      L("GRANDPA checkpoint", "GRANDPA 체크포인트"),
+      "#" + finality.number + " · " + short(finality.checkpoint),
+    ],
+  ];
   show(
-    L("A proven swap", "증명된 스왑"),
-    `<p>${L("Recorded on a local Move ledger with test assets. This is a separate run from your demo.", "로컬 Move 원장에서 실행한 테스트 거래예요. 현재 데모와는 별도입니다.")}</p>
-   <div class="network">${icon("shield")} ${L("Policy proof verified · Private Subtensor", "정책 증명 검증 완료 · 비공개 Subtensor")}</div>
-   <dl>${rows([
-     [L("From", "지불"), fmt(event.amount / 1e6) + " tUSDC"],
-     [L("Received", "수령"), fmt(event.output / 1e8) + " tBTC"],
-     [L("Minimum", "최소 수령량"), "0.00124375 tBTC"],
-     [L("Trade cap", "거래당 한도"), fmt(event.before.cap) + " tUSDC"],
-     [L("Remaining", "남은 예산"), fmt(event.after.budget - event.after.used) + " tUSDC"],
-     [L("Move transaction", "Move 거래"), short(event.txHash)],
-     [L("Anvil settlement", "Anvil 정산"), short(settlement.txHash)],
-     [
-       L("Private Subtensor receipt", "비공개 Subtensor 기록"),
-       "#" + included.block + " · " + short(included.txHash),
-     ],
-     [L("Private ledger settlement", "비공개 원장 정산"), "#" + market.block + " · " + short(market.txHash)],
-     [
-       L("Private GRANDPA checkpoint", "비공개 GRANDPA 체크포인트"),
-       "#" + finality.number + " · " + short(finality.checkpoint),
-     ],
-     ["Groth16", (proofBytes.length - 2) / 2 + " bytes"],
-     [L("Verification key", "검증 키"), short(programKey)],
-   ])}</dl>
-    <p>${L("This proof checks the budget, price floor, expiry, nonce and balance changes. It does not prove the full Move VM execution.", "예산, 최소 수령량, 만료, nonce, 잔액 변동을 증명합니다. Move VM 실행 전체의 증명은 아닙니다.")}</p>
-    <div class="sheet-actions"><a class="button primary" href="/app/verified-swap.json" download="ranvier-policy-proof.json">${L("Download proof", "증명 파일 받기")} ↓</a>
-    <a class="button secondary" href="/app/private-policy.json" download="ranvier-subtensor-record.json">${L("Chain record", "체인 기록")} ↓</a></div><button class="text-button sample" type="button" data-action="executionSample">${icon("receipt")}${L("Verify a full Move execution", "Move 실행 증명 확인")} →</button>`,
-    "SP1 · Groth16",
+    full ? L("A proven Move swap", "Move 스왑 실행 증명") : L("A proven swap", "스왑 정책 증명"),
+    `<p>${full ? L("Check the signed Move swap and both sides of its settlement on private Subtensor.", "서명된 Move 스왑의 실행 증명과 비공개 Subtensor에 정산된 거래를 대조해 보세요.") : L("This separate swap proves the spending and price checks. It covers policy arithmetic only.", "별도의 스왑에서 지출 한도와 가격 조건을 검증한 기록입니다. 이 증명은 정책 계산만 다룹니다.")}</p>
+    ${transfer}
+    <dl>${rows(details)}</dl>
+    <details class="market-details"><summary>${L("Settled balances", "정산 잔액")}</summary><dl>${rows(marketRows(trade))}</dl></details>
+    ${receiptReferences(trade)}
+    <div class="sheet-actions">
+      <a class="button primary" href="/app/${pair}.json" download="ranvier-${kind}-proof.json">${L("Download proof", "증명 파일 받기")} ↓</a>
+      <a class="button secondary" href="/app/private-${kind}.json" download="ranvier-${kind}-chain.json">${L("Chain record", "체인 기록")} ↓</a>
+    </div>
+    <button type="button" class="text-button sample" data-action="${full ? "policySample" : "executionSample"}">${icon("receipt")}${full ? L("See the policy proof", "정책 증명 보기") : L("Verify a full Move execution", "Move 실행 증명 확인")} →</button>`,
+    "SP1 · Groth16 · " + L("Test assets", "테스트 자산"),
   );
-  addVerifier(archive, "policy");
+  addVerifier(trade, kind, true);
 }
+const sample = () => archivedReceipt("policy");
+const executionSample = () => archivedReceipt("execution");
 function schedule() {
-  if (!engine.owner) return connect();
+  if (local && !engine.owner) return connect();
   const s = state();
+  const maximum = Math.min(s.cap, s.budget - s.used);
+  const current = satoshis(s);
+  const custom = s.orderUSDC !== undefined;
+  const balance = fmt(current / 1e8) + " tBTC";
+  const description = local
+    ? L(
+        "Your engine keeps buying tBTC after you sign out. Each swap stays within your signed limits.",
+        "로그아웃해도 엔진이 서명한 한도 안에서 tBTC를 계속 매수합니다.",
+      )
+    : L(
+        "Try recurring buys with test balances. This simulation runs only in this tab.",
+        "테스트 잔액으로 정기 매수를 체험하세요. 이 탭에서만 실행되는 시뮬레이션입니다.",
+      );
   show(
     s.automatic ? L("Stop the agent?", "자동 운용을 중지할까요?") : L("Schedule swaps", "자동 스왑 설정"),
     s.automatic
-      ? `<p>${L("Stop future swaps. Your signed permission stays active until you revoke it.", "새로운 스왑을 중지합니다. 별도 회수 전까지 위임은 유효합니다.")}</p>${button("stop", L("Stop agent", "운용 중지"), "primary")}`
-      : `<p>${L("Buy tBTC up to your per-trade limit at each interval. The agent runs on your engine, even while this tab is closed.", "거래당 한도 안에서 정해진 간격으로 tBTC를 매수해요. 탭을 닫아도 엔진은 계속 실행됩니다.")}</p>
- <form id="cadence"><label>${L("Interval in seconds", "간격 (초)")}<input name="delay" min="5" max="86400" type="number" required value="${s.intervalSeconds}"></label>
- <div class="sheet-actions"><button class="button primary" type="submit">${L("Start agent", "자동 운용 시작")}</button></div></form>`,
+      ? `<p>${L("Stop future swaps. The mandate stays active until you revoke it or it expires.", "새로운 스왑을 중지합니다. 회수하거나 만료될 때까지 위임은 유효합니다.")}</p>${button("stop", L("Stop agent", "운용 중지"), "primary")}`
+      : `<p>${description}</p>
+      <div class="network">${icon("agent")} ${L("Buy tBTC", "tBTC 매수")} · ${fmt(s.budget - s.used)} tUSDC ${L("left", "남음")}</div>
+      <form id="cadence">
+        <div class="form-grid">
+        ${custom ? `<label>${L("Per order · tUSDC", "주문 금액 · tUSDC")}<input name="order" min="1" max="${maximum}" type="number" required value="${Math.min(s.orderUSDC, maximum)}"></label>` : ""}
+        <label>${L("Interval in seconds", "간격 (초)")}<input name="delay" min="5" max="86400" type="number" required value="${s.intervalSeconds}"></label>
+        </div>
+        ${
+          custom
+            ? `<label>${L("Target balance · tBTC (optional)", "목표 보유량 · tBTC (선택)")}<input name="target" inputmode="decimal" autocomplete="off" placeholder="${L("Now: ", "현재: ")}${balance}" value="${s.targetBtc > current ? (s.targetBtc / 1e8).toFixed(8) : ""}"></label>
+        <p class="schedule-note">${L("The agent stops after the first fill that reaches or passes the target, or when the budget or mandate runs out.", "체결 후 목표 보유량에 도달하거나 초과하면 중지합니다. 예산이 소진되거나 위임이 만료돼도 중지합니다.")}</p>`
+            : `<p>${L("Order size", "주문 금액")}: ${fmt(maximum)} tUSDC</p>`
+        }
+        <div role="alert" class="warning" id="schedule-error"></div>
+        <div class="sheet-actions"><button class="button primary" type="submit">${L("Start agent", "자동 운용 시작")}</button></div></form>`,
+    local ? "Ranvier · Move VM" : L("Ranvier · Demo", "Ranvier · 데모"),
   );
+}
+function satoshis(s) {
+  return local ? s.btc : Math.round(s.btc * 1e8);
+}
+function startSchedule(raw) {
+  const interval = Number(raw.get("delay"));
+  const value = raw.get("target")?.trim();
+  let targetBtc = null;
+  if (value) {
+    const [whole, fraction = ""] = value.split(".");
+    targetBtc = Number(whole) * 1e8 + Number(fraction.padEnd(8, "0"));
+    if (
+      !/^(?:0?\.\d{1,8}|0)$/.test(value) ||
+      !Number.isSafeInteger(targetBtc) ||
+      targetBtc <= satoshis(state()) ||
+      targetBtc > 36_000_000
+    ) {
+      $("schedule-error").textContent = L(
+        "Enter a balance above your current holdings and at most 0.36 tBTC, with up to 8 decimal places.",
+        "현재 보유량보다 크고 0.36 tBTC 이하인 값을 소수점 8자리까지 입력하세요.",
+      );
+      return;
+    }
+  }
+  const orderUSDC = Number(raw.get("order"));
+  return submit(async () => {
+    if (local) await engine.schedule(true, interval, raw.has("order") ? { orderUSDC, targetBtc } : null);
+    else demo.schedule(interval, orderUSDC, targetBtc);
+    last = null;
+    close();
+  });
 }
 const errorPanel = (err) =>
   show(
@@ -1040,11 +1118,7 @@ document.addEventListener("submit", (e) => {
   if (e.target.id === "wallet-login") return submit(() => openWorkspace(e.target));
   if (e.target.id === "pair") return submit(() => pair(e.target));
   const raw = new FormData(e.target);
-  if (e.target.id === "cadence")
-    return submit(async () => {
-      await engine.schedule(true, Number(raw.get("delay")));
-      close();
-    });
+  if (e.target.id === "cadence") return startSchedule(raw);
   const t = Object.fromEntries([...raw].map(([k, v]) => [k, Number(v)]));
   if (t.cap > t.budget) {
     $("form-error").textContent = L("Per-trade cap exceeds budget.", "거래 한도가 총예산을 초과합니다.");
@@ -1078,7 +1152,8 @@ document.addEventListener("click", (e) => {
       close();
       await refresh(true);
     },
-    sample,
+    sample: executionSample,
+    policySample: sample,
     executionSample,
     paired: chooseMode,
     recover: recoverDialog,
@@ -1096,7 +1171,8 @@ document.addEventListener("click", (e) => {
     confirmSwap,
     agent: schedule,
     stop: async () => {
-      await engine.schedule(false, state().intervalSeconds);
+      if (local) await engine.schedule(false, state().intervalSeconds);
+      else demo.stop();
       close();
     },
     all: () =>
@@ -1168,6 +1244,15 @@ if (local) {
     errorPanel(err);
   }
 } else {
+  setInterval(() => {
+    if (local || busy) return;
+    const active = demo.state.automatic;
+    if (active && !document.hidden) {
+      const fill = demo.tick();
+      if (fill) last = fill;
+      if (fill || !demo.state.automatic) draw();
+    }
+  }, 500);
   setInterval(() => {
     if (!local && !busy) draw();
   }, 30000);

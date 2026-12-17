@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Two disposable, funded-lab wallets. This intentionally never submits a successful Move swap or proof job.
+// Isolated test-token wallets. Only the explicit fill mode starts a proof job.
 const assert = require("node:assert/strict");
 const { chromium } = require("playwright");
 const { createRequire } = require("node:module");
@@ -14,9 +14,35 @@ const CHAIN_ONE = "0x1";
 const ANVIL = "0x7a69";
 const USDC_DEPOSIT = 20_000_000_000n;
 const BTC_DEPOSIT = 6_000_000n;
-const selector = { allowance: "0xdd62ed3e", balanceOf: "0x70a08231", exitOwner: "0x45287caf" };
+const selector = {
+  allowance: "0xdd62ed3e",
+  balanceOf: "0x70a08231",
+  btc: "0xa28d57d8",
+  decimals: "0x313ce567",
+  execution: "0x4918f569",
+  exitMaker: "0xbee891d5",
+  exitOwner: "0x45287caf",
+  lastPostRoot: "0xd52c1c85",
+  maker: "0x50655d8c",
+  owner: "0x8da5cb5b",
+  programKey: "0x93c8642a",
+  reserve: "0xcd3293de",
+  settledTransactions: "0xad51698a",
+  totalSupply: "0x18160ddd",
+  usdc: "0x3e413bee",
+  verifier: "0x2b7ac3f3",
+};
 
 const wordAddress = (value) => value.slice(2).padStart(64, "0");
+const resultAddress = (value, label) => {
+  assert.match(value, /^0x[\da-f]{64}$/i, `${label} must return an ABI word`);
+  assert.match(value.slice(2, 26), /^0+$/, `${label} must return an address`);
+  return `0x${value.slice(-40)}`.toLowerCase();
+};
+const resultBytes32 = (value, label) => {
+  assert.match(value, /^0x[\da-f]{64}$/i, `${label} must return bytes32`);
+  return value.toLowerCase();
+};
 const waitFor = async (page, selector, text, timeout = 45000) => {
   try {
     await page.locator(selector).filter({ hasText: text }).first().waitFor({ timeout });
@@ -38,6 +64,7 @@ async function main() {
   )("ethers");
   const provider = new JsonRpcProvider(anvil);
   assert.equal((await provider.getNetwork()).chainId, 31337n, "Expected Anvil chain 31337");
+  assert.match(await provider.send("web3_clientVersion", []), /^anvil\//i);
   const publicSite = process.env.RANVIER_TEST_PUBLIC_SITE === "1";
   const server = publicSite ? null : createSiteServer({ live: false });
   if (server)
@@ -49,6 +76,11 @@ async function main() {
   const browser = await chromium.launch({ channel: "chrome" });
   const errors = [];
   const recovery = process.env.RANVIER_TEST_RECOVERY === "1";
+  const fill = process.env.RANVIER_TEST_FILL;
+  assert(
+    !fill || (["submit", "pending", "claim"].includes(fill) && !recovery),
+    "Use submit, pending or claim on a persistent local test ledger",
+  );
   let gateway, privateData;
   const stopGateway = async () => {
     if (!gateway || gateway.exitCode !== null || gateway.signalCode) return;
@@ -63,9 +95,96 @@ async function main() {
       "0x" + selector.allowance.slice(2) + wordAddress(account) + wordAddress(spender),
   };
   const evmRead = async (to, data) => BigInt(await provider.send("eth_call", [{ to, data }, "latest"]));
+  const contractRead = (to, data) => provider.send("eth_call", [{ to, data }, "latest"]);
+  const tokenBalance = (token, account) => evmRead(token, erc20.balance(token, account));
+  const tokenSupply = (token) => evmRead(token, selector.totalSupply);
 
-  async function walletPage(width) {
-    const wallet = Wallet.createRandom();
+  async function assertReserveBindings(reserve, owner, proof) {
+    const expected = Object.fromEntries(
+      ["reserve", "maker", "execution", "usdc", "btc"].map((field) => [field, reserve[field].toLowerCase()]),
+    );
+    const [
+      reserveOwner,
+      reserveMaker,
+      reserveExecution,
+      reserveUsdc,
+      reserveBtc,
+      executionOwner,
+      executionReserve,
+      executionVerifier,
+      executionProgramKey,
+      usdcDecimals,
+      btcDecimals,
+    ] = await Promise.all([
+      contractRead(reserve.reserve, selector.owner),
+      contractRead(reserve.reserve, selector.maker),
+      contractRead(reserve.reserve, selector.execution),
+      contractRead(reserve.reserve, selector.usdc),
+      contractRead(reserve.reserve, selector.btc),
+      contractRead(reserve.execution, selector.owner),
+      contractRead(reserve.execution, selector.reserve),
+      contractRead(reserve.execution, selector.verifier),
+      contractRead(reserve.execution, selector.programKey),
+      contractRead(reserve.usdc, selector.decimals),
+      contractRead(reserve.btc, selector.decimals),
+    ]);
+    assert.equal(resultAddress(reserveOwner, "reserve.owner()"), owner.toLowerCase());
+    assert.equal(resultAddress(reserveMaker, "reserve.maker()"), expected.maker);
+    assert.equal(resultAddress(reserveExecution, "reserve.execution()"), expected.execution);
+    assert.equal(resultAddress(reserveUsdc, "reserve.usdc()"), expected.usdc);
+    assert.equal(resultAddress(reserveBtc, "reserve.btc()"), expected.btc);
+    assert.equal(resultAddress(executionOwner, "execution.owner()"), owner.toLowerCase());
+    assert.equal(resultAddress(executionReserve, "execution.reserve()"), expected.reserve);
+    const verifier = resultAddress(executionVerifier, "execution.verifier()");
+    assert.notEqual(verifier, "0x0000000000000000000000000000000000000000");
+    assert.notEqual(await provider.getCode(verifier), "0x", "execution verifier must be deployed");
+    assert.equal(BigInt(usdcDecimals), 6n, "tUSDC must use 6 decimals");
+    assert.equal(BigInt(btcDecimals), 8n, "tBTC must use 8 decimals");
+    assert.equal(
+      executionProgramKey.toLowerCase(),
+      "0x00f8d064e9ea00246f46cb053e8a662eb640c71d23a083f734edd7a74d234ee8",
+    );
+    if (proof) {
+      assert.equal(
+        resultBytes32(executionProgramKey, "execution.programKey()"),
+        proof.programKey.toLowerCase(),
+      );
+    }
+  }
+
+  async function exitMaker(reserve, owner, ownerClaim) {
+    const accounts = (await provider.send("eth_accounts", [])).map((account) => account.toLowerCase());
+    const expectedMaker = accounts.slice(1).find((account) => account !== owner.toLowerCase());
+    assert(expectedMaker && expectedMaker === reserve.maker, "expected the local Anvil maker");
+    const maker = await provider.getSigner(expectedMaker);
+    const tokens = [reserve.usdc, reserve.btc];
+    const residual = [USDC_DEPOSIT - ownerClaim[0], 36_000_000n - ownerClaim[1]];
+    for (const [i, token] of tokens.entries()) {
+      assert.equal(await tokenBalance(token, owner), ownerClaim[i]);
+      assert.equal(await tokenBalance(token, reserve.reserve), residual[i]);
+      assert.equal(await tokenBalance(token, reserve.maker), 0n);
+    }
+    const tx = await maker.sendTransaction({ to: reserve.reserve, data: selector.exitMaker, value: 0n });
+    assert.equal((await tx.wait()).status, 1);
+    for (const [i, token] of tokens.entries()) {
+      assert.equal(await tokenBalance(token, reserve.reserve), 0n);
+      assert.equal(await tokenBalance(token, owner), ownerClaim[i]);
+      assert.equal(await tokenBalance(token, reserve.maker), residual[i]);
+      assert.equal(ownerClaim[i] + residual[i], await tokenSupply(token));
+    }
+    for (const [from, data] of [
+      [owner, selector.exitOwner],
+      [reserve.maker, selector.exitMaker],
+    ]) {
+      await assert.rejects(provider.call({ from, to: reserve.reserve, data }), /revert|call exception/i);
+    }
+    console.log("Maker withdrew the remainder; both tokens conserved; repeat claims rejected:", tx.hash);
+  }
+
+  async function walletPage(width, index) {
+    // Public no-value fixture, also used by the core Move tests. A fresh
+    // browser must be able to claim hours later without storing credentials.
+    const wallet = fill ? new Wallet("0x" + String(index).padStart(64, "0")) : Wallet.createRandom();
     const signer = wallet.connect(provider);
     const signed = [];
     const page = await browser.newPage({ viewport: { width, height: 900 }, reducedMotion: "reduce" });
@@ -129,8 +248,12 @@ async function main() {
     const login = async () => {
       await page.goto(siteOrigin + "/app/?wallet");
       await page.locator('#wallet-login input[name="endpoint"]').fill(api);
+      const response = page.waitForResponse(
+        (r) => r.url() === api + "/api/v1/state" && r.request().method() === "GET",
+      );
       await click("#wallet-login [type=submit]");
       await waitFor(page, "#wallet", wallet.address.slice(0, 6).toLowerCase());
+      return (await response).json();
     };
     const grant = async (budget) => {
       await click("#run");
@@ -177,15 +300,101 @@ async function main() {
       ]);
       assert(ready, "Unable to start the disposable recovery test gateway");
     }
-    const [a, b] = await Promise.all([walletPage(1200), walletPage(390)]);
-    await Promise.all([a.login(), b.login()]);
-    const [reserveA, reserveB] = await Promise.all([a.grant(200), b.grant(500)]);
+    const [a, b] = await Promise.all([walletPage(1200, 1), walletPage(390, 2)]);
+    const [first, second] = await Promise.all([a.login(), b.login()]);
+    if (fill === "submit") {
+      for (const state of [first, second]) {
+        assert.equal(state.owner, null, "submit fixture must be empty before its mandate is granted");
+        assert.equal(state.used, 0, "submit fixture must have no consumed budget before a grant");
+        assert.deepEqual(state.events, [], "submit fixture must not already contain a successful trade");
+        assert.equal(
+          state.reserve?.stage,
+          "awaiting-mandate",
+          "submit fixture must not deploy a reserve yet",
+        );
+      }
+    }
+    if (fill === "pending" || fill === "claim") {
+      const trades = first.events.filter((e) => e.type === "swap" && e.ok);
+      assert.equal(trades.length, 1);
+      const [trade] = trades;
+      assert(trade.automatic && !first.automatic && first.used === 100);
+      assert.equal(trade.amount, 100_000_000);
+      assert.equal(trade.output, 124_937);
+      assert.equal(second.used, 0);
+      assert(!second.reserve.ownerFunded);
+      const reserve = first.reserve;
+      assert.equal(reserve.ownerFunded, true);
+      assert.notEqual(reserve.reserve, second.reserve.reserve);
+      assert.equal(trade.proof.kind, "execution");
+      await assertReserveBindings(reserve, a.wallet.address, fill === "claim" ? trade.proof : null);
+      if (fill === "pending") {
+        await waitFor(a.page, "#reserve-panel", "Settlement pending");
+        assert(reserve.pending && (await a.page.locator("#run").isHidden()));
+        assert.deepEqual(reserve.balances, { usdc: 20_000_000_000, btc: 6_000_000 });
+        console.log(
+          "Exactly one funded agent fill, settlement pending and second vault untouched:",
+          trade.txHash,
+        );
+        return;
+      }
+      assert(
+        !reserve.pending && !reserve.frozen && !reserve.ownerExited,
+        "A funded and settled reserve is required",
+      );
+      assert.equal(trade.proof.status, "proven");
+      const settlement = trade.proof.settlement;
+      assert.equal(settlement?.status, "settled-local");
+      assert.equal(settlement.market, reserve.execution);
+      assert.equal(
+        settlement.verifier?.toLowerCase(),
+        resultAddress(await contractRead(reserve.execution, selector.verifier), "execution.verifier()"),
+      );
+      assert.equal(trade.after.owner, a.wallet.address.toLowerCase());
+      assert.equal(trade.after.vault, first.vault);
+      assert.deepEqual(reserve.balances, { usdc: 19_900_000_000, btc: 6_124_937 });
+      const receipt = await provider.getTransactionReceipt(settlement.txHash);
+      assert(receipt && receipt.status === 1 && receipt.to.toLowerCase() === reserve.execution);
+      assert.equal(
+        await evmRead(reserve.execution, selector.settledTransactions + trade.txHash.slice(2)),
+        1n,
+      );
+      assert.equal(await evmRead(reserve.execution, selector.lastPostRoot), BigInt(trade.postRoot));
+      assert.equal(await evmRead(reserve.execution, selector.usdc), BigInt(trade.after.usdc));
+      assert.equal(await evmRead(reserve.execution, selector.btc), BigInt(trade.after.btc));
+      await a.click("#proof-panel");
+      await waitFor(a.page, "dialog", "Settled on Anvil");
+      await a.click(".verify-device button");
+      await waitFor(a.page, ".verify-device", "Move execution proof verified");
+      await a.click(".close");
+      await a.page.goto(siteOrigin + "/app/?recover");
+      await a.page.evaluate(() => window.__fundedWalletChain("0x7a69"));
+      await a.page.locator("#recover input").fill(reserve.reserve);
+      await a.click("#recover [type=submit]");
+      await waitFor(a.page, "dialog", "0.06124937");
+      await a.click("[data-action=recoverTx]");
+      await waitFor(a.page, "dialog", "Withdraw to wallet");
+      await a.click("[data-action=recoverTx]");
+      await waitFor(a.page, "dialog", "Already withdrawn");
+      await exitMaker(reserve, a.wallet.address, [19_900_000_000n, 6_124_937n]);
+      assert.deepEqual(a.signed, ["SignIn"]);
+      assert.deepEqual(errors, []);
+      console.log(
+        "Verified funded execution, both exits and supply conservation:",
+        trade.txHash,
+        settlement.txHash,
+      );
+      return;
+    }
+    const [reserveA, reserveB] = await Promise.all([a.grant(fill ? 100 : 200), b.grant(500)]);
     assert(
       reserveA?.reserve && reserveA?.usdc && reserveA?.btc && reserveB?.reserve,
       "Expected two reserve deployments",
     );
     assert.notEqual(reserveA.reserve, reserveB.reserve, "Owners require isolated reserve contracts");
     assert.notEqual(reserveA.execution, reserveB.execution, "Owners require isolated execution contracts");
+    await assertReserveBindings(reserveA, a.wallet.address);
+    await assertReserveBindings(reserveB, b.wallet.address);
     const aUsdcBefore = await evmRead(reserveA.usdc, erc20.balance(reserveA.usdc, a.wallet.address));
     const aBtcBefore = await evmRead(reserveA.btc, erc20.balance(reserveA.btc, a.wallet.address));
     const bUsdcBefore = await evmRead(reserveB.usdc, erc20.balance(reserveB.usdc, b.wallet.address));
@@ -224,6 +433,27 @@ async function main() {
     await a.click('[data-action="fire"]');
     await waitFor(a.page, "dialog", "E_TRADE_CAP");
     await a.click(".close");
+    if (fill === "submit") {
+      await a.click('[data-action="agent"]');
+      await a.page.locator("#cadence [name=delay]").fill("5");
+      await a.click("#cadence button");
+      await waitFor(a.page, "#live", "Agent running");
+      await a.click("#reset");
+      await a.click('[data-action="logout"]');
+      await waitFor(a.page, "#wallet-login", "Sign in with wallet");
+      await a.login();
+      await waitFor(a.page, "#feed", "Agent swap");
+      await waitFor(a.page, "#reserve-panel", "Settlement pending");
+      await waitFor(a.page, "#budget", "0 / 100");
+      assert(await a.page.locator("#run").isHidden());
+      assert.deepEqual(a.signed, ["SignIn", "Mandate", "SignIn"]);
+      await waitFor(b.page, "#reserve-panel", "Fund vault");
+      assert.deepEqual(errors, []);
+      console.log(
+        "Funded autonomous swap executed after logout. Waiting for execution proof and settlement.",
+      );
+      return;
+    }
     if (recovery) {
       await b.page.evaluate(() => window.__fundedWalletAccount(null));
       await waitFor(b.page, "#wallet-login", "Sign in with wallet");
@@ -276,6 +506,7 @@ async function main() {
       () => b.signer.sendTransaction({ to: reserveA.reserve, data: selector.exitOwner, value: 0n }),
       /revert|call exception|execution reverted/i,
     );
+    await exitMaker(reserveA, a.wallet.address, [aUsdcBefore, aBtcBefore]);
     for (const user of [a, b]) assert.deepEqual(user.signed, ["SignIn", "Mandate"]);
     if (!recovery) {
       await b.page.evaluate(() => window.__fundedWalletAccount(null));

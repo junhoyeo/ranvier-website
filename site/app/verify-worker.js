@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Verify one receipt inside an isolated worker. No wallet, RPC or upload.
-const wasmHash = "2a2cbb701e39c961bf23f47822492aa470c07d58bfcf316f8e937c234b8a9f72";
+const wasmHash = "2a93518cea2a63a83dca89811de469311df0cea1efac0c0f59ac1e6cafc3b181";
 const profile = "lab-native-batch-v1";
 const keys = {
   policy: "0x00d4ec2fc1f2f6ced747e63944892dbc782cd62a8dea6e9e0f3c4062c27cf31d",
@@ -122,6 +122,11 @@ async function verifyReceipt(receipt, kind) {
 self.onmessage = async ({ data }) => {
   try {
     await verifyReceipt(data.receipt, data.kind);
+    if (data.chain) {
+      self.postMessage("checking-chain");
+      const { verifyChain } = await import("./finality.js");
+      await verifyChain(data.receipt, data.kind);
+    }
     self.postMessage("verified");
   } catch (error) {
     self.postMessage(

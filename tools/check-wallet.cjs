@@ -124,6 +124,11 @@ async function main() {
     await a.wait("#budget", "163 / 200");
     await a.click('[data-action="agent"]');
     await a.page.locator("[name=delay]").fill("5");
+    const custom = process.env.RANVIER_TEST_TARGET === "1";
+    if (custom) {
+      await a.page.locator("#cadence [name=order]").fill("25");
+      await a.page.locator("#cadence [name=target]").fill("0.0607");
+    }
     await a.click("#cadence button");
     await a.wait("#live", "Agent running");
     await a.click("#reset");
@@ -138,10 +143,11 @@ async function main() {
     await b.click('[data-action="sign"]');
     await b.wait("#live", "Revoked");
     await a.login();
-    await a.wait("#live", "Budget spent");
+    await a.wait("#live", custom ? "Target reached" : "Budget spent");
     await a.wait("#feed", "Agent swap");
-    await a.wait("#budget", "0 / 200");
-    await a.wait("#proof-panel", "3 pending");
+    await a.wait("#budget", custom ? "138 / 200" : "0 / 200");
+    await a.wait("#proof-panel", custom ? "2 pending" : "3 pending");
+    if (custom) await a.wait("#facts", "0.0607 tBTC");
     await a.click("#proof-panel");
     await a.wait("dialog", "Native receipt #2");
     await a.wait("dialog", "0.00046226 tBTC");

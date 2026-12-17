@@ -55,7 +55,8 @@ async function run() {
     await wait("dialog", "#290");
     await wait("dialog", "#512");
     await click(".verify-device button");
-    await wait(".verify-device", "Policy proof verified.", 30000);
+    await wait(".verify-device[data-status=verified]", "Policy proof verified.", 30000);
+    await wait(".verify-device", "match checkpoint #512");
     const outcomes = await page.evaluate(async () => {
       const trade = await (await fetch("/app/verified-swap.json")).json();
       const verify = (receipt, kind = "policy") =>
@@ -104,10 +105,40 @@ async function run() {
     await wait("dialog", "A proven Move swap");
     await wait("dialog", "#781");
     await wait("dialog", "#786");
+    await wait("dialog", "#1024");
+    await click(".market-details summary");
+    await wait(".market-details", "19,900 tUSDC");
+    await wait(".market-details", "0.29875063 tBTC");
     await click(".verify-device button");
-    await wait(".verify-device", "Move execution proof verified", 30000);
+    await wait(".verify-device[data-status=verified]", "Move execution proof verified", 30000);
+    await wait(".verify-device", "match checkpoint #1024");
+    const rejected = await page.evaluate(async () => {
+      const { executionExample } = await import("/app/sample.js");
+      const { verifyChain } = await import("/app/finality.js");
+      const real = await executionExample();
+      let rejected = 0;
+      for (const mutate of [
+        (r) => (r.privateFinality.checkpoint = "0x" + "00".repeat(32)),
+        (r) => r.privateSettlement.block++,
+        (r) => (r.privateFinality.marketProof.codeSha256.registry = "00".repeat(32)),
+        (r) => r.event.after.usdc++,
+        (r) => r.privateSettlement.makerBalances.btc--,
+        (r) => r.event.output++,
+      ]) {
+        const altered = structuredClone(real);
+        mutate(altered);
+        try {
+          await verifyChain(altered, "execution");
+        } catch (error) {
+          if (error.message !== "Receipt mismatch") throw error;
+          rejected++;
+        }
+      }
+      return rejected;
+    });
+    assert.equal(rejected, 6, "The signed trade must match the private registry and market");
     assert.equal(
-      await page.locator("dialog a[download]").getAttribute("href"),
+      await page.locator("dialog a[download]").first().getAttribute("href"),
       "/app/verified-execution.json",
     );
     await click(".close");
@@ -138,6 +169,19 @@ async function run() {
     await click("#settings button");
     await click('[data-action="sign"]');
     await wait("#budget", "555");
+    await click('[data-action="agent"]');
+    await page.locator("#cadence [name=order]").fill("25");
+    await page.locator("#cadence [name=delay]").fill("5");
+    await page.locator("#cadence [name=target]").fill("0.062500000");
+    await click("#cadence button");
+    await wait("#schedule-error", "8 decimal places");
+    await page.locator("#cadence [name=target]").fill("0.0628");
+    await click("#cadence button");
+    await wait("#live", "Agent running");
+    await wait("#live", "Target reached");
+    await wait("#budget", "530 / 555");
+    await wait("#feed", "Agent swap");
+    await wait("#holdings", "0.0628125 tBTC");
     await click("#language");
     await wait("#run", "스왑 실행");
     for (const width of [320, 375, 768, 1024, 1440]) {

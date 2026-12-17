@@ -76,6 +76,20 @@ function validateTerms(terms) {
   return result;
 }
 
+export function validateMarketProof(verified, market) {
+  if (!isObject(verified) || !isObject(verified.codeSha256)) fail("missing contract proof metadata");
+  for (const role of ["registry", "verifier", "market"]) {
+    if (!/^[a-f0-9]{64}$/.test(verified.codeSha256[role])) fail("invalid contract hash");
+  }
+  bytes32(verified.registryStateRoot, "registry state root");
+  bytes32(verified.marketStateRoot, "market state root");
+  for (const side of ["balances", "makerBalances"]) {
+    for (const asset of ["usdc", "btc"]) {
+      if (verified[side]?.[asset] !== market[side][asset]) fail("private market proof balance mismatch");
+    }
+  }
+}
+
 function validateEvent(event) {
   if (!isObject(event)) fail("event must be an object");
   integer(event.id, "event.id", 1);
@@ -197,6 +211,8 @@ function validateEvent(event) {
         integer(finality.number, "private checkpoint height", 1);
         bytes32(finality.registryBlockHash, "private registry block hash");
         bytes32(finality.marketBlockHash, "private market block hash");
+        if (finality.marketProof !== undefined)
+          validateMarketProof(finality.marketProof, proof.privateSettlement);
       }
       if (proof.settlement?.status === "settled-local") {
         if (proof.settlement.chainId !== 31337) fail("unexpected settlement network");
@@ -226,6 +242,10 @@ function validateState(value) {
   integer(value.actionNonce, "state.actionNonce");
   bytes32(value.head, "state.head");
   integer(value.intervalSeconds, "state.intervalSeconds", 1);
+  if (value.orderUSDC !== undefined) integer(value.orderUSDC, "order size", 1);
+  if (value.targetBtc != null) integer(value.targetBtc, "target balance", 1);
+  if (value.nextRun != null) integer(value.nextRun, "next scheduled trade", 1);
+  if (value.automatic && value.orderUSDC > value.cap) fail("scheduled order exceeds the mandate");
   if (value.cap > value.budget) fail("state.cap exceeds state.budget");
   if (value.used > value.budget) fail("state.used exceeds state.budget");
   if (typeof value.enabled !== "boolean" || typeof value.automatic !== "boolean")
@@ -675,20 +695,39 @@ export class Runtime {
     );
   }
 
-  async schedule(automatic, intervalSeconds) {
+  async schedule(automatic, intervalSeconds, preferences = null) {
     if (typeof automatic !== "boolean") fail("automatic must be boolean");
-    integer(intervalSeconds, "intervalSeconds", 1);
-    await this.state();
-    this.#assertConnectedOwner();
-    equalAddress(await this.#walletOwner(), this.owner, "selected wallet");
-    await this.#requireChain(1);
-    return this.#accept(
+    integer(intervalSeconds, "intervalSeconds", 5);
+    if (intervalSeconds > 86400) fail("invalid schedule interval");
+    const nonce = this.current.nonce;
+    await this.#assertAuthenticatedOwner();
+    if (nonce !== this.current.nonce) fail("mandate changed; review the new schedule");
+    if (preferences) {
+      if (!automatic || this.current.orderUSDC === undefined)
+        fail("engine does not support custom schedules");
+      const { orderUSDC, targetBtc } = preferences;
+      if (integer(orderUSDC, "order size", 1) > this.current.cap) fail("order exceeds the signed cap");
+      if (targetBtc !== null) integer(targetBtc, "target tBTC", this.current.btc + 1);
+    }
+    const updated = this.#accept(
       await this.#request("/agent", {
         method: "POST",
-        body: { automatic, intervalSeconds, nonce: this.current.nonce },
+        body: {
+          automatic,
+          intervalSeconds,
+          nonce,
+          ...(preferences ? { orderUSDC: preferences.orderUSDC, targetBtc: preferences.targetBtc } : {}),
+        },
       }),
       true,
     );
+    if (
+      updated.automatic !== automatic ||
+      (preferences &&
+        (updated.orderUSDC !== preferences.orderUSDC || updated.targetBtc !== preferences.targetBtc))
+    )
+      fail("engine did not confirm the requested schedule");
+    return updated;
   }
 
   async receipt(id) {
