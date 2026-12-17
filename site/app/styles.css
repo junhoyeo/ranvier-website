@@ -1139,3 +1139,46 @@ body {
 #pair .warning:empty {
   display: none;
 }
+
+.proof-panel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  border: 1px solid #ffffff17;
+  border-radius: 12px;
+  background: #ffffff04;
+  padding: 10px 14px 10px 9px;
+  color: #eee9e6;
+  font:
+    500 13px Geist,
+    sans-serif;
+  margin: 9px 0;
+}
+.proof-panel span {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.proof-panel img {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+}
+.proof-panel b {
+  font-weight: 500;
+  color: #ff9a68;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.proof-panel[data-result="settled"] b {
+  color: #78dbb0;
+}
+.proof-panel[data-result="error"] b {
+  color: #ff9282;
+}
+.proof-panel:hover {
+  border-color: #ff9a6866;
+}

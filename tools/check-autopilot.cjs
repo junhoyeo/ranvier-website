@@ -304,7 +304,8 @@ async function run() {
       await click("#run");
       await wait("#result", "Swap executed");
       await wait("#budget", "900");
-      await click("#result .receipt-button");
+      await wait("#proof-panel", /Policy proof|Move execution proof/);
+      await click("#proof-panel");
       await wait("dialog", "SP1 ·");
       const downloading = page.waitForEvent("download");
       await click('[data-action="download"]');

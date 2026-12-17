@@ -152,8 +152,10 @@ function draw() {
   $("hero").dataset.power = protectedNow ? "hold" : funded && !valid ? "off" : busy ? "run" : "on";
   $("balance-label").textContent = L("Vault balance", "금고 잔액");
   const { usdc, btc } =
-    reserve && (!reserve.ownerFunded || reserve.ownerExited) ? { usdc: 0, btc: 0 } : balances(s);
-  if (reserve?.pending)
+    reserve && (!reserve.ownerFunded || reserve.ownerExited)
+      ? { usdc: 0, btc: 0 }
+      : balances(reserve?.frozen ? reserve.balances : s);
+  if (reserve?.pending && !reserve.frozen)
     $("balance-label").textContent = L("Move balance · Awaiting settlement", "Move 잔액 · 정산 대기");
   const [a, b] = usd(usdc + btc * 80000).split(".");
   $("total").innerHTML = a + "<span>." + b + "</span>";
@@ -195,6 +197,24 @@ function draw() {
       : button("edit", funded ? L("Renew", "다시 위임") : L("Set up", "설정"), "primary"));
   $("mandate-actions").hidden = Boolean(reserve?.frozen);
   drawReserve(s);
+  const fill = s.events.find((e) => e.type === "swap" && e.ok);
+  const proofPanel = $("proof-panel");
+  proofPanel.hidden = !local || !fill;
+  if (local && fill) {
+    const proof = fill.proof;
+    const complete = proof.settlement?.status === "settled-local";
+    const title =
+      proof.kind === "execution"
+        ? L("Move execution proof", "Move 실행 증명")
+        : L("Policy proof", "정책 증명");
+    proofPanel.innerHTML = `<span>${icon("receipt")}${title}</span><b>${escape(proofStatus(proof))}</b>`;
+    proofPanel.dataset.action = "receipt:" + fill.id;
+    proofPanel.dataset.result = complete
+      ? "settled"
+      : proof.status === "failed" || proof.settlement?.status === "check-local-chain"
+        ? "error"
+        : "pending";
+  }
   const events = s.events.slice(0, 3);
   $("sample").innerHTML = icon("receipt") + L("Explore a proven swap", "증명된 스왑 살펴보기") + " ↗";
   $("feed").innerHTML =
@@ -232,19 +252,22 @@ function drawReserve(s) {
   const action = r.frozen
     ? L("Withdraw", "출금")
     : active
-      ? L("Close vault", "금고 종료")
+      ? r.pending
+        ? L("Review exit", "출금 검토")
+        : L("Close vault", "금고 종료")
       : L("Fund vault", "금고 입금");
-  const text = r.pending
-    ? L("The agent waits for the proof before its next trade.", "증명이 완료되면 다음 거래를 실행합니다.")
-    : r.stage === "closed"
-      ? L("The reserve is closed to new trades.", "새 거래를 할 수 없는 금고입니다.")
-      : r.balances
-        ? fmt(r.balances.usdc / 1e6) + " tUSDC · " + fmt(r.balances.btc / 1e8) + " tBTC"
-        : L("Preparing contracts…", "계약 준비 중…");
+  const text =
+    r.pending && !r.frozen
+      ? L("The agent waits for the proof before its next trade.", "증명이 완료되면 다음 거래를 실행합니다.")
+      : r.stage === "closed"
+        ? L("The reserve is closed to new trades.", "새 거래를 할 수 없는 금고입니다.")
+        : r.balances
+          ? fmt(r.balances.usdc / 1e6) + " tUSDC · " + fmt(r.balances.btc / 1e8) + " tBTC"
+          : L("Preparing contracts…", "계약 준비 중…");
   panel.innerHTML =
     icon("vault") +
     `<div><h3>${title}</h3><p>Anvil 31337 · ${text}</p></div>` +
-    (r.pending || ["closed", "deploying", "unavailable"].includes(r.stage)
+    (["closed", "deploying", "unavailable"].includes(r.stage)
       ? ""
       : button("reserve", action, active ? "secondary" : "primary"));
 }
@@ -253,7 +276,10 @@ function reserveStep(r) {
   return r.stage === "active" ? "freeze" : r.stage;
 }
 
+let reserveReview;
+const reserveFingerprint = (s) => JSON.stringify([s.head, s.reserve.stage, s.reserve.balances, s.automatic]);
 function reserveDialog() {
+  reserveReview = reserveFingerprint(state());
   const s = state(),
     r = s.reserve;
   const step = reserveStep(r);
@@ -264,7 +290,7 @@ function reserveDialog() {
     freeze: L("Close permanently", "영구 종료"),
     withdraw: L("Withdraw to wallet", "내 지갑으로 출금"),
   };
-  if (!Object.hasOwn(labels, step) || r.pending) return close();
+  if (!Object.hasOwn(labels, step)) return close();
   const exit = ["freeze", "withdraw"].includes(step);
   show(
     exit ? L("Close & withdraw", "종료 및 출금") : L("Fund vault", "금고 입금"),
@@ -279,6 +305,7 @@ function reserveDialog() {
             "테스트 토큰의 표시된 금액만 각각 승인하고 두 자산을 예치하세요.",
           )
     }</p>
+    ${r.pending && !r.frozen ? `<p class="warning">${L("A trade is not settled. Closing now permanently cancels settlement of that trade. Only the settled amounts below can be withdrawn.", "아직 정산되지 않은 거래가 있습니다. 지금 종료하면 해당 거래는 정산되지 않으며 아래 확정 잔액만 출금할 수 있습니다.")}</p>` : ""}
     <dl>${rows([
       [L("Owner", "소유자"), short(s.owner)],
       [L("Reserve", "준비금"), short(r.reserve)],
@@ -293,7 +320,11 @@ function reserveDialog() {
 
 async function reserveTx(action) {
   const s = await engine.state();
-  if (reserveStep(s.reserve) !== action || s.reserve.pending) return reserveDialog();
+  if (reserveStep(s.reserve) !== action || reserveReview !== reserveFingerprint(s)) return reserveDialog();
+  if (action === "freeze" && s.automatic)
+    throw new Error(
+      L("Stop the agent before closing this vault.", "자동 운용을 중지한 후 금고를 종료하세요."),
+    );
   await sendReserveTransaction(action, s);
   await engine.state();
   if (action === "deposit" || action === "withdraw") close();
@@ -487,7 +518,7 @@ async function run(type) {
   if (local) complete(submitted(await engine.execute(type)));
   else complete(demo.run(type));
 }
-function proofRows(e) {
+function proofStatus(proof) {
   const states = {
     queued: L("Queued", "대기 중"),
     proving: L("Proving", "증명 생성 중"),
@@ -497,6 +528,19 @@ function proofRows(e) {
     "settled-local": L("Settled on Anvil", "Anvil에서 정산 완료"),
     "check-local-chain": L("Needs review", "기록 확인 필요"),
   };
+  if (
+    proof.status === "proving" &&
+    Number.isSafeInteger(proof.elapsedSeconds) &&
+    Number.isSafeInteger(proof.lastUpdate)
+  ) {
+    if (Date.now() / 1000 - proof.lastUpdate > 90)
+      return L("No recent worker update", "증명 작업 상태 확인 필요");
+    const elapsed = proof.elapsedSeconds;
+    return states.proving + " · " + Math.floor(elapsed / 60) + "m " + (elapsed % 60) + "s";
+  }
+  return states[proof.settlement?.status || proof.status] || L("Unknown", "알 수 없음");
+}
+function proofRows(e) {
   const results = [];
   const proofs = Object.values(e.proofs || { current: e.proof });
   for (const proof of proofs) {
@@ -505,7 +549,8 @@ function proofRows(e) {
       proof.kind === "execution"
         ? L("SP1 · Move execution", "SP1 · Move 실행")
         : L("SP1 · Policy", "SP1 · 정책");
-    results.push([title, states[proof.settlement?.status || proof.status] || L("Unknown", "알 수 없음")]);
+    if (proof.kind === "policy" && proof.status === "queued" && e.proofs?.execution) continue;
+    results.push([title, proofStatus(proof)]);
     if (proof.settlement?.txHash)
       results.push([L("Settlement transaction", "정산 거래"), short(proof.settlement.txHash)]);
   }
