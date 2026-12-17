@@ -18,6 +18,12 @@ const SELECTOR = Object.freeze({
   ownerExited: "0x8590b951",
   ownerCancelled: "0x9d7c05af",
   programKey: "0x93c8642a",
+  instance: "0x022ec095",
+  agent: "0xf5ff5c76",
+  vault: "0x33194c0a",
+  authorizedEpoch: "0xadb8961a",
+  mandateDigest: "0x280c9b63",
+  digestFor: "0x75b0f444",
   owner: "0x8da5cb5b",
   reserve: "0xcd3293de",
   execution: "0x4918f569",
@@ -141,6 +147,38 @@ async function verifyBindings(input) {
     fail("test token decimals must be USDC=6 and BTC=8");
 }
 
+async function verifyPermission(state) {
+  const { execution, authorization } = state.reserve;
+  if (
+    !authorization ||
+    !state.enabled ||
+    state.expiresAt * 1000 <= Date.now() ||
+    authorization.epoch !== state.epoch
+  )
+    fail("An active, registered grant is required to deposit");
+  const args = [state.budget, state.cap, state.slippageBps, state.expiresAt, state.epoch - 1];
+  const fields = args.map((n) => BigInt(n).toString(16).padStart(64, "0")).join("");
+  const [instance, agent, vault, epoch, recorded, expected, mined] = await Promise.all([
+    ...["instance", "agent", "vault", "authorizedEpoch", "mandateDigest"].map((field) =>
+      call(execution, SELECTOR[field], field),
+    ),
+    call(execution, SELECTOR.digestFor + fields, "signed limits"),
+    rpc("eth_getTransactionReceipt", [authorization.txHash]),
+  ]);
+  if (
+    instance !== state.instance ||
+    agent !== state.agent ||
+    vault !== state.vault ||
+    wordUint(epoch, "authorized epoch") !== BigInt(state.epoch) ||
+    recorded !== expected ||
+    expected !== authorization.digest ||
+    mined?.status !== "0x1" ||
+    mined.to?.toLowerCase() !== execution ||
+    mined.transactionHash !== authorization.txHash
+  )
+    fail("The registered grant does not match your Move vault and limits");
+}
+
 function payload(action, input) {
   const { reserve } = input;
   if (action === "approveUsdc")
@@ -186,6 +224,8 @@ export async function sendReserveTransaction(action, state) {
   const input = normalized(state);
   await requireAnvil(input.owner);
   await verifyBindings(input);
+  if (action === "approveUsdc" || action === "approveBtc" || action === "deposit")
+    await verifyPermission(state);
   await requireAnvil(input.owner);
   const transaction = payload(action, input);
   const hash = await rpc("eth_sendTransaction", [

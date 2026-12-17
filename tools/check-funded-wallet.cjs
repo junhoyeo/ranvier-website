@@ -59,7 +59,7 @@ async function main() {
   assert.match(api || "", LOCAL, "RANVIER_TEST_WALLET_API must be loopback");
   assert.match(anvil || "", LOCAL, "RANVIER_TEST_ANVIL must be loopback");
   const { createSiteServer } = await import("./serve.mjs");
-  const { Wallet, JsonRpcProvider } = createRequire(
+  const { Wallet, JsonRpcProvider, TypedDataEncoder } = createRequire(
     resolve(process.env.RANVIER_CORE || "../ranvier", "examples/typed-actions/package.json"),
   )("ethers");
   const provider = new JsonRpcProvider(anvil);
@@ -187,6 +187,7 @@ async function main() {
     const wallet = fill ? new Wallet("0x" + String(index).padStart(64, "0")) : Wallet.createRandom();
     const signer = wallet.connect(provider);
     const signed = [];
+    let signedGrant;
     const page = await browser.newPage({ viewport: { width, height: 900 }, reducedMotion: "reduce" });
     await page.context().grantPermissions(["local-network-access"], { origin: siteOrigin });
     if (!publicSite)
@@ -212,6 +213,12 @@ async function main() {
         } else {
           assert.equal(type, "Mandate");
           assert.equal(typed.domain.name, "Ranvier Autopilot");
+          if (typed.message.action === "Grant")
+            signedGrant = TypedDataEncoder.hash(
+              typed.domain,
+              { Mandate: typed.types.Mandate },
+              typed.message,
+            );
         }
         signed.push(type);
         return wallet.signTypedData(typed.domain, { [type]: typed.types[type] }, typed.message);
@@ -255,6 +262,7 @@ async function main() {
       await waitFor(page, "#wallet", wallet.address.slice(0, 6).toLowerCase());
       return (await response).json();
     };
+    let grantedState;
     const grant = async (budget) => {
       await click("#run");
       await page.locator("#settings [name=budget]").fill(String(budget));
@@ -266,9 +274,35 @@ async function main() {
       await click('[data-action="sign"]');
       await waitFor(page, "#result", "Mandate signed");
       await waitFor(page, "#reserve-panel", "Fund vault");
-      return (await (await response).json()).reserve;
+      const state = await (await response).json();
+      grantedState = state;
+      const { reserve } = state;
+      const auth = reserve.authorization;
+      assert.ok(auth && signedGrant, "Anvil should receive the same signed grant as the Move vault");
+      assert.equal(auth.digest, signedGrant);
+      assert.equal(auth.epoch, state.epoch);
+      assert.equal(auth.moveTxHash, state.events[0].txHash);
+      assert.equal(await contractRead(reserve.execution, "0x280c9b63"), signedGrant);
+      assert.equal(await contractRead(reserve.execution, "0x022ec095"), state.instance);
+      assert.equal(await evmRead(reserve.execution, "0xadb8961a"), BigInt(state.epoch));
+      const registration = await provider.getTransactionReceipt(auth.txHash);
+      assert(
+        registration && registration.status === 1 && registration.to.toLowerCase() === reserve.execution,
+      );
+      return reserve;
     };
-    return { wallet, signer, page, click, login, grant, signed };
+    return {
+      wallet,
+      signer,
+      page,
+      click,
+      login,
+      grant,
+      signed,
+      get grantState() {
+        return grantedState;
+      },
+    };
   }
 
   try {
@@ -290,6 +324,7 @@ async function main() {
           siteOrigin,
           "--reserve-rpc",
           anvil,
+          ...(process.env.RANVIER_TEST_BINARY ? ["--binary", process.env.RANVIER_TEST_BINARY] : []),
           ...(process.env.RANVIER_TEST_RUNNER ? ["--runner", process.env.RANVIER_TEST_RUNNER] : []),
         ],
         { cwd: core, stdio: ["ignore", "pipe", "inherit"] },
@@ -406,6 +441,28 @@ async function main() {
     await a.click("#reserve-panel [data-action='reserve']");
     await waitFor(a.page, "dialog", "Approve 20,000 tUSDC");
     assert.equal(await a.page.locator(".recovery-address").textContent(), reserveA.reserve);
+    await waitFor(a.page, "dialog", "Registered mandate");
+    const blocked = await a.page.evaluate(async (original) => {
+      const { sendReserveTransaction } = await import("/app/reserve.js");
+      let attempted = false;
+      const request = window.ethereum.request;
+      window.ethereum.request = async (payload) => {
+        if (payload.method === "eth_sendTransaction") {
+          attempted = true;
+          throw Error("unexpected write");
+        }
+        return request(payload);
+      };
+      try {
+        await sendReserveTransaction("approveUsdc", { ...original, cap: original.cap - 1 });
+        return false;
+      } catch (error) {
+        return !attempted && error.message.includes("registered grant");
+      } finally {
+        window.ethereum.request = request;
+      }
+    }, a.grantState);
+    assert(blocked, "substituted cap must be rejected before wallet approval");
     await a.click("dialog [data-action='reserveTx:approveUsdc']");
     await waitFor(a.page, "dialog", "Approve 0.06 tBTC");
     assert.equal(

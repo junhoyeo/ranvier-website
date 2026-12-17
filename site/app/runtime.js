@@ -76,6 +76,12 @@ function validateTerms(terms) {
   return result;
 }
 
+function validateAuthorization(authorization, epoch) {
+  if (!isObject(authorization) || integer(authorization.epoch, "mandate epoch", 1) !== epoch)
+    fail("wrong settlement mandate");
+  for (const key of ["digest", "txHash", "moveTxHash"]) bytes32(authorization[key], "authorization." + key);
+}
+
 export function validateMarketProof(verified, market) {
   if (!isObject(verified) || !isObject(verified.codeSha256)) fail("missing contract proof metadata");
   for (const role of ["registry", "verifier", "market"]) {
@@ -216,6 +222,8 @@ function validateEvent(event) {
       }
       if (proof.settlement?.status === "settled-local") {
         if (proof.settlement.chainId !== 31337) fail("unexpected settlement network");
+        if (proof.settlement.authorization !== undefined)
+          validateAuthorization(proof.settlement.authorization, event.before.epoch);
         bytes32(proof.settlement.txHash, "settlement hash");
         for (const k of ["usdc", "btc", "used", "actionNonce", "epoch"]) {
           if (proof.settlement.balances?.[k] !== event.after[k]) fail("settled balance mismatch");
@@ -278,6 +286,12 @@ function validateState(value) {
     if (!["awaiting-mandate", "deploying"].includes(reserve.stage)) {
       if (!value.owner) fail("reserve owner missing");
       bytes32(value.vault, "vault");
+      if (reserve.authorization !== undefined) {
+        validateAuthorization(reserve.authorization, value.epoch);
+        const grant = value.events?.find?.((e) => e.type === "grant" && e.after?.epoch === value.epoch);
+        if (grant && reserve.authorization.moveTxHash !== grant.txHash)
+          fail("reserve refers to another Move grant");
+      }
       for (const key of ["reserve", "usdc", "btc", "maker", "execution"])
         address(reserve[key], "reserve." + key);
       for (const key of ["ownerFunded", "makerFunded", "ownerExited", "frozen", "pending"])

@@ -177,7 +177,7 @@ function draw() {
   $("attack").innerHTML = icon("shield") + L("Simulate attack", "모의 공격");
   $("attack").hidden = !funded || Boolean(locked);
   $("run").hidden = Boolean(locked);
-  $("edit").hidden = Boolean(reserve?.frozen);
+  $("edit").hidden = Boolean(reserve?.frozen || reserve?.pending);
   $("mandate-title").textContent = L("Agent mandate", "에이전트 위임");
   $("activity-title").textContent = L("Activity", "실행 기록");
   $("edit").textContent = L("Edit", "수정");
@@ -216,7 +216,9 @@ function draw() {
       : "") +
     (s.enabled
       ? button("revoke", L("Revoke", "권한 회수"))
-      : button("edit", funded ? L("Renew", "다시 위임") : L("Set up", "설정"), "primary"));
+      : reserve?.pending
+        ? ""
+        : button("edit", funded ? L("Renew", "다시 위임") : L("Set up", "설정"), "primary"));
   $("mandate-actions").hidden = Boolean(reserve?.frozen);
   drawReserve(s);
   const fills = s.events.filter((e) => e.type === "swap" && e.ok);
@@ -276,15 +278,18 @@ function drawReserve(s) {
   panel.hidden = !r || !s.owner;
   if (panel.hidden) return;
   const active = r.stage === "active";
-  const title = r.ownerExited
-    ? L("Withdrawal complete", "출금 완료")
-    : r.frozen
-      ? L("Vault closed", "금고 종료")
-      : r.pending
-        ? L("Settlement pending", "정산 대기")
-        : active
-          ? L("Reserve funded", "입금 완료")
-          : L("Fund your vault", "금고에 입금");
+  const needsGrant = !r.ownerFunded && !r.frozen && !r.authorization && r.stage !== "deploying";
+  const title = needsGrant
+    ? L("Grant required before funding", "예치 전 위임이 필요해요")
+    : r.ownerExited
+      ? L("Withdrawal complete", "출금 완료")
+      : r.frozen
+        ? L("Vault closed", "금고 종료")
+        : r.pending
+          ? L("Settlement pending", "정산 대기")
+          : active
+            ? L("Reserve funded", "입금 완료")
+            : L("Fund your vault", "금고에 입금");
   const action = r.frozen
     ? L("Withdraw", "출금")
     : active
@@ -292,8 +297,9 @@ function drawReserve(s) {
         ? L("Review exit", "출금 검토")
         : L("Close vault", "금고 종료")
       : L("Fund vault", "금고 입금");
-  const text =
-    r.pending && !r.frozen
+  const text = needsGrant
+    ? L("Open a new vault with a registered mandate.", "위임이 등록된 금고에서 예치할 수 있어요.")
+    : r.pending && !r.frozen
       ? L("The agent waits for the proof before its next trade.", "증명이 완료되면 다음 거래를 실행합니다.")
       : r.stage === "closed"
         ? L("The reserve is closed to new trades.", "새 거래를 할 수 없는 금고입니다.")
@@ -303,7 +309,7 @@ function drawReserve(s) {
   panel.innerHTML =
     icon("vault") +
     `<div><h3>${title}</h3><p>Anvil 31337 · ${text}</p></div>` +
-    (["closed", "deploying", "unavailable"].includes(r.stage)
+    (needsGrant || ["closed", "deploying", "unavailable"].includes(r.stage)
       ? ""
       : button("reserve", action, active ? "secondary" : "primary"));
 }
@@ -313,7 +319,8 @@ function reserveStep(r) {
 }
 
 let reserveReview;
-const reserveFingerprint = (s) => JSON.stringify([s.head, s.reserve.stage, s.reserve.balances, s.automatic]);
+const reserveFingerprint = (s) =>
+  JSON.stringify([s.head, s.reserve.stage, s.reserve.balances, s.reserve.authorization, s.automatic]);
 function reserveDialog() {
   reserveReview = reserveFingerprint(state());
   const s = state(),
@@ -345,6 +352,7 @@ function reserveDialog() {
     <dl>${rows([
       [L("Owner", "소유자"), short(s.owner)],
       [L("Reserve", "준비금"), short(r.reserve)],
+      ...(r.authorization ? [[L("Registered mandate", "등록된 위임"), short(r.authorization.digest)]] : []),
       ["tUSDC", fmt(r.balances.usdc / 1e6)],
       ["tBTC", fmt(r.balances.btc / 1e8)],
     ])}</dl>
@@ -789,6 +797,9 @@ function receiptReferences(proof) {
   const refs = [
     [L("Move transaction", "Move 거래"), proof.event?.txHash],
     [L("Anvil settlement", "Anvil 정산"), proof.event && proof.settlement?.txHash],
+    [L("Wallet mandate", "지갑 위임"), proof.settlement?.authorization?.digest],
+    [L("Move grant", "Move 위임"), proof.settlement?.authorization?.moveTxHash],
+    [L("Anvil registration", "Anvil 등록"), proof.settlement?.authorization?.txHash],
     [L("Registration", "등록"), proof.privateReceipt?.txHash],
     [L("Settlement", "정산"), proof.privateSettlement?.txHash],
     [L("Private checkpoint", "비공개 체크포인트"), proof.privateFinality?.checkpoint],
