@@ -18,23 +18,24 @@ Vercel serves the website and versioned presentation PDFs from this repository a
 
 ## Website development
 
-| Path | Content |
-| --- | --- |
-| `site/index.html` | The page. Static HTML with Tailwind CSS classes. |
-| `site/app.js` | Enhancements: the ticker loop, bar reveal, chart tooltips, the utility readout, and the roadmap buttons. The page reads completely without it. |
-| `site/assets/` | WOFF2 fonts and grayscale logo tiles from `tools/make_web_assets.py`, plus `hero-pleated-sheet.png`, the selected Higgsfield-generated hero artwork (concept 9), with its background removed into a true PNG alpha channel. |
-| `src/input.css` | Tailwind input: font faces, theme colors, and a few custom utilities. |
+- `/` is the product pitch, with a working spending-limit playground and a layered 3D vault. The original Ranvier mark, Blender renders and licensed Geist font subset are bundled under `site/assets`.
+- `/app/` is a bilingual in-browser simulation with reset, attack controls, revoke and receipt replay. It does not sign wallet messages or run a server.
+- `/app/#proof` opens a separate archived signed lab trade. The browser checks the download digest. The included SP1 proof covers policy arithmetic, not full Move execution. To independently verify the same exported public values and proof, run the Autopilot Solidity tests in the protocol repo.
+- `site/app/runtime.js` is the EIP-1193 connector for the local lab. Only local pages can activate it. No wallet key or privileged API configuration is shipped to Vercel.
 
 ```sh
 npm ci
-npm run dev     # http://localhost:4321, serves site/ with the vercel.json rules and rebuilds the CSS on save
-npm run build   # writes public/, the exact Vercel output
-npm run check   # serves public/ and checks routes, overflow, fonts, images, contrast, and copy in Chrome
+npm run dev         # http://127.0.0.1:4321
+npm run build       # generate the Vercel public directory
+npm run check       # route/visual checks, requires Playwright and Chrome
+npm run check:app   # browser interactions and mobile layout
 ```
 
-`npm run check` needs Playwright with Google Chrome installed. To regenerate the assets, pass the variable fonts from [google/fonts](https://github.com/google/fonts) to `python3 tools/make_web_assets.py` (see its docstring).
+### Sign a real test mandate
 
-The page follows the layout language of premarket.xyz, a dark page with hairline panels, monospace body copy, a dithered pleated-sheet illustration, and a figures ticker, kept in this deck's black and white with Google Sans. The published figures and status notes reflect the December 7, 2026 fact-check: the validator never sees the miner's result, nothing is deployed on a public chain, and the proof run used a synthetic publication and predecessor.
+Build the [Autopilot runtime](https://github.com/junhoyeo/ranvier/tree/feat/ranvier-autopilot/tools/autopilot) in a sibling `ranvier` checkout. Run the local API on port 29813, start this website with `npm run dev`, then visit [the connected app](http://127.0.0.1:4321/app/?runtime=http://127.0.0.1:29813). Select an EVM test account with signing domain chain ID 1. The wallet signs typed data only; it does not send ETH. Each new lab directory binds one owner. A first valid grant receives 20,000 tUSDC and 0.06 tBTC. The scheduler runs on the API host until stopped, revoked, expired or exhausted. These assets are not redeemable.
+
+To test with no wallet extension, point `RANVIER_TEST_ENGINE` at a fresh lab API and run `npm run check:app` with port 4321 free. The test opens Chrome, supplies a temporary EIP-1193 provider backed by the core repo's existing ethers dependency, signs a grant and revocation, executes trades through Move, and checks an autonomous fill. If the core checkout is not a sibling, set `RANVIER_CORE` to its path.
 
 ## Investor relations and presentation materials
 

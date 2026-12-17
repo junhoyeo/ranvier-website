@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0b0b0c" />
+    <title>Ranvier Autopilot</title>
+    <link rel="canonical" href="/app/" />
+    <link rel="preload" href="/assets/fonts/Geist.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="/app/styles.css" />
+    <link rel="icon" href="/assets/ranvier.svg" type="image/svg+xml" />
+    <script src="/app/app.js" type="module"></script>
+  </head>
+  <body>
+    <main class="app-shell" id="app">
+      <header class="topbar">
+        <a href="/" class="wordmark" aria-label="Ranvier home"
+          ><img src="/assets/ranvier.svg" alt="" /><span>Ranvier</span></a
+        >
+        <div class="topbar-actions">
+          <button class="mode" id="mode-button" type="button" aria-describedby="mode-detail">
+            <span></span><b>Demo</b>
+          </button>
+          <button class="language" id="language" type="button">한국어</button>
+          <button class="wallet" id="wallet" type="button">Local engine</button>
+        </div>
+      </header>
+
+      <p class="mode-detail" id="mode-detail">Local simulation · test assets · no wallet or proof request</p>
+
+      <section class="hero panel" id="hero" data-power="on">
+        <div class="hero-copy">
+          <p class="eyebrow">
+            RANVIER AUTOPILOT <span class="live" id="live"><i></i>Autopilot on</span>
+          </p>
+          <p class="balance-label" id="balance-label">Vault balance</p>
+          <h1 id="total">$24,800<span>.00</span></h1>
+          <p class="holdings" id="holdings"></p>
+          <div class="hero-actions">
+            <button class="button primary" id="run" type="button">
+              <img src="/assets/3d/swap.webp" alt="" />Run swap
+            </button>
+            <button class="button secondary" id="attack" type="button">
+              <img src="/assets/3d/shield.webp" alt="" />Test guardrails
+            </button>
+          </div>
+        </div>
+        <div class="hero-art" aria-hidden="true">
+          <div class="orb orb-a"></div>
+          <svg
+            class="tracks"
+            viewBox="-300 -185 600 370"
+            preserveAspectRatio="xMidYMid slice"
+            id="wires"
+          ></svg>
+          <img src="/assets/3d/vault.webp" alt="" />
+          <div class="seal" id="seal"><img src="/assets/3d/lock.webp" alt="" /></div>
+        </div>
+      </section>
+
+      <section id="result" class="result" hidden aria-live="polite"></section>
+
+      <div class="dashboard">
+        <section class="panel mandate">
+          <div class="panel-title">
+            <div><h2 id="mandate-title">Agent mandate</h2></div>
+            <button class="text-button" id="edit">Edit</button>
+          </div>
+          <div class="budget"><strong id="budget"></strong><span id="budget-label">Budget left</span></div>
+          <div class="meter" id="meter" aria-label="Remaining budget"></div>
+          <dl class="facts" id="facts"></dl>
+          <div class="panel-actions" id="mandate-actions"></div>
+        </section>
+        <section class="panel activity">
+          <div class="panel-title">
+            <div><h2 id="activity-title">Activity</h2></div>
+            <button class="text-button" id="all">View all</button>
+          </div>
+          <div class="feed" id="feed"></div>
+          <button id="sample" type="button" class="text-button sample"></button>
+          <div class="audit" id="audit"></div>
+        </section>
+      </div>
+
+      <footer><span id="notice"></span><button class="text-button" id="reset">Reset demo</button></footer>
+    </main>
+    <dialog id="dialog" aria-labelledby="modal-title"><section class="sheet" id="sheet"></section></dialog>
+  </body>
+</html>

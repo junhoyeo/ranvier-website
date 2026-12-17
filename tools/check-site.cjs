@@ -15,7 +15,7 @@ const BANNED_CHARS = [
 ];
 const BANNED_PHRASES = [/\bnot only\b/i, /\bis where\b/i, /\bat the (heart|center)\b/i, /\bby design\b/i, /\bit's\b|\bwe're\b|\bdon't\b|\bcan't\b|\bisn't\b/i];
 const WIDTHS = [1440, 1024, 768, 390, 320];
-const FONTS = ['400 16px "Google Sans"', '500 16px "Google Sans"', '400 16px "Google Sans Code"', 'italic 400 16px "Google Sans Code"', '700 16px "Ranvier Wordmark"'];
+const FONTS = ['400 16px "Geist"', '600 16px "Geist"', '400 16px "Code"'];
 
 (async () => {
   const { createSiteServer } = await import("./serve.mjs");

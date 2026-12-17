@@ -14,6 +14,8 @@ const TYPES = {
   ".js": "text/javascript; charset=utf-8",
   ".pdf": "application/pdf",
   ".png": "image/png",
+  ".svg": "image/svg+xml",
+  ".json": "application/json; charset=utf-8",
   ".webp": "image/webp",
   ".woff2": "font/woff2",
   ".txt": "text/plain; charset=utf-8",
@@ -44,7 +46,8 @@ export function createSiteServer({ live }) {
     let path;
     if (!live) path = within(out, url.pathname);
     else if (url.pathname === "/styles.css") path = join(out, "styles.css");
-    else if (/^\/Ranvier_Track1_Deck_draft_v\d+\.pdf$/.test(url.pathname)) path = join(root, url.pathname.slice(1));
+    else if (/^\/Ranvier_Track1_Deck_draft_v\d+\.pdf$/.test(url.pathname))
+      path = join(root, url.pathname.slice(1));
     else path = within(site, url.pathname);
     try {
       if (!path) throw new Error("outside the served folder");
@@ -54,8 +57,12 @@ export function createSiteServer({ live }) {
       response.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" }).end("Not found");
       return;
     }
-    for (const rule of config.headers) for (const { key, value } of rule.headers) response.setHeader(key, value);
-    response.writeHead(200, { "Content-Type": TYPES[extname(path)] ?? "application/octet-stream", "Cache-Control": "no-store" });
+    for (const rule of config.headers)
+      for (const { key, value } of rule.headers) response.setHeader(key, value);
+    response.writeHead(200, {
+      "Content-Type": TYPES[extname(path)] ?? "application/octet-stream",
+      "Cache-Control": "no-store",
+    });
     createReadStream(path).pipe(response);
   });
 }
