@@ -21,7 +21,8 @@ Vercel serves the website and versioned presentation PDFs from this repository a
 - `/` is the product pitch, with a working spending-limit playground and a layered 3D vault. The original Ranvier mark, Blender renders and licensed Geist font subset are bundled under `site/assets`.
 - `/app/` is a bilingual in-browser simulation with reset, attack controls, revoke and receipt replay. It does not sign wallet messages or run a server.
 - `/app/#proof` opens a separate archived signed lab trade. The browser checks the download digest. The included SP1 proof covers policy arithmetic, not full Move execution. To independently verify the same exported public values and proof, run the Autopilot Solidity tests in the protocol repo.
-- `site/app/runtime.js` is the EIP-1193 connector for the local lab. Only local pages can activate it. No wallet key or privileged API configuration is shipped to Vercel.
+- `/app/?connect` pairs a hosted page with the operator's private Move runtime. The pairing key stays in the tab until reload. No wallet key or privileged API configuration is shipped to Vercel.
+- [The Blender studio](tools/studio/README.md) contains the original scene and render scripts for the vault, its three layers and all eight product icons.
 
 ```sh
 npm ci
@@ -31,11 +32,17 @@ npm run check       # route/visual checks, requires Playwright and Chrome
 npm run check:app   # browser interactions and mobile layout
 ```
 
+### Pair a hosted page
+
+From the protocol checkout, follow [the build and pairing guide](https://github.com/junhoyeo/ranvier/tree/feat/ranvier-autopilot/tools/autopilot#pair-the-hosted-app). Supply the exact origin of the website you opened, including `https://` and excluding any path. Enter the engine address and the generated 64-character pairing key in **Connect engine**. Allow the browser's local network prompt for loopback. The app never reads a pairing key or automatically connects to an engine from a hosted link. Disconnecting does not revoke mandates.
+
+In optional `--reserve` mode, connect the same EVM test wallet to Anvil 31337 for token transfers. The first grant triggers the creation of fixed-supply test tokens. Approve exactly 20,000 tUSDC and 0.06 tBTC, then deposit both with **Fund vault**. Return to chain ID 1 for mandate signatures and the Move controls. To exit, stop the agent, wait for settlement, then close the ledger and withdraw on Anvil. These tokens have no value outside the private test chain.
+
 ### Sign a real test mandate
 
 Build the [Autopilot runtime](https://github.com/junhoyeo/ranvier/tree/feat/ranvier-autopilot/tools/autopilot) in a sibling `ranvier` checkout. Run the local API on port 29813, start this website with `npm run dev`, then visit [the connected app](http://127.0.0.1:4321/app/?runtime=http://127.0.0.1:29813). Select an EVM test account with signing domain chain ID 1. The wallet signs typed data only; it does not send ETH. Each new lab directory binds one owner. A first valid grant receives 20,000 tUSDC and 0.06 tBTC. The scheduler runs on the API host until stopped, revoked, expired or exhausted. These assets are not redeemable.
 
-To test with no wallet extension, point `RANVIER_TEST_ENGINE` at a fresh lab API and run `npm run check:app` with port 4321 free. The test opens Chrome, supplies a temporary EIP-1193 provider backed by the core repo's existing ethers dependency, signs a grant and revocation, executes trades through Move, and checks an autonomous fill. If the core checkout is not a sibling, set `RANVIER_CORE` to its path.
+To test with no wallet extension, point `RANVIER_TEST_ENGINE` at a fresh lab API and run `npm run check:app` with port 4321 free. The test opens Chrome, supplies a temporary EIP-1193 provider backed by the core repo's existing ethers dependency, signs a grant and revocation, executes trades through Move, and checks an autonomous fill. If the core checkout is not a sibling, set `RANVIER_CORE` to its path. For HTTPS pairing tests use a fresh engine with `--pair-origin https://ranvier.test --paired-only` and supply the path of its secret via `RANVIER_TEST_PAIR_FILE`. The test serves the built static files at this browser origin; all engine traffic goes to the actual server. For the reserve lifecycle test also set `RANVIER_TEST_ANVIL` to the disposable local Anvil RPC.
 
 ## Investor relations and presentation materials
 

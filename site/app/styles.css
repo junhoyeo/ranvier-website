@@ -1109,3 +1109,33 @@ body {
     min-height: 40px;
   }
 }
+
+.sheet .proof-note {
+  font-size: 13px;
+  line-height: 1.5;
+  margin-top: 14px;
+}
+#pair {
+  display: grid;
+  gap: 14px;
+}
+#pair small,
+#pair details {
+  color: #b6afab;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+#pair details p {
+  margin: 10px 0 3px;
+}
+#pair a,
+.dev-link {
+  display: block;
+  margin-top: 12px;
+}
+#pair .sheet-actions {
+  margin-top: 2px;
+}
+#pair .warning:empty {
+  display: none;
+}

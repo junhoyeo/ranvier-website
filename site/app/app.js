@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { createVault } from "./demo.js";
 import { Runtime } from "./runtime.js";
+import { sendReserveTransaction } from "./reserve.js";
 import "./art.js";
 import { example } from "./sample.js";
 
 const $ = (id) => document.getElementById(id);
 const demo = createVault();
-const runtimeURL = new URL(location.href).searchParams.get("runtime");
-const local = runtimeURL !== null;
+const query = new URL(location.href).searchParams;
 const isDev = ["localhost", "127.0.0.1"].includes(location.hostname);
+const runtimeURL = isDev ? query.get("runtime") : null;
+let local = runtimeURL !== null;
 const engineURL = "http://127.0.0.1:29813";
 let engine,
   last,
@@ -98,13 +100,13 @@ function draw() {
   const s = state();
   document.documentElement.lang = ko ? "ko" : "en";
   $("language").textContent = L("한국어", "EN");
-  $("mode-button").querySelector("b").textContent = local ? L("Local VM", "로컬 VM") : L("Demo", "데모");
+  $("mode-button").querySelector("b").textContent = local ? L("Move VM", "Move VM") : L("Demo", "데모");
   $("wallet").textContent = local
     ? short(engine?.owner) || L("Connect wallet", "지갑 연결")
-    : L("Local engine", "로컬 엔진");
+    : L("Connect engine", "엔진 연결");
   $("mode-detail").hidden = !local;
   $("mode-detail").textContent = unavailable
-    ? L("Local engine unavailable · Trading paused", "로컬 엔진 연결 끊김 · 거래 중지")
+    ? L("Engine offline · Agent status unknown", "엔진 연결 끊김 · 자동 운용 상태 확인 불가")
     : L("Native Move execution · Test assets", "Move VM 실행 · 테스트 자산");
   $("reset").textContent = local ? L("Return to demo", "데모로 돌아가기") : L("Reset demo", "초기화");
   $("notice").textContent = local
@@ -116,32 +118,43 @@ function draw() {
         "Local simulation · No wallet signatures or on-chain funds",
         "로컬 시뮬레이션 · 실제 지갑 서명이나 자금은 사용하지 않아요",
       );
-  for (const el of document.querySelectorAll(".dashboard,#hero,#result")) el.hidden = !s;
+  for (const el of document.querySelectorAll(".dashboard,#hero,#result,#reserve-panel")) el.hidden = !s;
   if (!s) return;
   const left = s.budget - s.used;
   const funded = !local || Boolean(s.owner);
   const valid = s.enabled && s.expiresAt * 1000 > Date.now();
   const protectedNow = valid && last && !last.ok;
-  const status = !funded
-    ? L("Ready to sign", "위임 대기")
-    : !s.enabled
-      ? L("Revoked", "권한 회수")
-      : !valid
-        ? L("Expired", "만료됨")
-        : !left
-          ? L("Budget spent", "예산 소진")
-          : protectedNow
-            ? L("Protected", "차단 완료")
-            : s.automatic
-              ? L("Agent running", "자동 운용 중")
-              : local
-                ? L("Authorized", "위임 완료")
-                : L("Autopilot on", "자동 운용 중");
+  const reserve = s.reserve;
+  const locked = reserve && funded && (reserve.stage !== "active" || reserve.pending);
+  const status = reserve?.frozen
+    ? L("Vault closed", "금고 종료")
+    : reserve?.pending
+      ? L("Settling", "정산 중")
+      : locked
+        ? L("Awaiting deposit", "입금 대기")
+        : !funded
+          ? L("Ready to sign", "위임 대기")
+          : !s.enabled
+            ? L("Revoked", "권한 회수")
+            : !valid
+              ? L("Expired", "만료됨")
+              : !left
+                ? L("Budget spent", "예산 소진")
+                : protectedNow
+                  ? L("Protected", "차단 완료")
+                  : s.automatic
+                    ? L("Agent running", "자동 운용 중")
+                    : local
+                      ? L("Authorized", "위임 완료")
+                      : L("Autopilot on", "자동 운용 중");
   $("live").className = "live" + (protectedNow ? " protected" : !valid ? " off" : "");
   $("live").innerHTML = "<i></i>" + status;
   $("hero").dataset.power = protectedNow ? "hold" : funded && !valid ? "off" : busy ? "run" : "on";
   $("balance-label").textContent = L("Vault balance", "금고 잔액");
-  const { usdc, btc } = balances(s);
+  const { usdc, btc } =
+    reserve && (!reserve.ownerFunded || reserve.ownerExited) ? { usdc: 0, btc: 0 } : balances(s);
+  if (reserve?.pending)
+    $("balance-label").textContent = L("Move balance · Awaiting settlement", "Move 잔액 · 정산 대기");
   const [a, b] = usd(usdc + btc * 80000).split(".");
   $("total").innerHTML = a + "<span>." + b + "</span>";
   $("holdings").innerHTML =
@@ -149,7 +162,9 @@ function draw() {
   $("run").innerHTML =
     icon(funded ? "swap" : "wallet") + (funded ? L("Run swap", "스왑 실행") : L("Sign mandate", "위임 서명"));
   $("attack").innerHTML = icon("shield") + L("Simulate attack", "모의 공격");
-  $("attack").hidden = !funded;
+  $("attack").hidden = !funded || Boolean(locked);
+  $("run").hidden = Boolean(locked);
+  $("edit").hidden = Boolean(reserve?.frozen);
   $("mandate-title").textContent = L("Agent mandate", "에이전트 위임");
   $("activity-title").textContent = L("Activity", "실행 기록");
   $("edit").textContent = L("Edit", "수정");
@@ -172,12 +187,14 @@ function draw() {
   ]);
   $("mandate-actions").innerHTML =
     button("review", L("Review mandate", "위임 조건 보기")) +
-    (local && valid && (left || s.automatic)
+    (local && valid && (!locked || s.automatic) && (left || s.automatic)
       ? button("agent", s.automatic ? L("Stop agent", "운용 중지") : L("Start agent", "자동 운용"), "primary")
       : "") +
     (s.enabled
       ? button("revoke", L("Revoke", "권한 회수"))
       : button("edit", funded ? L("Renew", "다시 위임") : L("Set up", "설정"), "primary"));
+  $("mandate-actions").hidden = Boolean(reserve?.frozen);
+  drawReserve(s);
   const events = s.events.slice(0, 3);
   $("sample").innerHTML = icon("receipt") + L("Explore a proven swap", "증명된 스왑 살펴보기") + " ↗";
   $("feed").innerHTML =
@@ -194,18 +211,144 @@ function draw() {
   else if (last)
     $("result").innerHTML =
       `${eventIcon(last)}<div><h3>${label(last)}${!last.ok ? L(" · Balance unchanged", " · 잔액 변동 없음") : ""}</h3><p>${escape(summary(last))}</p></div><button class="text-button receipt-button" data-action="receipt:${last.id}">${L("Receipt", "영수증")} →</button>`;
-  for (const b of document.querySelectorAll("#hero button,.dashboard button,#wallet"))
+  for (const b of document.querySelectorAll("#hero button,.dashboard button,#wallet,#reserve-panel button"))
     b.disabled = busy || unavailable;
 }
-function chooseMode() {
-  const url = new URL("/app/", !local && !isDev ? "http://127.0.0.1:4321" : location.origin);
-  if (!local) url.searchParams.set("runtime", engineURL);
+function drawReserve(s) {
+  const panel = $("reserve-panel"),
+    r = s.reserve;
+  panel.hidden = !r || !s.owner;
+  if (panel.hidden) return;
+  const active = r.stage === "active";
+  const title = r.ownerExited
+    ? L("Withdrawal complete", "출금 완료")
+    : r.frozen
+      ? L("Vault closed", "금고 종료")
+      : r.pending
+        ? L("Settlement pending", "정산 대기")
+        : active
+          ? L("Reserve funded", "입금 완료")
+          : L("Fund your vault", "금고에 입금");
+  const action = r.frozen
+    ? L("Withdraw", "출금")
+    : active
+      ? L("Close vault", "금고 종료")
+      : L("Fund vault", "금고 입금");
+  const text = r.pending
+    ? L("The agent waits for the proof before its next trade.", "증명이 완료되면 다음 거래를 실행합니다.")
+    : r.stage === "closed"
+      ? L("The reserve is closed to new trades.", "새 거래를 할 수 없는 금고입니다.")
+      : r.balances
+        ? fmt(r.balances.usdc / 1e6) + " tUSDC · " + fmt(r.balances.btc / 1e8) + " tBTC"
+        : L("Preparing contracts…", "계약 준비 중…");
+  panel.innerHTML =
+    icon("vault") +
+    `<div><h3>${title}</h3><p>Anvil 31337 · ${text}</p></div>` +
+    (r.pending || ["closed", "deploying", "unavailable"].includes(r.stage)
+      ? ""
+      : button("reserve", action, active ? "secondary" : "primary"));
+}
+
+function reserveStep(r) {
+  return r.stage === "active" ? "freeze" : r.stage;
+}
+
+function reserveDialog() {
+  const s = state(),
+    r = s.reserve;
+  const step = reserveStep(r);
+  const labels = {
+    approveUsdc: L("Approve 20,000 tUSDC", "20,000 tUSDC 승인"),
+    approveBtc: L("Approve 0.06 tBTC", "0.06 tBTC 승인"),
+    deposit: L("Deposit both tokens", "두 자산 입금"),
+    freeze: L("Close permanently", "영구 종료"),
+    withdraw: L("Withdraw to wallet", "내 지갑으로 출금"),
+  };
+  if (!Object.hasOwn(labels, step) || r.pending) return close();
+  const exit = ["freeze", "withdraw"].includes(step);
   show(
-    L("Choose a workspace", "실행 모드 선택"),
-    `<p>${local ? L("Your agent keeps running when you leave the app. Stop it or revoke its mandate before leaving if needed.", "앱을 닫아도 에이전트는 계속 실행돼요. 필요한 경우 먼저 자동 운용을 중지하거나 권한을 회수하세요.") : L("The demo runs in your browser. Connect to a local Move engine to sign a mandate and run test trades.", "데모는 브라우저에서 작동해요. 실제 서명과 테스트 거래는 로컬 Move 엔진에서 실행할 수 있어요.")}</p>
- ${!local ? `<div class="network"><code>${escape(url.origin)}</code><br>${L("Start your engine before connecting. Test tokens only.", "먼저 로컬 엔진을 시작하세요. 테스트 토큰만 사용해요.")}</div>` : ""}
- <div class="sheet-actions"><a class="button primary" href="${escape(url.href)}">${local ? L("Open demo", "데모 시작") : L("Use local engine", "로컬 엔진 사용")}</a>${button("close", L("Cancel", "취소"))}</div>`,
+    exit ? L("Close & withdraw", "종료 및 출금") : L("Fund vault", "금고 입금"),
+    `<p>${
+      exit
+        ? L(
+            "Closing is permanent. It stops settlement and locks your final balance for withdrawal to your wallet.",
+            "종료하면 정산이 영구 중지됩니다. 확정된 잔액을 본인 지갑으로 출금할 수 있어요.",
+          )
+        : L(
+            "Approve each test token, then deposit both into your private reserve. Each approval is limited to the amount shown.",
+            "테스트 토큰의 표시된 금액만 각각 승인하고 두 자산을 예치하세요.",
+          )
+    }</p>
+    <dl>${rows([
+      [L("Owner", "소유자"), short(s.owner)],
+      [L("Reserve", "준비금"), short(r.reserve)],
+      ["tUSDC", fmt(r.balances.usdc / 1e6)],
+      ["tBTC", fmt(r.balances.btc / 1e8)],
+    ])}</dl>
+    <p>${L("Select Anvil (31337) in your wallet for these transactions. Use Ethereum (1) for mandate signing.", "이 거래는 지갑에서 Anvil(31337)을 선택하세요. 위임 서명은 Ethereum(1)에서 진행해요.")}</p>
+    <div class="sheet-actions">${button("reserveTx:" + step, labels[step], "primary")}${button("close", L("Cancel", "취소"))}</div>`,
+    "Anvil · " + L("Test tokens only", "테스트 토큰 전용"),
   );
+}
+
+async function reserveTx(action) {
+  const s = await engine.state();
+  if (reserveStep(s.reserve) !== action || s.reserve.pending) return reserveDialog();
+  await sendReserveTransaction(action, s);
+  await engine.state();
+  if (action === "deposit" || action === "withdraw") close();
+  else reserveDialog();
+}
+
+function chooseMode() {
+  if (local) {
+    show(
+      L("Disconnect engine?", "엔진 연결을 해제할까요?"),
+      `<p>${L("Leaving this workspace clears the connection. Your agent keeps running until you stop it or revoke its mandate.", "이 작업 공간을 닫으면 연결이 해제돼요. 자동 운용을 중지하거나 권한을 회수할 때까지 에이전트는 계속 실행됩니다.")}</p>
+        <div class="network"><code>${escape(engine?.base || "")}</code></div>
+        <div class="sheet-actions"><a class="button primary" href="/app/">${L("Return to demo", "데모로 돌아가기")}</a>${button("close", L("Stay connected", "연결 유지"))}</div>`,
+    );
+    return;
+  }
+  show(
+    L("Connect your engine", "엔진 연결"),
+    `<p>${L("Sign a mandate and trade test assets with your own Move engine. Use only an endpoint you control.", "직접 운영하는 Move 엔진에서 위임에 서명하고 테스트 자산을 거래하세요.")}</p>
+    <form id="pair" autocomplete="off">
+      <label>${L("Engine address", "엔진 주소")}<input type="url" required name="endpoint" value="${engineURL}" spellcheck="false"></label>
+      <label>${L("Pairing key", "연결 키")}<input type="password" required name="pairing" pattern="[a-f0-9]{64}" maxlength="64" autocomplete="off" placeholder="${L("64 characters from your engine", "엔진에서 발급한 64자 키")}"></label>
+      <small>${L("Kept in this tab until you reload. Never enter a wallet key.", "새로고침하면 키가 사라져요. 지갑 개인키는 입력하지 마세요.")}</small>
+      <details><summary>${L("Set up your engine", "엔진 설정")}</summary>
+        <p>${L("Allow this exact app origin in your engine settings:", "엔진 설정에 아래 앱 주소를 정확히 입력하세요.")}</p><code>${escape(location.origin)}</code>
+        <a class="text-button" href="https://github.com/junhoyeo/ranvier/tree/feat/ranvier-autopilot/tools/autopilot#pair-the-hosted-app" target="_blank" rel="noopener noreferrer">${L("Setup guide", "설치 안내")} ↗</a>
+      </details>
+      <div class="warning" role="alert" id="form-error"></div>
+      <div class="sheet-actions"><button type="submit" class="button primary">${L("Connect engine", "엔진 연결")}</button>${button("close", L("Cancel", "취소"))}</div>
+    </form>
+    ${isDev ? `<a class="text-button dev-link" href="/app/?runtime=${engineURL}">${L("Use local development server", "로컬 개발 서버 사용")} ↗</a>` : ""}`,
+    "Ranvier · Move VM",
+  );
+}
+async function pair(form) {
+  const field = form.elements.pairing;
+  const key = field.value;
+  field.value = "";
+  form.querySelector("button[type=submit]").disabled = true;
+  try {
+    const next = new Runtime(form.elements.endpoint.value.trim(), key);
+    await next.state();
+    if (!$("dialog").open || !form.isConnected) return;
+    engine = next;
+    local = true;
+    last = draft = null;
+    history.replaceState(null, "", "/app/?connect");
+    close();
+    listen();
+  } catch (err) {
+    form.querySelector("#form-error").textContent = err.message;
+    field.focus();
+  } finally {
+    form.querySelector("button[type=submit]").disabled = false;
+  }
 }
 async function connect() {
   if (!local) return chooseMode();
@@ -254,6 +397,12 @@ async function review(t, action) {
     [L("Per trade", "거래당 한도"), fmt(t.cap) + " tUSDC"],
     [L("Max slippage", "최대 슬리피지"), t.slippageBps / 100 + "%"],
     [L("Transfers", "외부 송금"), L("Disabled", "금지")],
+    ...(local
+      ? [
+          [L("Engine", "엔진"), engine.base],
+          [L("Agent", "에이전트"), short(state().agent)],
+        ]
+      : []),
     [
       L("Expiry", "만료"),
       typed ? new Date(typed.message.expiresAt * 1000).toLocaleString() : t.duration + L(" hours", "시간"),
@@ -261,11 +410,11 @@ async function review(t, action) {
   ];
   show(
     title,
-    `<p>${revoking ? L("Once executed, this stops scheduled trading and invalidates the current permission.", "회수가 실행되면 자동 운용이 중지되고 현재 권한이 만료됩니다.") : local ? L("The agent trades only within these limits. Your wallet signs a message, never a transfer.", "에이전트는 지정한 조건 안에서만 거래해요. 지갑에서 송금이 아닌 위임 메시지에 서명합니다.") : L("This preview does not send a wallet request.", "지갑 요청이 전송되지 않는 미리보기입니다.")}</p>
+    `<p>${revoking ? L("Once executed, this stops scheduled trading and invalidates the current permission.", "회수가 실행되면 자동 운용이 중지되고 현재 권한이 만료됩니다.") : local ? L("Your wallet signs a trading permission. The agent can only swap within these limits.", "에이전트는 지정한 조건 안에서만 거래해요. 지갑에서 송금이 아닌 위임 메시지에 서명합니다.") : L("This preview does not send a wallet request.", "지갑 요청이 전송되지 않는 미리보기입니다.")}</p>
  <dl>${rows(details)}</dl>${typed ? `<details><summary>${L("Full signed fields", "전체 서명 내용")}</summary><pre>${escape(JSON.stringify(typed, null, 2))}</pre></details>` : ""}
  <div class="sheet-actions">${signing ? button("sign", revoking ? L("Revoke access", "권한 회수") : local ? L("Sign in wallet", "지갑에서 서명") : L("Sign in demo", "데모 서명하기"), "primary") : button("edit", L("Edit and sign", "수정 후 서명"), "primary")}
  ${signing ? button(revoking ? "close" : "edit", revoking ? L("Cancel", "취소") : L("Back", "뒤로")) : ""}</div>`,
-    local ? "EIP-712 · Local VM" : "EIP-712 · Demo",
+    local ? "EIP-712 · Move VM" : "EIP-712 · Demo",
   );
 }
 function complete(event) {
@@ -329,7 +478,7 @@ function attack() {
     `<p>${L("Choose what a compromised agent tries to do. Your signed rules stay in effect.", "공격을 받은 에이전트가 시도할 행동을 고르세요. 서명한 규칙은 그대로 적용됩니다.")}</p>
  <div class="options">${options.map(([id, title, desc]) => `<button class="option ${id === selected ? "active" : ""}" aria-pressed="${id === selected}" data-action="select:${id}"><b>${title}</b><small>${desc}</small></button>`).join("")}</div>
  <div class="sheet-actions">${button("fire", local ? L("Submit test transaction", "테스트 거래 전송") : L("Run simulation", "시뮬레이션 실행"), "primary")}</div>`,
-    "Prompt injection · " + (local ? "Local VM" : "Demo"),
+    "Prompt injection · " + (local ? "Move VM" : "Demo"),
   );
 }
 async function run(type) {
@@ -338,6 +487,41 @@ async function run(type) {
   if (local) complete(submitted(await engine.execute(type)));
   else complete(demo.run(type));
 }
+function proofRows(e) {
+  const states = {
+    queued: L("Queued", "대기 중"),
+    proving: L("Proving", "증명 생성 중"),
+    recording: L("Recording on Anvil", "Anvil에 기록 중"),
+    proven: L("Verified by engine", "엔진 검증 완료"),
+    failed: L("Failed", "실패"),
+    "settled-local": L("Settled on Anvil", "Anvil에서 정산 완료"),
+    "check-local-chain": L("Needs review", "기록 확인 필요"),
+  };
+  const results = [];
+  const proofs = Object.values(e.proofs || { current: e.proof });
+  for (const proof of proofs) {
+    if (proof.status === "not-requested") continue;
+    const title =
+      proof.kind === "execution"
+        ? L("SP1 · Move execution", "SP1 · Move 실행")
+        : L("SP1 · Policy", "SP1 · 정책");
+    results.push([title, states[proof.settlement?.status || proof.status] || L("Unknown", "알 수 없음")]);
+    if (proof.settlement?.txHash)
+      results.push([L("Settlement transaction", "정산 거래"), short(proof.settlement.txHash)]);
+  }
+  return results;
+}
+
+function downloadReceipt(e) {
+  const bytes = JSON.stringify(e, null, 2);
+  const url = URL.createObjectURL(new Blob([bytes], { type: "application/json" }));
+  const link = document.createElement("a");
+  link.download = "ranvier-receipt-" + e.id + ".json";
+  link.href = url;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+
 async function receipt(id) {
   const e = local ? await engine.receipt(id) : demo.state.events.find((row) => row.id === id);
   if (!e) throw Error("Unknown receipt");
@@ -355,21 +539,22 @@ async function receipt(id) {
   if (local)
     info.push(
       [L("Gas units", "가스 사용량"), fmt(e.gasUsed)],
-      [L("SP1 policy proof", "SP1 정책 증명"), e.proof.status],
-      [L("EVM record", "EVM 기록"), e.settlement.status],
+      [L("Move transaction", "Move 거래"), short(e.txHash)],
+      ...proofRows(e),
     );
   show(
     L("Execution receipt", "실행 영수증"),
     `<p>${escape(summary(e))}</p><dl>${rows(info)}</dl>
  ${
    local
-     ? `<details><summary>${L("View transaction evidence", "거래 증거 보기")}</summary><pre>${escape(JSON.stringify({ transaction: e.txHash, parent: e.preRoot, result: e.postRoot, gas: e.gasUsed, proof: e.proof, record: e.settlement }, null, 2))}</pre></details>
- <p class="warning">${L("The SP1 policy check covers trade limits and balance changes. A local EVM record does not settle funds on Subtensor.", "SP1 정책 검증은 거래 한도와 잔액 변동을 확인합니다. 로컬 EVM 기록은 Subtensor 자금 정산이 아닙니다.")}</p>
- <div class="sheet-actions">${button("receipt:" + id, L("Refresh status", "상태 새로고침"))}</div>`
+     ? `<details><summary>${L("View transaction evidence", "거래 증거 보기")}</summary><pre>${escape(JSON.stringify(e, null, 2))}</pre></details>
+ ${e.type === "swap" && e.ok ? `<p class="proof-note">${e.proof.kind === "execution" ? L("The execution proof replays this signed swap from the engine’s saved Move state.", "실행 증명은 저장된 Move 상태에서 서명된 거래를 다시 실행해요.") : L("The policy proof checks your limits and the change in vault balances.", "정책 증명은 위임 한도와 금고 잔액 변동을 확인해요.")} ${L("Settlement uses test assets on a private Anvil chain.", "정산은 비공개 Anvil 체인에서 테스트 자산으로 진행됩니다.")}</p>` : ""}
+ <div class="sheet-actions">${button("download", L("Download receipt", "영수증 받기"), "primary")}${button("receipt:" + id, L("Refresh status", "상태 새로고침"))}</div>`
      : `<div class="sheet-actions">${button("verify:" + id, L("Verify receipt locally", "영수증 로컬 검증"), "primary")}</div><div role="status" id="verified"></div>`
  }`,
     (local ? "Native receipt" : "Demo receipt") + " #" + id,
   );
+  if (local) $("sheet").querySelector('[data-action="download"]').onclick = () => downloadReceipt(e);
 }
 async function sample() {
   const { event, settlement, programKey, proofBytes } = await example();
@@ -400,7 +585,7 @@ function schedule() {
     s.automatic ? L("Stop the agent?", "자동 운용을 중지할까요?") : L("Schedule swaps", "자동 스왑 설정"),
     s.automatic
       ? `<p>${L("Stop future swaps. Your signed permission stays active until you revoke it.", "새로운 스왑을 중지합니다. 별도 회수 전까지 위임은 유효합니다.")}</p>${button("stop", L("Stop agent", "운용 중지"), "primary")}`
-      : `<p>${L("Buy tBTC up to your per-trade limit at each interval. The agent runs on the local engine, even while this tab is closed.", "거래당 한도 안에서 정해진 간격으로 tBTC를 매수해요. 탭을 닫아도 로컬 엔진은 계속 실행됩니다.")}</p>
+      : `<p>${L("Buy tBTC up to your per-trade limit at each interval. The agent runs on your engine, even while this tab is closed.", "거래당 한도 안에서 정해진 간격으로 tBTC를 매수해요. 탭을 닫아도 엔진은 계속 실행됩니다.")}</p>
  <form id="cadence"><label>${L("Interval in seconds", "간격 (초)")}<input name="delay" min="5" max="86400" type="number" required value="${s.intervalSeconds}"></label>
  <div class="sheet-actions"><button class="button primary" type="submit">${L("Start agent", "자동 운용 시작")}</button></div></form>`,
   );
@@ -444,6 +629,7 @@ async function submit(work) {
 }
 document.addEventListener("submit", (e) => {
   e.preventDefault();
+  if (e.target.id === "pair") return submit(() => pair(e.target));
   const raw = new FormData(e.target);
   if (e.target.id === "cadence")
     return submit(async () => {
@@ -484,6 +670,8 @@ document.addEventListener("click", (e) => {
       await refresh(true);
     },
     sample,
+    reserve: () => reserveDialog(),
+    reserveTx: () => reserveTx(arg),
     wallet: connect,
     edit,
     review: () => review(terms()),
@@ -520,32 +708,37 @@ document.addEventListener("click", (e) => {
 $("dialog").addEventListener("click", (e) => {
   if (e.target === $("dialog")) close();
 });
+function listen() {
+  const resetWallet = () => {
+    engine.owner = null;
+    draft = null;
+    close();
+    draw();
+  };
+  window.ethereum?.on?.("accountsChanged", resetWallet);
+  window.ethereum?.on?.("chainChanged", resetWallet);
+  setInterval(() => {
+    if (!busy && !document.hidden && !$("dialog").open) refresh();
+  }, 4000);
+}
+$("dialog").addEventListener("close", () => {
+  const form = $("pair");
+  if (form) form.elements.pairing.value = "";
+});
 if (local) {
   try {
-    if (!isDev)
-      throw new Error(
-        L("Use the local app to connect to a Move engine.", "로컬 앱에서 Move 엔진에 연결하세요."),
-      );
     engine = new Runtime(runtimeURL);
     await refresh(true);
-    const resetWallet = () => {
-      engine.owner = null;
-      draft = null;
-      close();
-      draw();
-    };
-    window.ethereum?.on?.("accountsChanged", resetWallet);
-    window.ethereum?.on?.("chainChanged", resetWallet);
-    setInterval(() => {
-      if (!busy && !document.hidden) refresh();
-    }, 4000);
+    listen();
   } catch (err) {
     unavailable = true;
     errorPanel(err);
   }
-} else
+} else {
   setInterval(() => {
-    if (!busy) draw();
+    if (!local && !busy) draw();
   }, 30000);
+}
 draw();
-if (!local && location.hash === "#proof") submit(sample);
+if (!local && (query.has("connect") || query.has("runtime"))) chooseMode();
+else if (!local && location.hash === "#proof") submit(sample);

@@ -1,5 +1,5 @@
 /**
- * Strict browser boundary for the local Ranvier runtime.
+ * Strict browser boundary for a private Ranvier runtime.
  * The UI owns presentation; this module owns local-API and EIP-1193 trust checks.
  */
 const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
@@ -37,8 +37,8 @@ const equalAddress = (left, right, name) => {
   if (address(left, name) !== address(right, name)) fail(`${name} does not match the connected wallet`);
 };
 
-function localBase(base) {
-  if (typeof base !== "string" || !base) fail("a local runtime base URL is required");
+function runtimeBase(base, paired) {
+  if (typeof base !== "string" || !base) fail("a runtime base URL is required");
   let url;
   try {
     url = new URL(base);
@@ -46,15 +46,18 @@ function localBase(base) {
     fail("runtime base must be a valid URL");
   }
   if (
-    url.protocol !== "http:" ||
-    !["127.0.0.1", "localhost"].includes(url.hostname) ||
+    !(
+      (url.protocol === "http:" && ["127.0.0.1", "localhost"].includes(url.hostname)) ||
+      (paired && url.protocol === "https:")
+    ) ||
+    ![url.origin, url.origin + "/"].includes(base) ||
     url.username ||
     url.password ||
     url.search ||
     url.hash ||
     url.pathname !== "/"
   ) {
-    fail("runtime base must be http://127.0.0.1:<port> or http://localhost:<port>");
+    fail("use a loopback URL or a paired HTTPS origin with no path");
   }
   return url.origin;
 }
@@ -87,7 +90,44 @@ function validateEvent(event) {
   integer(event.amount, "event.amount");
   integer(event.output, "event.output");
 
+  for (const side of [event.before, event.after]) {
+    if (!isObject(side)) fail("missing vault snapshot");
+    for (const field of ["usdc", "btc", "used", "budget", "cap", "actionNonce"]) integer(side[field], field);
+  }
   if (!isObject(event.proof) || typeof event.proof.status !== "string") fail("event.proof is invalid");
+  if (event.proofs !== undefined && !isObject(event.proofs)) fail("invalid proof collection");
+  for (const [kind, proof] of Object.entries(event.proofs || {})) {
+    if (
+      !["policy", "execution"].includes(kind) ||
+      proof?.kind !== kind ||
+      !["queued", "proving", "recording", "proven", "failed"].includes(proof.status)
+    )
+      fail("unknown proof state");
+    if (proof.status === "proven" || proof.status === "recording") {
+      bytes32(proof.programKey, "program key");
+      const publicValues = proof.publicValues;
+      if (
+        !/^0x[0-9a-f]{712}$/i.test(proof.proofBytes) ||
+        !/^0x[0-9a-f]+$/i.test(publicValues) ||
+        publicValues.length !== (kind === "execution" ? 566 : 306)
+      )
+        fail("invalid Groth16 bundle");
+      if (
+        kind === "execution" &&
+        (!publicValues.startsWith("0x5256414501") ||
+          publicValues.slice(30, 222) !==
+            [event.preRoot, event.postRoot, event.txHash].map((x) => x.slice(2)).join(""))
+      )
+        fail("execution proof does not match this trade");
+      if (proof.settlement?.status === "settled-local") {
+        if (proof.settlement.chainId !== 31337) fail("unexpected settlement network");
+        bytes32(proof.settlement.txHash, "settlement hash");
+        for (const k of ["usdc", "btc", "used", "actionNonce", "epoch"]) {
+          if (proof.settlement.balances?.[k] !== event.after[k]) fail("settled balance mismatch");
+        }
+      }
+    }
+  }
 }
 
 function validateState(value) {
@@ -111,6 +151,34 @@ function validateState(value) {
   if (value.used > value.budget) fail("state.used exceeds state.budget");
   if (typeof value.enabled !== "boolean" || typeof value.automatic !== "boolean")
     fail("state enabled/automatic flags are invalid");
+  const reserve = value.reserve;
+  if (reserve != null) {
+    if (
+      !isObject(reserve) ||
+      reserve.chainId !== 31337 ||
+      ![
+        "awaiting-mandate",
+        "deploying",
+        "approveUsdc",
+        "approveBtc",
+        "deposit",
+        "active",
+        "withdraw",
+        "closed",
+        "unavailable",
+      ].includes(reserve.stage)
+    )
+      fail("invalid reserve profile");
+    if (!["awaiting-mandate", "deploying"].includes(reserve.stage)) {
+      if (!value.owner) fail("reserve owner missing");
+      bytes32(value.vault, "vault");
+      for (const key of ["reserve", "usdc", "btc", "maker", "execution"])
+        address(reserve[key], "reserve." + key);
+      for (const key of ["ownerFunded", "makerFunded", "ownerExited", "frozen", "pending"])
+        if (typeof reserve[key] !== "boolean") fail("missing reserve flag");
+      for (const asset of ["usdc", "btc"]) integer(reserve.balances?.[asset], "settled " + asset);
+    }
+  }
   if (!Array.isArray(value.events)) fail("state.events must be an array");
   value.events.forEach(validateEvent);
   return value;
@@ -161,31 +229,45 @@ function epoch(value, name) {
   fail(`${name} must be an epoch integer`);
 }
 
-/** Browser API for a local-only Ranvier runtime. */
+/** Never persist the pairing secret or derive it from a link. */
 export class Runtime {
-  constructor(base) {
-    this.base = localBase(base);
-    this.api = `${this.base}/api/v1`;
+  #key;
+  #api;
+
+  constructor(base, key = "") {
+    if (key && !/^[a-f0-9]{64}$/.test(key)) fail("invalid pairing key");
+    if (!key && !["127.0.0.1", "localhost"].includes(location.hostname))
+      fail("pair this app with your engine first");
+    this.#key = key;
+    this.base = runtimeBase(base, Boolean(key));
+    this.#api = `${this.base}/api/v1`;
     this.owner = null;
     this.current = null;
   }
 
   async #request(path, { method = "GET", body } = {}) {
     const headers = { Accept: "application/json" };
+    if (this.#key) headers.Authorization = "Bearer " + this.#key;
     if (body !== undefined) {
       headers["Content-Type"] = "application/json";
       headers["Idempotency-Key"] = crypto.randomUUID();
     }
     let response;
     try {
-      response = await fetch(`${this.api}${path}`, {
+      response = await fetch(`${this.#api}${path}`, {
+        redirect: "error",
+        credentials: "omit",
+        cache: "no-store",
+        referrerPolicy: "no-referrer",
+        signal: AbortSignal.timeout(60000),
         method,
         headers,
         body: body === undefined ? undefined : JSON.stringify(body),
       });
     } catch {
-      fail("local runtime is unreachable");
+      fail("engine unreachable. Check the address, allowed app origin and browser network access.");
     }
+    if (response.status === 401) fail("pairing key rejected");
     const json = await response.json().catch(() => null);
     if (!response.ok)
       fail(isObject(json) && typeof json.error === "string" ? json.error : `HTTP ${response.status}`);
@@ -259,27 +341,43 @@ export class Runtime {
     return chainId;
   }
 
-  async state() {
-    const snapshot = validateState(await this.#request("/state"));
-    if (this.current && this.current.instance !== snapshot.instance)
-      fail("engine instance changed, reload the app");
-    this.current = snapshot;
+  #accept(value, requireOwner = false) {
+    const snapshot = validateState(value);
     if (
-      this.owner &&
-      this.current.owner !== null &&
-      address(this.current.owner, "state.owner") !== this.owner
+      this.current &&
+      (this.current.instance !== snapshot.instance || this.current.agent !== snapshot.agent)
     )
-      fail("local vault owner changed and no longer matches the connected wallet");
-    return this.current;
+      fail("engine identity changed, reconnect the app");
+    if (this.current?.owner && this.current.owner !== snapshot.owner)
+      fail("vault owner changed, reconnect the app");
+    if (this.owner && (requireOwner || snapshot.owner !== null))
+      equalAddress(snapshot.owner, this.owner, "vault owner");
+    if (this.current && Boolean(this.current.reserve) !== Boolean(snapshot.reserve))
+      fail("engine funding profile changed");
+    if (
+      this.current?.reserve?.execution &&
+      ["execution", "reserve", "usdc", "btc", "maker"].some(
+        (key) => this.current.reserve[key] !== snapshot.reserve[key],
+      )
+    )
+      fail("reserve contract identity changed");
+    this.current = snapshot;
+    return snapshot;
+  }
+
+  async state() {
+    return this.#accept(await this.#request("/state"));
   }
 
   async connect() {
     const wallet = this.#requireWallet();
     const accounts = await wallet.request({ method: "eth_requestAccounts" });
     if (!Array.isArray(accounts) || !accounts[0]) fail("wallet connection returned no account");
-    this.owner = address(accounts[0], "wallet account");
+    const selected = address(accounts[0], "wallet account");
     await this.#requireChain(1);
-    await this.state();
+    const state = await this.state();
+    if (state.owner) equalAddress(state.owner, selected, "vault owner");
+    this.owner = selected;
     return this.owner;
   }
 
@@ -313,10 +411,12 @@ export class Runtime {
       fail("wallet returned an invalid signature");
     if ((await this.#walletOwner()) !== this.owner) fail("wallet account changed while signing");
     await this.#requireChain(chainId);
-    const result = validateState(
+    const result = this.#accept(
       await this.#request("/mandates", { method: "POST", body: { typedData, signature } }),
+      true,
     );
-    this.current = result;
+    if (result.nonce !== Number(typedData.message.nonce) + 1 || result.enabled !== (action === "Grant"))
+      fail("mandate response does not match signed permission");
     return result;
   }
 
@@ -325,13 +425,14 @@ export class Runtime {
     await this.state();
     this.#assertConnectedOwner();
     equalAddress(await this.#walletOwner(), this.owner, "selected wallet");
-    this.current = validateState(
+    await this.#requireChain(1);
+    return this.#accept(
       await this.#request("/actions", {
         method: "POST",
         body: { type, nonce: this.current.nonce, actionNonce: this.current.actionNonce },
       }),
+      true,
     );
-    return this.current;
   }
 
   async schedule(automatic, intervalSeconds) {
@@ -340,19 +441,27 @@ export class Runtime {
     await this.state();
     this.#assertConnectedOwner();
     equalAddress(await this.#walletOwner(), this.owner, "selected wallet");
-    this.current = validateState(
+    await this.#requireChain(1);
+    return this.#accept(
       await this.#request("/agent", {
         method: "POST",
         body: { automatic, intervalSeconds, nonce: this.current.nonce },
       }),
+      true,
     );
-    return this.current;
   }
 
   async receipt(id) {
     integer(id, "receipt id", 1);
     const receipt = await this.#request(`/receipts/${id}`);
     validateEvent(receipt);
+    const entry = this.current?.events.find((event) => event.id === id);
+    if (
+      receipt.id !== id ||
+      !entry ||
+      ["txHash", "preRoot", "postRoot"].some((field) => receipt[field] !== entry[field])
+    )
+      fail("receipt does not match the selected trade");
     return receipt;
   }
 }
