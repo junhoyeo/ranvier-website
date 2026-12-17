@@ -1376,3 +1376,34 @@ body {
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
+
+.native-reserve,
+.native-funds {
+  flex-wrap: wrap;
+}
+.native-reserve > div:first-of-type {
+  flex: 1 1 200px;
+}
+.native-funds {
+  display: flex;
+  gap: 8px;
+}
+.native-funds .button {
+  padding: 10px 14px;
+  font-size: 13px;
+}
+@media (max-width: 620px) {
+  .native-funds {
+    flex: 1 1 100%;
+  }
+  .native-funds .button {
+    flex: 1 1 40%;
+    white-space: normal;
+  }
+  .wallet-profiles {
+    flex-wrap: wrap;
+  }
+  .wallet-profiles button {
+    flex: 1 1 100px;
+  }
+}

@@ -10,6 +10,9 @@
     "check:gateway": "node --test tools/check-gateway.cjs",
     "check:app": "node tools/check-autopilot.cjs",
     "check:wallet": "node tools/check-wallet.cjs",
+    "check:native": "node tools/check-native-market.cjs",
+    "check:native:escrow": "node tools/check-native-escrow.cjs",
+    "check:native:wallet": "node tools/check-native-wallet.cjs",
     "check:funded": "node tools/check-funded-wallet.cjs",
     "check:receipt": "node tools/check-saved-receipt.cjs"
   },

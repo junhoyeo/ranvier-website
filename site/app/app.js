@@ -457,6 +457,15 @@ function setupWalletProfiles() {
         "로컬 Anvil 네트워크에서 테스트 토큰을 입금하고 거래한 뒤 출금하세요.",
       ),
     },
+    {
+      endpoint: "http://127.0.0.1:29817",
+      native: true,
+      guide: "native-market-v1",
+      label: L(
+        "Trade in the shared Native Market with daily limits and test-asset custody.",
+        "일일 한도와 테스트 자산 보관이 적용된 공유 Native Market에서 거래합니다.",
+      ),
+    },
   ];
   const buttons = Array.from(form.querySelectorAll(".wallet-profiles button"));
   const display = () => {
@@ -474,6 +483,7 @@ function setupWalletProfiles() {
   buttons.forEach((item, index) => {
     item.onclick = () => {
       if (busy) return;
+      if (profiles[index].native) return location.replace("/app/?wallet&native");
       input.value = profiles[index].endpoint;
       display();
     };
@@ -501,6 +511,7 @@ function walletDialog() {
           ? `<div class="wallet-profiles" role="group" aria-label="${L("Local vault type", "로컬 금고 종류")}">
         <button type="button">${icon("agent")}${L("Test balance", "테스트 잔액")}</button>
         <button type="button">${icon("vault")}${L("Token deposit", "토큰 입금")}</button>
+        <button type="button">${icon("swap")}${L("Native Market", "Native Market")}</button>
       </div><p id="profile-detail" aria-live="polite"></p>`
           : ""
       }

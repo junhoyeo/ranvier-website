@@ -157,7 +157,7 @@ async function requireChain(provider) {
 }
 
 /** Sign a short-lived, origin-bound EIP-712 challenge and return an authenticated Runtime. */
-export async function signIn(base) {
+export async function signIn(base, options = {}) {
   const audience = baseOrigin(base);
   const provider = wallet();
   const owner = await selected(provider, "eth_requestAccounts");
@@ -185,7 +185,8 @@ export async function signIn(base) {
     fail("login response is invalid");
   const expiresAt = integer(login.expiresAt, "session expiry");
   if (expiresAt <= now() || expiresAt - now() > 3600) fail("session lifetime is invalid");
-  const runtime = new Runtime(audience, "", login.token, expiresAt);
+  const RuntimeClass = options.RuntimeClass || Runtime;
+  const runtime = new RuntimeClass(audience, "", login.token, expiresAt);
   runtime.owner = owner;
   await runtime.state();
   return runtime;
