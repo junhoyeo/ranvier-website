@@ -217,20 +217,16 @@ function draw() {
   proofPanel.hidden = !local || !fill;
   if (local && fill) {
     const proof = fill.proof;
-    const complete = proof.settlement?.status === "settled-local";
+    const delivery = proofStatus(proof);
     const title =
       proof.kind === "execution"
         ? L("Move execution proof", "Move 실행 증명")
         : L("Policy proof", "정책 증명");
     const queue = s.proofQueue;
     const pending = queue?.unfinished ? L(`${queue.unfinished} pending`, `${queue.unfinished}건 대기`) : "";
-    proofPanel.innerHTML = `<span>${icon("receipt")}<span class="proof-caption">${title} #${fill.id}${pending ? `<small>${pending}</small>` : ""}</span></span><b>${escape(proofStatus(proof))}</b>`;
+    proofPanel.innerHTML = `<span>${icon("receipt")}<span class="proof-caption">${title} #${fill.id}${pending ? `<small>${pending}</small>` : ""}</span></span><b>${escape(delivery.label)}</b>`;
     proofPanel.dataset.action = "receipt:" + fill.id;
-    proofPanel.dataset.result = complete
-      ? "settled"
-      : proof.status === "failed" || proof.settlement?.status === "check-local-chain"
-        ? "error"
-        : "pending";
+    proofPanel.dataset.result = delivery.result;
   }
   const events = s.events.slice(0, 3);
   $("sample").innerHTML = icon("receipt") + L("Explore a proven swap", "증명된 스왑 살펴보기") + " ↗";
@@ -663,6 +659,25 @@ async function run(type) {
   else complete(demo.run(type));
 }
 function proofStatus(proof) {
+  if (proof.privateFinality)
+    return {
+      label: L("Private checkpoint", "비공개 체인 확정") + " #" + proof.privateFinality.number,
+      result: "settled",
+    };
+  if (proof.privateSettlement)
+    return { label: L("Settled on private Subtensor", "비공개 Subtensor 정산"), result: "settled" };
+  if (proof.privateDelivery?.status === "needs-review")
+    return {
+      label:
+        proof.privateDelivery.stage === "settlement"
+          ? L("Settlement needs review", "정산 검토 필요")
+          : L("Registration needs review", "등록 검토 필요"),
+      result: "error",
+    };
+  if (proof.privateReceipt)
+    return { label: L("Registered on private Subtensor", "비공개 Subtensor 등록"), result: "pending" };
+  if (proof.privateDelivery?.status === "pending-private")
+    return { label: L("Registering proof", "증명 등록 중"), result: "pending" };
   const states = {
     queued: L("Queued", "대기 중"),
     proving: L("Proving", "증명 생성 중"),
@@ -678,12 +693,34 @@ function proofStatus(proof) {
     Number.isSafeInteger(proof.lastUpdate)
   ) {
     if (Date.now() / 1000 - proof.lastUpdate > 90)
-      return L("No recent worker update", "증명 작업 상태 확인 필요");
+      return { label: L("No recent worker update", "증명 작업 상태 확인 필요"), result: "error" };
     const elapsed = proof.elapsedSeconds;
-    return states.proving + " · " + Math.floor(elapsed / 60) + "m " + (elapsed % 60) + "s";
+    return {
+      label: states.proving + " · " + Math.floor(elapsed / 60) + "m " + (elapsed % 60) + "s",
+      result: "pending",
+    };
   }
-  return states[proof.settlement?.status || proof.status] || L("Unknown", "알 수 없음");
+  const status = states[proof.settlement?.status || proof.status] || L("Unknown", "알 수 없음");
+  return {
+    label: status,
+    result:
+      proof.status === "failed" || proof.settlement?.status === "check-local-chain"
+        ? "error"
+        : proof.settlement?.status === "settled-local"
+          ? "settled"
+          : "pending",
+  };
 }
+function receiptReferences(proof) {
+  const refs = [
+    [L("Registration", "등록"), proof.privateReceipt?.txHash],
+    [L("Settlement", "정산"), proof.privateSettlement?.txHash],
+    [L("Private checkpoint", "비공개 체크포인트"), proof.privateFinality?.checkpoint],
+  ].filter(([, hash]) => hash);
+  if (!refs.length) return "";
+  return `<details class="receipt-references"><summary>${L("Transaction IDs", "거래 식별자")}</summary>${refs.map(([title, hash]) => `<div class="receipt-reference"><span>${title}</span><code>${escape(hash)}</code></div>`).join("")}</details>`;
+}
+
 function proofRows(e) {
   const results = [];
   const proofs = Object.values(e.proofs || { current: e.proof });
@@ -694,16 +731,21 @@ function proofRows(e) {
         ? L("SP1 · Move execution", "SP1 · Move 실행")
         : L("SP1 · Policy", "SP1 · 정책");
     if (proof.kind === "policy" && proof.status === "queued" && e.proofs?.execution) continue;
-    results.push([title, proofStatus(proof)]);
+    results.push([title, proofStatus(proof).label]);
     if (proof.privateReceipt)
       results.push([
         L("Private Subtensor receipt", "비공개 Subtensor 기록"),
-        "#" + proof.privateReceipt.block + " · " + short(proof.privateReceipt.txHash),
+        `block ${proof.privateReceipt.block} · ${short(proof.privateReceipt.txHash)}`,
       ]);
     if (proof.privateSettlement)
       results.push([
         L("Private ledger settlement", "비공개 원장 정산"),
-        "#" + proof.privateSettlement.block + " · " + short(proof.privateSettlement.txHash),
+        `block ${proof.privateSettlement.block} · ${short(proof.privateSettlement.txHash)}`,
+      ]);
+    if (proof.privateFinality)
+      results.push([
+        L("Private development checkpoint", "비공개 개발 체크포인트"),
+        `#${proof.privateFinality.number} · ${short(proof.privateFinality.checkpoint)}`,
       ]);
     if (proof.settlement?.txHash)
       results.push([L("Settlement transaction", "정산 거래"), short(proof.settlement.txHash)]);
@@ -747,7 +789,7 @@ async function receipt(id) {
  ${
    local
      ? `<details><summary>${L("View transaction evidence", "거래 증거 보기")}</summary><pre>${escape(JSON.stringify(e, null, 2))}</pre></details>
- ${e.type === "swap" && e.ok ? `<p class="proof-note">${e.proof.kind === "execution" ? L("The execution proof replays this signed swap from the engine’s saved Move state.", "실행 증명은 저장된 Move 상태에서 서명된 거래를 다시 실행해요.") : L("The policy proof checks your limits and the change in vault balances.", "정책 증명은 위임 한도와 금고 잔액 변동을 확인해요.")} ${L("Settlement uses test assets on a private Anvil chain.", "정산은 비공개 Anvil 체인에서 테스트 자산으로 진행됩니다.")}</p>` : ""}
+ ${e.type === "swap" && e.ok ? `<p class="proof-note">${e.proof.kind === "execution" ? L("The execution proof replays this signed swap from the engine’s saved Move state.", "실행 증명은 저장된 Move 상태에서 서명된 거래를 다시 실행해요.") : L("The policy proof checks your limits and the change in vault balances.", "정책 증명은 위임 한도와 금고 잔액 변동을 확인해요.")} ${e.proof.privateFinality ? L("The private test chain finalized both transactions.", "비공개 테스트 체인에서 등록과 정산이 모두 확정됐습니다.") : e.proof.privateSettlement ? L("Waiting for a private chain checkpoint.", "비공개 체인 체크포인트를 기다리고 있어요.") : e.proof.privateReceipt ? L("This receipt is registered on private Subtensor.", "비공개 Subtensor에 등록된 영수증입니다.") : L("Settlement uses test assets on a private chain.", "정산에는 비공개 체인의 테스트 자산을 사용합니다.")}</p>${receiptReferences(e.proof)}` : ""}
  <div class="sheet-actions">${button("download", L("Download receipt", "영수증 받기"), "primary")}${button("receipt:" + id, L("Refresh status", "상태 새로고침"))}</div>`
      : `<div class="sheet-actions">${button("verify:" + id, L("Verify receipt locally", "영수증 로컬 검증"), "primary")}</div><div role="status" id="verified"></div>`
  }`,
@@ -989,7 +1031,16 @@ function listen() {
     draw();
   };
   window.ethereum?.on?.("accountsChanged", resetWallet);
-  window.ethereum?.on?.("chainChanged", resetWallet);
+  window.ethereum?.on?.("chainChanged", (chain) => {
+    // Signing and funding use different chains. Retain only the same owner’s
+    // test reserve session; every action rechecks the selected account and chain.
+    if (state()?.reserve && /^0x(?:0*1|0*7a69)$/i.test(chain)) {
+      draft = reviewedQuote = null;
+      if (!busy && !$("sheet").querySelector('[data-action^="reserveTx:"]')) close();
+      return;
+    }
+    resetWallet();
+  });
   // A slow gateway must not allow overlapping polls to overwrite a newer trade.
   async function poll() {
     if (!busy && !document.hidden && !$("dialog").open) await refresh();

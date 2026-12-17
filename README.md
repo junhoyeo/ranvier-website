@@ -42,6 +42,10 @@ For the multi-owner test, run a disposable gateway with `--wallet-origin https:/
 
 To exercise the **public site** with an isolated local test gateway, configure that gateway's `--wallet-origin https://ranvier-network.vercel.app` and run `RANVIER_TEST_PUBLIC_SITE=1 RANVIER_TEST_WALLET_API=http://127.0.0.1:39716 npm run check:wallet`. Chrome loads the real production page without intercepting requests and grants local-network access only for that origin. Use a fresh data directory, port 39716 and two disposable wallet slots. No hosted transaction service is involved.
 
+For two independently funded vaults, start a fresh core `stack.py` with `--wallet-origin https://ranvier.test --reserve --api-port 39731 --rpc-port 39732`, then run `RANVIER_TEST_WALLET_API=http://127.0.0.1:39731 RANVIER_TEST_ANVIL=http://127.0.0.1:39732 npm run check:funded`. The browser exercises per-wallet contract deployment, exact approvals, funding, a rejected order, freeze and withdrawal. Selecting Anvil preserves the same owner's reserve session. Changing accounts requires a new login.
+
+When connected to the optional [private settlement workers](https://github.com/junhoyeo/ranvier/tree/feat/ranvier-autopilot/tools/autopilot#run-the-wallet-gateway-with-private-settlement), an execution receipt distinguishes the registry transaction, the market settlement and a verified private GRANDPA checkpoint. **Transaction IDs** exposes the full identifiers. Only the engine's offline verifier can establish the private checkpoint; the browser button checks the SP1 proof.
+
 ### Protected wallet preview
 
 For a hosted private test with no visitor-side API setup, use the [core launcher](https://github.com/junhoyeo/ranvier/blob/feat/ranvier-autopilot/tools/autopilot/deploy/PREVIEW.md). The build-time `RANVIER_WALLET_RELAY=1` and `RANVIER_WALLET_API` modes are exclusive. The preview function only serves its own deployment origin and wallet routes. Supply `RANVIER_RELAY_KEY` and `RANVIER_RELAY_UPSTREAM` only as deployment-specific runtime variables. Never set them in the static build. Production requests cannot use this gateway.

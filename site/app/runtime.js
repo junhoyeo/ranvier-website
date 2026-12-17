@@ -96,6 +96,12 @@ function validateEvent(event) {
   }
   if (!isObject(event.proof) || typeof event.proof.status !== "string") fail("event.proof is invalid");
   if (event.proofs !== undefined && !isObject(event.proofs)) fail("invalid proof collection");
+  if (event.type === "swap" && event.ok) {
+    const primary = event.proofs?.execution || event.proofs?.policy;
+    if (!primary) fail("missing swap proof status");
+    // Render the same proof object that is checked below.
+    event.proof = primary;
+  }
   for (const [kind, proof] of Object.entries(event.proofs || {})) {
     if (
       !["policy", "execution"].includes(kind) ||
@@ -103,6 +109,20 @@ function validateEvent(event) {
       !["queued", "proving", "recording", "proven", "failed"].includes(proof.status)
     )
       fail("unknown proof state");
+    if (
+      (proof.privateDelivery || proof.privateSettlement || proof.privateReceipt || proof.privateFinality) &&
+      proof.status !== "proven"
+    )
+      fail("unproven private receipt");
+    if (proof.privateDelivery !== undefined) {
+      const delivery = proof.privateDelivery;
+      if (
+        !isObject(delivery) ||
+        !["pending-private", "needs-review"].includes(delivery.status) ||
+        !["registration", "settlement"].includes(delivery.stage)
+      )
+        fail("invalid private delivery status");
+    }
     if (proof.status === "proven" || proof.status === "recording") {
       bytes32(proof.programKey, "program key");
       const publicValues = proof.publicValues;
@@ -139,6 +159,8 @@ function validateEvent(event) {
         if (
           !proof.privateReceipt ||
           market.chainId !== 42 ||
+          market.runtime !== 498 ||
+          market.block <= proof.privateReceipt.block ||
           market.status !== "settled-private" ||
           market.kind !== kind ||
           market.transaction !== event.txHash ||
@@ -155,6 +177,26 @@ function validateEvent(event) {
           market.balances.btc + market.makerBalances?.btc !== 36_000_000
         )
           fail("private asset supply mismatch");
+      }
+      if (proof.privateFinality !== undefined) {
+        const finality = proof.privateFinality;
+        if (
+          !proof.privateReceipt ||
+          !proof.privateSettlement ||
+          !isObject(finality) ||
+          finality.status !== "finalized-private" ||
+          finality.kind !== kind ||
+          finality.transaction !== event.txHash ||
+          finality.statementSha256 !== proof.privateReceipt.statementSha256 ||
+          finality.registryTxHash !== proof.privateReceipt.txHash ||
+          finality.marketTxHash !== proof.privateSettlement.txHash ||
+          finality.number < proof.privateSettlement.block
+        )
+          fail("private finality does not match the registered settlement");
+        bytes32(finality.checkpoint, "private checkpoint");
+        integer(finality.number, "private checkpoint height", 1);
+        bytes32(finality.registryBlockHash, "private registry block hash");
+        bytes32(finality.marketBlockHash, "private market block hash");
       }
       if (proof.settlement?.status === "settled-local") {
         if (proof.settlement.chainId !== 31337) fail("unexpected settlement network");
