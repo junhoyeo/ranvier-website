@@ -34,12 +34,14 @@ async function main() {
   )("ethers");
   const provider = new JsonRpcProvider(anvil);
   assert.equal((await provider.getNetwork()).chainId, 31337n, "Expected Anvil chain 31337");
-  const server = createSiteServer({ live: false });
-  await new Promise((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", resolve);
-  });
-  const siteOrigin = "https://ranvier.test";
+  const publicSite = process.env.RANVIER_TEST_PUBLIC_SITE === "1";
+  const server = publicSite ? null : createSiteServer({ live: false });
+  if (server)
+    await new Promise((resolve, reject) => {
+      server.once("error", reject);
+      server.listen(0, "127.0.0.1", resolve);
+    });
+  const siteOrigin = publicSite ? "https://ranvier-network.vercel.app" : "https://ranvier.test";
   const browser = await chromium.launch({ channel: "chrome" });
   const errors = [];
 
@@ -56,13 +58,14 @@ async function main() {
     const signed = [];
     const page = await browser.newPage({ viewport: { width, height: 900 }, reducedMotion: "reduce" });
     await page.context().grantPermissions(["local-network-access"], { origin: siteOrigin });
-    await page.route(siteOrigin + "/**", async (route) => {
-      const url = new URL(route.request().url());
-      const response = await page.request.get(
-        "http://127.0.0.1:" + server.address().port + url.pathname + url.search,
-      );
-      await route.fulfill({ response });
-    });
+    if (!publicSite)
+      await page.route(siteOrigin + "/**", async (route) => {
+        const url = new URL(route.request().url());
+        const response = await page.request.get(
+          "http://127.0.0.1:" + server.address().port + url.pathname + url.search,
+        );
+        await route.fulfill({ response });
+      });
     page.on("pageerror", (error) => errors.push(error.message));
     await page.exposeFunction("fundedWalletRpc", async (method, params, chain) => {
       if (["eth_accounts", "eth_requestAccounts"].includes(method)) return [wallet.address];
@@ -220,7 +223,7 @@ async function main() {
     );
   } finally {
     await browser.close();
-    server.close();
+    server?.close();
     provider.destroy();
   }
 }
