@@ -96,3 +96,60 @@ export function sampleReceipt(trade, kind) {
   });
   return receipt;
 }
+
+// A real scheduled trade on the earlier, isolated test-token reserve.
+// Only the Move transition is proved by SP1. The exit report is a pinned observation.
+export async function fundedExample() {
+  const [trade, report] = await Promise.all([
+    loadArchive(
+      "/app/funded-execution.json",
+      "0d08494686fa1f47ba337fc46cd69eefd5f04165aeca5d0ebc4b7bee0b0ec723",
+    ),
+    loadArchive(
+      "/app/funded-lifecycle.json",
+      "5b2f3bd08667f8efcdf8ca22bbf0cae26abacc777270977a0c58d149d24db659",
+    ),
+  ]);
+  const { event, settlement } = trade;
+  const { lifecycle: legs, supply, journal } = report;
+  const { ownerExit, makerExit, ownerFunding, makerFunding } = legs;
+  const [grant, denial, fill] = journal.records;
+  if (
+    trade.kind !== "execution" ||
+    !event.automatic ||
+    !event.ok ||
+    report.profile !== "anvil-fixed-supply-test-reserve" ||
+    report.chainId !== 31337 ||
+    report.owner !== event.before.owner ||
+    report.owner !== journal.owner ||
+    journal.vault !== event.before.vault ||
+    journal.head !== event.postRoot ||
+    grant.type !== "grant" ||
+    denial.code !== "E_TRADE_CAP" ||
+    denial.amount <= event.before.cap * 1e6 ||
+    fill.txHash !== event.txHash ||
+    fill.amount !== event.amount ||
+    fill.output !== event.output ||
+    report.proof.transaction !== event.txHash ||
+    report.proof.programKey !== trade.programKey ||
+    settlement.status !== "settled-local" ||
+    settlement.chainId !== report.chainId ||
+    settlement.market !== report.execution.address ||
+    settlement.txHash !== report.execution.settlement.transaction ||
+    Math.max(ownerFunding.block, makerFunding.block) >= report.execution.settlement.block ||
+    Math.min(ownerExit.block, makerExit.block) <= report.execution.settlement.block ||
+    ownerFunding.usdc !== event.before.usdc ||
+    ownerFunding.btc !== event.before.btc ||
+    makerFunding.btc + ownerFunding.btc !== supply.btc ||
+    ownerFunding.usdc !== supply.usdc ||
+    ["usdc", "btc"].some(
+      (k) =>
+        supply.reserve[k] !== 0 ||
+        ownerExit[k] !== event.after[k] ||
+        ownerExit[k] !== settlement.balances[k] ||
+        ownerExit[k] + makerExit[k] !== supply[k],
+    )
+  )
+    throw Error("The wallet trial differs from the recorded execution.");
+  return { trade, report };
+}

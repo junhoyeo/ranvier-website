@@ -154,6 +154,18 @@ async function run() {
       await page.locator("dialog a[download]").first().getAttribute("href"),
       "/app/verified-execution.json",
     );
+    await click('[data-action="fundedSample"]');
+    await wait("dialog", "From deposit to withdrawal");
+    await wait(".funded-steps", "500 tUSDC · E_TRADE_CAP");
+    await wait(".funded-steps", "19,900 tUSDC · 0.06124937 tBTC");
+    await click(".market-details summary");
+    await wait(".market-details", "100 tUSDC · 0.29875063 tBTC");
+    await wait(".market-details", "0 tUSDC · 0 tBTC");
+    await click(".verify-device button");
+    await wait(".verify-device[data-status=verified]", "Move execution proof verified");
+    assert.equal(await page.locator(".verify-reserve").count(), 0);
+    await click('[data-action="executionSample"]');
+    await wait("dialog", "A proven Move swap");
     await click('[data-action="import"]');
     const choose = async (data) =>
       page.locator("#saved-receipt").setInputFiles({

@@ -1349,3 +1349,30 @@ body {
     width: 26px;
   }
 }
+
+.funded-steps {
+  list-style: none;
+  margin: 18px 0;
+  padding: 0;
+  display: grid;
+  gap: 14px;
+}
+.funded-steps li {
+  display: flex;
+  gap: 13px;
+  align-items: center;
+}
+.funded-steps img {
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+}
+.funded-steps strong {
+  font-weight: 550;
+}
+.funded-steps span {
+  display: block;
+  color: #bbb5b2;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}

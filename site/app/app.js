@@ -4,7 +4,7 @@ import { Runtime, importReceipt, validateChainEvidence } from "./runtime.js";
 import { signIn } from "./sign-in.js";
 import { readRecovery, sendReserveTransaction, verifyReserveSettlement } from "./reserve.js";
 import "./art.js";
-import { example, executionExample, sampleReceipt } from "./sample.js";
+import { example, executionExample, fundedExample, sampleReceipt } from "./sample.js";
 
 const $ = (id) => document.getElementById(id);
 const demo = createVault();
@@ -849,7 +849,7 @@ function proofStatus(proof) {
           : "pending",
   };
 }
-function receiptReferences(proof) {
+function receiptReferences(proof, extra = []) {
   const refs = [
     [L("Move transaction", "Move 거래"), proof.event?.txHash],
     [L("Anvil settlement", "Anvil 정산"), proof.settlement?.txHash],
@@ -860,6 +860,7 @@ function receiptReferences(proof) {
     [L("Registration", "등록"), proof.privateReceipt?.txHash],
     [L("Settlement", "정산"), proof.privateSettlement?.txHash],
     [L("Private checkpoint", "비공개 체크포인트"), proof.privateFinality?.checkpoint],
+    ...extra,
     [L("Verification key", "검증 키"), proof.event && proof.programKey],
   ].filter(([, hash]) => hash);
   if (!refs.length) return "";
@@ -976,7 +977,7 @@ function importDialog() {
       const proof = data.proof;
       show(
         proof.kind === "execution" ? L("Move execution", "Move 실행") : L("Spending policy", "지출 정책"),
-        `<div class="swap-result"><span>${icon("coin")}${fmt(data.amount / 1e6)} tUSDC</span>${icon("swap")}<span>${icon("btc")}${fmt(data.output / 1e8)} tBTC</span></div>
+        `${swapAmounts(data)}
          <div class="receipt-reference"><span>${L("Move transaction", "Move 거래")}</span><code>${escape(data.txHash)}</code></div>
          ${bundle ? `<p class="proof-note">${L("Includes both private Subtensor transactions and the checkpoint evidence.", "비공개 Subtensor의 두 거래와 체크포인트 증거를 포함합니다.")}</p>` : ""}
          <div class="sheet-actions">${button("import", L("Choose another file", "다른 파일 선택"))}</div>`,
@@ -1162,14 +1163,69 @@ function marketRows(proof) {
   ];
 }
 
+function swapAmounts(event) {
+  return `<div class="swap-result"><span>${icon("coin")}${fmt(event.amount / 1e6)} tUSDC</span>${icon("swap")}<span>${icon("btc")}${fmt(event.output / 1e8)} tBTC</span></div>`;
+}
+
+async function fundedSample() {
+  const { trade, report } = await fundedExample();
+  const { event } = trade;
+  const { ownerFunding, makerFunding, ownerExit, makerExit } = report.lifecycle;
+  const [grant, denial] = report.journal.records;
+  const pair = (leg) => fmt(leg.usdc / 1e6) + " tUSDC · " + fmt(leg.btc / 1e8) + " tBTC";
+  const steps = [
+    ["wallet", L("Owner deposited", "소유자 입금"), pair(ownerFunding)],
+    [
+      "shield",
+      L("Over the limit · blocked", "한도 초과 · 차단"),
+      fmt(denial.amount / 1e6) + " tUSDC · " + denial.code,
+    ],
+    [
+      "agent",
+      L("Agent bought after sign-out", "로그아웃 후 자동 매수"),
+      fmt(event.output / 1e8) + " tBTC · Anvil #" + report.execution.settlement.block,
+    ],
+    ["vault", L("Owner withdrew", "소유자 출금"), pair(ownerExit)],
+  ];
+  const references = [
+    [L("Grant", "위임"), grant.txHash],
+    [L("Blocked order", "차단된 주문"), denial.txHash],
+    [L("Owner deposit", "소유자 입금"), ownerFunding.transaction],
+    [L("Maker deposit", "마켓메이커 입금"), makerFunding.transaction],
+    [L("Owner withdrawal", "소유자 출금"), ownerExit.transaction],
+    [L("Maker withdrawal", "마켓메이커 출금"), makerExit.transaction],
+  ];
+  show(
+    L("From deposit to withdrawal", "입금부터 출금까지"),
+    `<p>${L("The owner set a 100 tUSDC cap, started the agent and signed out. Here’s what happened.", "거래 한도를 100 tUSDC로 정하고 자동 운용을 시작한 뒤 로그아웃한 지갑의 기록입니다.")}</p>
+     ${swapAmounts(event)}
+     <ol class="funded-steps">${steps.map(([art, title, detail]) => `<li>${icon(art)}<div><strong>${title}</strong><span>${escape(detail)}</span></div></li>`).join("")}</ol>
+     <details class="market-details"><summary>${L("Where the tokens went", "토큰 분배 내역")}</summary><dl>${rows(
+       [
+         [L("Maker deposit", "마켓메이커 입금"), fmt(makerFunding.btc / 1e8) + " tBTC"],
+         [L("Owner withdrawal", "소유자 출금"), pair(ownerExit)],
+         [L("Maker withdrawal", "마켓메이커 출금"), pair(makerExit)],
+         [L("In reserve", "금고 잔액"), pair(report.supply.reserve)],
+       ],
+     )}</dl></details>
+     ${receiptReferences(trade, references)}
+     <p class="proof-note">${L("SP1 verifies the signed swap. Deposits and withdrawals are recorded on a local Anvil test chain.", "SP1은 서명된 스왑을 검증합니다. 입출금 내역은 로컬 Anvil 테스트 체인의 기록입니다.")}</p>
+     <div class="sheet-actions">
+       <a class="button primary" href="/app/funded-execution.json" download="ranvier-agent-proof.json">${L("Swap proof", "스왑 증명")} ↓</a>
+       <a class="button secondary" href="/app/funded-lifecycle.json" download="ranvier-vault-history.json">${L("Vault history", "금고 기록")} ↓</a>
+     </div>
+     <button type="button" class="text-button sample" data-action="executionSample">${icon("receipt")}${L("See a private Subtensor settlement", "비공개 Subtensor 정산 보기")} →</button>`,
+    L("Agent trade · Test assets", "자동 매수 · 테스트 자산"),
+  );
+  addVerifier(trade, "execution");
+}
+
 async function archivedReceipt(kind) {
   const full = kind === "execution";
   const trade = full ? await executionExample() : await example();
   const { event, privateReceipt: record, privateSettlement: market, privateFinality: finality } = trade;
   const pair = full ? "verified-execution" : "verified-swap";
-  const amount = fmt(event.amount / 1e6) + " tUSDC";
-  const output = fmt(event.output / 1e8) + " tBTC";
-  const transfer = `<div class="swap-result"><span>${icon("coin")}${amount}</span>${icon("swap")}<span>${icon("btc")}${output}</span></div>`;
+  const transfer = swapAmounts(event);
   const details = [
     [L("Minimum received", "최소 수령량"), "0.00124375 tBTC"],
     [L("Remaining budget", "남은 예산"), fmt(event.after.budget - event.after.used) + " tUSDC"],
@@ -1195,6 +1251,7 @@ async function archivedReceipt(kind) {
       <a class="button secondary" href="/app/private-${kind}.json" download="ranvier-${kind}-chain.json">${L("Chain record", "체인 기록")} ↓</a>
     </div>
     <button type="button" class="text-button sample" data-action="${full ? "policySample" : "executionSample"}">${icon("receipt")}${full ? L("See the policy proof", "정책 증명 보기") : L("Verify a full Move execution", "Move 실행 증명 확인")} →</button>
+    <button type="button" class="text-button sample" data-action="fundedSample">${icon("vault")}${L("Follow a wallet-funded trade", "입금부터 거래와 출금까지")} →</button>
     ${button("import", L("Verify a saved receipt", "저장한 영수증 검증"))}`,
     "SP1 · Groth16 · " + L("Test assets", "테스트 자산"),
   );
@@ -1356,6 +1413,7 @@ document.addEventListener("click", (e) => {
       await refresh(true);
     },
     sample: executionSample,
+    fundedSample,
     import: importDialog,
     policySample: sample,
     executionSample,
@@ -1433,7 +1491,7 @@ function listen() {
 $("dialog").addEventListener("close", () => {
   recovery = null;
   reviewedQuote = null;
-  if (["#proof", "#execution", "#verify"].includes(location.hash))
+  if (["#proof", "#execution", "#verify", "#funded"].includes(location.hash))
     history.replaceState(null, "", location.pathname + location.search);
   const form = $("pair");
   if (form) form.elements.pairing.value = "";
@@ -1465,12 +1523,14 @@ draw();
 if (!local && query.has("recover")) recoverDialog();
 else if (!local && query.has("wallet")) walletDialog();
 else if (!local && (query.has("connect") || query.has("runtime"))) chooseMode();
+else if (!local && location.hash === "#funded") submit(fundedSample);
 else if (!local && location.hash === "#verify") importDialog();
 else if (!local && location.hash === "#proof") submit(sample);
 else if (!local && location.hash === "#execution") submit(executionSample);
 window.addEventListener("hashchange", () => {
   if (local || busy) return;
-  if (location.hash === "#verify") importDialog();
+  if (location.hash === "#funded") submit(fundedSample);
+  else if (location.hash === "#verify") importDialog();
   else if (location.hash === "#proof") submit(sample);
   else if (location.hash === "#execution") submit(executionSample);
   else if ($("sheet").querySelector("a[download]")) close();
