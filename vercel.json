@@ -4,6 +4,10 @@
   "installCommand": "npm ci",
   "buildCommand": "npm run build",
   "outputDirectory": "public",
+  "rewrites": [{ "source": "/api/v1/:route*", "destination": "/api/gateway?route=:route*" }],
+  "functions": {
+    "api/gateway.js": { "maxDuration": 60 }
+  },
   "redirects": [
     {
       "source": "/checkpoint1",

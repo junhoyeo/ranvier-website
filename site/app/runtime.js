@@ -188,6 +188,13 @@ function validateState(value) {
   if (value.used > value.budget) fail("state.used exceeds state.budget");
   if (typeof value.enabled !== "boolean" || typeof value.automatic !== "boolean")
     fail("state enabled/automatic flags are invalid");
+  if (value.proofQueue !== undefined) {
+    const queue = value.proofQueue;
+    if (!isObject(queue)) fail("missing proof queue");
+    const pending = integer(queue.unfinished, "pending proofs");
+    const limit = integer(queue.limit, "proof capacity", 1);
+    if (queue.saturated !== pending >= limit) fail("inconsistent proof capacity");
+  }
   const reserve = value.reserve;
   if (reserve != null) {
     if (
@@ -317,7 +324,7 @@ export class Runtime {
     try {
       response = await fetch(`${this.#api}${path}`, {
         redirect: "error",
-        credentials: "omit",
+        credentials: this.base === location.origin ? "same-origin" : "omit",
         cache: "no-store",
         referrerPolicy: "no-referrer",
         signal: AbortSignal.timeout(60000),

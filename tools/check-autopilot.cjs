@@ -50,6 +50,35 @@ async function run() {
     await wait("dialog", "Private Subtensor receipt");
     await wait("dialog", "#32");
     await wait("dialog", "#290");
+    await click(".verify-device button");
+    await wait(".verify-device", "Policy proof verified.", 30000);
+    const outcomes = await page.evaluate(async () => {
+      const trade = await (await fetch("/app/verified-swap.json")).json();
+      const verify = (receipt) =>
+        new Promise((done) => {
+          const worker = new Worker("/app/verify-worker.js", { type: "module" });
+          worker.onmessage = ({ data }) => {
+            worker.terminate();
+            done(data);
+          };
+          worker.onerror = () => {
+            worker.terminate();
+            done("error");
+          };
+          worker.postMessage({ receipt, kind: "policy" });
+        });
+      const altered = structuredClone(trade);
+      altered.event.output++;
+      const badProof = trade.proofBytes.slice(0, -2) + (trade.proofBytes.endsWith("00") ? "01" : "00");
+      const live = {
+        ...trade.event,
+        id: 2,
+        artifacts: trade.artifacts,
+        proofs: { policy: { ...trade, kind: "policy", status: "proven" } },
+      };
+      return [await verify(altered), await verify({ ...trade, proofBytes: badProof }), await verify(live)];
+    });
+    assert.deepEqual(outcomes, ["invalid", "invalid", "verified"]);
     assert.equal(
       await page.locator("dialog a[download]").last().getAttribute("href"),
       "/app/private-policy.json",

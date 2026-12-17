@@ -4,6 +4,7 @@ const { chromium } = require("playwright");
 const assert = require("node:assert/strict");
 const { createRequire } = require("node:module");
 const { resolve } = require("node:path");
+const { createPreviewFetcher, deploymentPattern } = require("./preview-request.cjs");
 
 async function main() {
   const { createSiteServer } = await import("./serve.mjs");
@@ -11,20 +12,41 @@ async function main() {
     resolve(process.env.RANVIER_CORE || "../ranvier", "examples/typed-actions/package.json"),
   )("ethers");
   const base = process.env.RANVIER_TEST_WALLET_API;
-  assert.match(base || "", /^http:\/\/127\.0\.0\.1:\d{1,5}$/);
-  const origin = "https://ranvier.test";
-  const server = createSiteServer({ live: false });
-  await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
+  const deployment = process.env.RANVIER_TEST_DEPLOYMENT;
+  if (deployment) assert.match(deployment, deploymentPattern);
+  else assert.match(base || "", /^http:\/\/127\.0\.0\.1:\d{1,5}$/);
+  const origin = deployment || "https://ranvier.test";
+  const server = deployment ? null : createSiteServer({ live: false });
+  const previewFetch = deployment ? createPreviewFetcher(deployment, 4) : null;
+  if (server) await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
   const browser = await chromium.launch({ channel: "chrome" });
   const errors = [];
   async function freshWallet(width) {
     const wallet = Wallet.createRandom();
     const page = await browser.newPage({ viewport: { width, height: 900 }, reducedMotion: "reduce" });
-    await page.context().grantPermissions(["local-network-access"], { origin });
+    if (deployment) {
+      page.on("request", (request) => {
+        const url = new URL(request.url());
+        if (url.pathname.startsWith("/api/v1/") && url.origin !== deployment)
+          errors.push("wallet API request escaped the deployed origin");
+      });
+    }
+    if (!deployment) await page.context().grantPermissions(["local-network-access"], { origin });
     await page.route(origin + "/**", async (route) => {
-      const path = new URL(route.request().url()).pathname;
-      const response = await page.request.get("http://127.0.0.1:" + server.address().port + path);
-      await route.fulfill({ response });
+      const url = new URL(route.request().url());
+      if (deployment) {
+        const request = route.request();
+        const response = await previewFetch({
+          path: url.pathname + url.search,
+          method: request.method(),
+          headers: await request.allHeaders(),
+          body: request.postDataBuffer(),
+        });
+        await route.fulfill({ status: response.status, headers: response.headers, body: response.body });
+      } else {
+        const response = await page.request.get("http://127.0.0.1:" + server.address().port + url.pathname);
+        await route.fulfill({ response });
+      }
     });
     const signed = [];
     page.on("pageerror", (error) => errors.push(error.message));
@@ -34,7 +56,7 @@ async function main() {
       assert.equal(data.message.owner, wallet.address.toLowerCase());
       if (name === "SignIn") {
         assert.equal(data.message.origin, origin);
-        assert.equal(data.message.audience, base);
+        assert.equal(data.message.audience, deployment || base);
       } else assert.equal(name, "Mandate");
       signed.push(name);
       return wallet.signTypedData(data.domain, { [name]: data.types[name] }, data.message);
@@ -58,8 +80,13 @@ async function main() {
     };
     const click = (selector) => page.locator(selector).first().click({ timeout: 10000 });
     const login = async () => {
-      await page.goto(origin + "/app/?wallet");
-      await page.locator("#wallet-login input").fill(base);
+      await page.goto(origin + "/app/?wallet", { timeout: deployment ? 90000 : 30000 });
+      if (deployment) {
+        const endpoint = page.locator('#wallet-login input[name="endpoint"]');
+        await endpoint.waitFor({ state: "attached" });
+        assert.equal(await endpoint.inputValue(), origin);
+        assert.equal(await page.locator('#wallet-login input[type="url"]').count(), 0);
+      } else await page.locator('#wallet-login input[name="endpoint"]').fill(base);
       await click("#wallet-login [type=submit]");
       await wait("#wallet", wallet.address.slice(0, 6).toLowerCase());
       assert(
@@ -111,6 +138,11 @@ async function main() {
     await a.wait("#live", "Budget spent");
     await a.wait("#feed", "Agent swap");
     await a.wait("#budget", "0 / 200");
+    await a.wait("#proof-panel", "3 pending");
+    await a.click("#proof-panel");
+    await a.wait("dialog", "Native receipt #2");
+    await a.wait("dialog", "0.00046226 tBTC");
+    await a.click(".close");
     assert.deepEqual(a.signed, ["SignIn", "Mandate", "SignIn"]);
     assert.deepEqual(b.signed, ["SignIn", "Mandate", "Mandate"]);
     assert(!/Agent swap|Swap executed/.test(await b.page.locator("#feed").innerText()));
@@ -120,7 +152,7 @@ async function main() {
     );
   } finally {
     await browser.close();
-    server.close();
+    server?.close();
   }
 }
 main().catch((error) => {

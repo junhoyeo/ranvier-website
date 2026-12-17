@@ -13,8 +13,10 @@ const isDev = ["localhost", "127.0.0.1"].includes(location.hostname);
 const runtimeURL = isDev ? query.get("runtime") : null;
 let local = runtimeURL !== null;
 const engineURL = "http://127.0.0.1:29813";
-const gateway =
+const gatewayMeta =
   document.querySelector('meta[name="ranvier-wallet-api"]')?.content || "http://127.0.0.1:29815";
+const gateway = gatewayMeta === "self" ? location.origin : gatewayMeta;
+const hostedWalletRelay = gatewayMeta === "self";
 let walletSession = false;
 let engine,
   last,
@@ -133,6 +135,7 @@ function draw() {
   const valid = s.enabled && s.expiresAt * 1000 > Date.now();
   const protectedNow = valid && last && !last.ok;
   const reserve = s.reserve;
+  const atCapacity = s.proofQueue?.saturated;
   const locked = reserve && funded && (reserve.stage !== "active" || reserve.pending);
   const status = reserve?.frozen
     ? L("Vault closed", "금고 종료")
@@ -197,7 +200,7 @@ function draw() {
   ]);
   $("mandate-actions").innerHTML =
     button("review", L("Review mandate", "위임 조건 보기")) +
-    (local && valid && (!locked || s.automatic) && (left || s.automatic)
+    (local && valid && ((!locked && !atCapacity && left) || s.automatic)
       ? button("agent", s.automatic ? L("Stop agent", "운용 중지") : L("Start agent", "자동 운용"), "primary")
       : "") +
     (s.enabled
@@ -205,7 +208,11 @@ function draw() {
       : button("edit", funded ? L("Renew", "다시 위임") : L("Set up", "설정"), "primary"));
   $("mandate-actions").hidden = Boolean(reserve?.frozen);
   drawReserve(s);
-  const fill = s.events.find((e) => e.type === "swap" && e.ok);
+  const fills = s.events.filter((e) => e.type === "swap" && e.ok);
+  const fill =
+    fills.find((e) => ["proving", "recording", "failed"].includes(e.proof?.status)) ||
+    fills.findLast((e) => e.proof?.status === "queued") ||
+    fills[0];
   const proofPanel = $("proof-panel");
   proofPanel.hidden = !local || !fill;
   if (local && fill) {
@@ -215,7 +222,9 @@ function draw() {
       proof.kind === "execution"
         ? L("Move execution proof", "Move 실행 증명")
         : L("Policy proof", "정책 증명");
-    proofPanel.innerHTML = `<span>${icon("receipt")}${title}</span><b>${escape(proofStatus(proof))}</b>`;
+    const queue = s.proofQueue;
+    const pending = queue?.unfinished ? L(`${queue.unfinished} pending`, `${queue.unfinished}건 대기`) : "";
+    proofPanel.innerHTML = `<span>${icon("receipt")}<span class="proof-caption">${title} #${fill.id}${pending ? `<small>${pending}</small>` : ""}</span></span><b>${escape(proofStatus(proof))}</b>`;
     proofPanel.dataset.action = "receipt:" + fill.id;
     proofPanel.dataset.result = complete
       ? "settled"
@@ -233,14 +242,26 @@ function draw() {
     (events.length
       ? `<button class="text-button" data-action="receipt:${events[0].id}">${L("Inspect latest", "최근 기록 검증")} ↗</button>`
       : "");
-  $("result").hidden = !last && !s.agentError;
+  const waiting = atCapacity && valid && left > 0;
+  $("result").hidden = !last && !s.agentError && !waiting;
   $("result").classList.toggle("blocked", Boolean(last && !last.ok));
-  if (s.agentError) $("result").textContent = s.agentError;
+  if (waiting)
+    $("result").textContent = L(
+      "The proof queue is full. You can trade again once a proof finishes.",
+      "대기 중인 증명이 한도에 도달했어요. 증명이 완료되면 다시 거래할 수 있어요.",
+    );
+  else if (s.agentError?.startsWith("Automatic trades paused: proof queue"))
+    $("result").textContent = L(
+      "A proof slot is available. Start the agent to resume swaps.",
+      "증명 대기열에 자리가 생겼어요. 자동 운용을 다시 시작할 수 있어요.",
+    );
+  else if (s.agentError) $("result").textContent = s.agentError;
   else if (last)
     $("result").innerHTML =
       `${eventIcon(last)}<div><h3>${label(last)}${!last.ok ? L(" · Balance unchanged", " · 잔액 변동 없음") : ""}</h3><p>${escape(summary(last))}</p></div><button class="text-button receipt-button" data-action="receipt:${last.id}">${L("Receipt", "영수증")} →</button>`;
   for (const b of document.querySelectorAll("#hero button,.dashboard button,#wallet,#reserve-panel button"))
     b.disabled = busy || unavailable;
+  if (waiting) $("run").disabled = true;
 }
 function drawReserve(s) {
   const panel = $("reserve-panel"),
@@ -340,15 +361,21 @@ async function reserveTx(action) {
 }
 
 function walletDialog() {
+  const endpoint = hostedWalletRelay
+    ? `<input type="hidden" name="endpoint" value="${escape(gateway)}">`
+    : `<label>${L("Wallet gateway", "지갑 게이트웨이")}<input type="url" name="endpoint" required spellcheck="false" value="${escape(gateway)}"></label>`;
+  const advanced = hostedWalletRelay
+    ? `<details class="advanced"><summary>${L("Advanced", "고급 설정")}</summary><p>${L("Use a pairing key only for an engine you operate.", "직접 운영하는 엔진에만 pairing key를 사용하세요.")}</p>${button("paired", L("Use a pairing key", "연결 키로 접속"))}</details>`
+    : button("paired", L("Use a pairing key", "연결 키로 접속"));
   show(
     L("Open your vault", "내 금고 열기"),
-    `<p>${L("Sign in with your Ethereum wallet to open your private Move vault. Trading starts only after you sign a separate mandate.", "이더리움 지갑으로 로그인해 비공개 Move 금고를 열어요. 별도로 위임에 서명해야 거래가 시작됩니다.")}</p>
-    <div class="network">${icon("wallet")} ${L("Test assets · No funds move at sign-in", "테스트 자산 · 로그인할 때 자산이 이동하지 않습니다")}</div>
+    `<p>${L("Sign in to open your Move vault. Trading starts only after you sign a separate mandate.", "지갑으로 로그인해 내 Move 금고를 열어 보세요. 거래는 별도로 위임에 서명해야 시작됩니다.")}</p>
+    <div class="network">${icon("wallet")} ${L("Private network · Test assets only", "비공개 네트워크 · 테스트 자산 전용")}</div>
     <form id="wallet-login" autocomplete="off">
-      <label>${L("Wallet gateway", "지갑 게이트웨이")}<input type="url" name="endpoint" required spellcheck="false" value="${escape(gateway)}"></label>
+      ${endpoint}
       <div role="status" aria-live="polite" id="login-status"></div>
       <button type="submit" class="button primary">${icon("wallet")}${L("Sign in with wallet", "지갑으로 로그인")}</button>
-      ${button("paired", L("Use a pairing key", "연결 키로 접속"))}
+      ${advanced}
     </form>`,
     "Ranvier · EIP-712",
   );
@@ -490,12 +517,7 @@ async function review(t, action) {
     [L("Per trade", "거래당 한도"), fmt(t.cap) + " tUSDC"],
     [L("Max slippage", "최대 슬리피지"), t.slippageBps / 100 + "%"],
     [L("Transfers", "외부 송금"), L("Disabled", "금지")],
-    ...(local
-      ? [
-          [L("Engine", "엔진"), engine.base],
-          [L("Agent", "에이전트"), short(state().agent)],
-        ]
-      : []),
+    ...(local ? [[L("Engine", "엔진"), engine.base]] : []),
     [
       L("Expiry", "만료"),
       typed ? new Date(typed.message.expiresAt * 1000).toLocaleString() : t.duration + L(" hours", "시간"),
@@ -730,9 +752,63 @@ async function receipt(id) {
     (local ? "Native receipt" : "Demo receipt") + " #" + id,
   );
   if (local) $("sheet").querySelector('[data-action="download"]').onclick = () => downloadReceipt(e);
+  if (local && e.proof.status === "proven") addVerifier(e, e.proof.kind);
 }
+function addVerifier(receipt, kind) {
+  const panel = document.createElement("div");
+  panel.className = "verify-device";
+  panel.innerHTML = `<button type="button" class="button secondary">${icon("shield")}${L("Verify proof on this device", "이 기기에서 증명 검증")}</button><p role="status" aria-live="polite"></p>`;
+  $("sheet").querySelector(".sheet-actions").before(panel);
+  const control = panel.querySelector("button");
+  const result = panel.querySelector("p");
+  control.onclick = () => {
+    control.disabled = true;
+    result.textContent = L("Checking the proof and trade details…", "증명과 거래 내역을 확인하고 있어요…");
+    let worker, timer;
+    const finish = (state) => {
+      clearTimeout(timer);
+      worker?.terminate();
+      $("dialog").removeEventListener("close", cancel);
+      const valid = state === "verified";
+      panel.dataset.status = state;
+      control.disabled = valid;
+      result.textContent = valid
+        ? kind === "policy"
+          ? L(
+              "Policy proof verified. The amounts and limits match this receipt.",
+              "정책 증명 검증 완료. 거래 금액과 한도가 영수증과 일치합니다.",
+            )
+          : L(
+              "Move execution proof verified for this signed swap.",
+              "서명된 스왑의 Move 실행 증명을 검증했습니다.",
+            )
+        : state === "invalid"
+          ? L(
+              "Verification failed. The proof or trade details do not match.",
+              "증명이나 거래 내역이 일치하지 않습니다.",
+            )
+          : L(
+              "Verifier unavailable. Retry or use the downloaded proof.",
+              "검증기를 열 수 없어요. 다시 시도하거나 증명 파일을 다운로드하세요.",
+            );
+    };
+    const cancel = () => finish("cancelled");
+    try {
+      worker = new Worker(new URL("./verify-worker.js", import.meta.url), { type: "module" });
+      worker.onmessage = ({ data }) => finish(data);
+      worker.onerror = () => finish("unavailable");
+      $("dialog").addEventListener("close", cancel, { once: true });
+      timer = setTimeout(() => finish("unavailable"), 30000);
+      worker.postMessage({ receipt, kind });
+    } catch {
+      finish("unavailable");
+    }
+  };
+}
+
 async function sample() {
-  const { event, settlement, programKey, proofBytes, included, market } = await example();
+  const archive = await example();
+  const { event, settlement, programKey, proofBytes, included, market } = archive;
   show(
     L("A proven swap", "증명된 스왑"),
     `<p>${L("Recorded on a local Move ledger with test assets. This is a separate run from your demo.", "로컬 Move 원장에서 실행한 테스트 거래예요. 현재 데모와는 별도입니다.")}</p>
@@ -756,8 +832,9 @@ async function sample() {
     <p>${L("This proof checks the budget, price floor, expiry, nonce and balance changes. It does not prove the full Move VM execution.", "예산, 최소 수령량, 만료, nonce, 잔액 변동을 증명합니다. Move VM 실행 전체의 증명은 아닙니다.")}</p>
     <div class="sheet-actions"><a class="button primary" href="/app/verified-swap.json" download="ranvier-policy-proof.json">${L("Download proof", "증명 파일 받기")} ↓</a>
     <a class="button secondary" href="/app/private-policy.json" download="ranvier-subtensor-record.json">${L("Chain record", "체인 기록")} ↓</a></div>`,
-    "Groth16 · Anvil 31337",
+    "SP1 · Groth16",
   );
+  addVerifier(archive, "policy");
 }
 function schedule() {
   if (!engine.owner) return connect();
@@ -788,7 +865,7 @@ async function refresh(interactive = false) {
     if (walletSession && engine.sessionExpired) return signOut();
     if (interactive)
       show(
-        L("Local engine unavailable", "로컬 엔진 연결 실패"),
+        L("Engine unavailable", "엔진 연결 실패"),
         `<p>${escape(error.message)}</p><div class="sheet-actions">${button("retry", L("Retry", "재시도"))}<a class="button primary" href="/app/">${L("Use demo", "데모 열기")}</a></div>`,
       );
   }
@@ -907,9 +984,12 @@ function listen() {
   };
   window.ethereum?.on?.("accountsChanged", resetWallet);
   window.ethereum?.on?.("chainChanged", resetWallet);
-  setInterval(() => {
-    if (!busy && !document.hidden && !$("dialog").open) refresh();
-  }, 4000);
+  // A slow gateway must not allow overlapping polls to overwrite a newer trade.
+  async function poll() {
+    if (!busy && !document.hidden && !$("dialog").open) await refresh();
+    setTimeout(poll, 4000);
+  }
+  setTimeout(poll, 4000);
 }
 $("dialog").addEventListener("close", () => {
   reviewedQuote = null;

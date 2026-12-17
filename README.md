@@ -20,7 +20,7 @@ Vercel serves the website and versioned presentation PDFs from this repository a
 
 - `/` is the product pitch, with a working spending-limit playground and a layered 3D vault. The original Ranvier mark, Blender renders and licensed Geist font subset are bundled under `site/assets`.
 - `/app/` is a bilingual in-browser simulation with reset, attack controls, revoke and receipt replay. It does not sign wallet messages or run a server.
-- `/app/#proof` opens a separate archived signed lab trade. The browser checks the download digest. The included SP1 proof covers policy arithmetic, not full Move execution. To independently verify the same exported public values and proof, run the Autopilot Solidity tests in the protocol repo.
+- `/app/#proof` opens a separate archived signed lab trade. **Verify proof on this device** checks the transaction commitment, all 15 public fields and the actual SP1 Groth16 proof in a Web Worker. The included proof covers policy arithmetic, not full Move execution. To independently verify the same exported public values and proof, run the Autopilot Solidity tests in the protocol repo.
 - `/app/?connect` pairs a hosted page with the operator's private Move runtime. The pairing key stays in the tab until reload. No wallet key or privileged API configuration is shipped to Vercel.
 - [The Blender studio](tools/studio/README.md) contains the original scene and render scripts for the vault, its three layers and all eight product icons.
 
@@ -39,6 +39,14 @@ npm run check:app   # browser interactions and mobile layout
 The default gateway is `http://127.0.0.1:29815`. For remote deployments, set `RANVIER_WALLET_API` to the exact HTTPS API origin at build time. The API must be configured for this website's exact origin. No query string can select a remote endpoint. The single-owner engine is still available through **Use a pairing key**.
 
 For the multi-owner test, run a disposable gateway with `--wallet-origin https://ranvier.test`, build the app and run `RANVIER_TEST_WALLET_API=http://127.0.0.1:39715 npm run check:wallet`. Two ephemeral wallets sign different mandates at desktop and mobile screen sizes, then exercise autonomous execution after logout, a blocked trade and independent revocation.
+
+### Protected wallet preview
+
+For a hosted private test with no visitor-side API setup, use the [core launcher](https://github.com/junhoyeo/ranvier/blob/feat/ranvier-autopilot/tools/autopilot/deploy/PREVIEW.md). The build-time `RANVIER_WALLET_RELAY=1` and `RANVIER_WALLET_API` modes are exclusive. The preview function only serves its own deployment origin and wallet routes. Supply `RANVIER_RELAY_KEY` and `RANVIER_RELAY_UPSTREAM` only as deployment-specific runtime variables. Never set them in the static build. Production requests cannot use this gateway.
+
+Run `npm run check:gateway` and, against an isolated preview, `RANVIER_TEST_DEPLOYMENT=https://<deployment> npm run check:wallet`. The latter loads the deployed files and calls the real API through the locally authenticated Vercel CLI with two temporary wallets. It consumes two test ledger slots and queues three proofs.
+
+The [browser verifier source and build recipe](https://github.com/junhoyeo/ranvier/tree/feat/ranvier-autopilot/proofs/sp1-groth16-independent-a#autopilot-browser-verifier) use the pinned SP1 cryptographic verifier. `verify-worker.js` checks the module hash, the program key and the receipt's public values before calling `verify.wasm`. Only proof data goes to the worker. Settlement and chain finality are separate from the on-device verification.
 
 ### Pair a hosted page
 

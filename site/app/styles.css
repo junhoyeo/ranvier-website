@@ -1162,6 +1162,14 @@ body {
   gap: 8px;
   align-items: center;
 }
+.proof-panel .proof-caption {
+  display: grid;
+  gap: 2px;
+}
+.proof-caption small {
+  font-size: 12px;
+  color: #bbb5b2;
+}
 .proof-panel img {
   width: 30px;
   height: 30px;
@@ -1196,4 +1204,21 @@ body {
 }
 #login-status:empty {
   display: none;
+}
+
+.verify-device {
+  margin-top: 16px;
+}
+.verify-device .button {
+  width: 100%;
+}
+.verify-device p:not(:empty) {
+  margin: 10px 0;
+  font-size: 13px;
+}
+.verify-device[data-status="verified"] p {
+  color: #78dbb0;
+}
+.verify-device[data-status="invalid"] p {
+  color: #ff9282;
 }

@@ -124,7 +124,7 @@ async function request(url, path, body, token = "") {
     response = await fetch(`${url}/api/v1${path}`, {
       method: "POST",
       redirect: "error",
-      credentials: "omit",
+      credentials: url === location.origin ? "same-origin" : "omit",
       cache: "no-store",
       referrerPolicy: "no-referrer",
       signal: AbortSignal.timeout(60000),

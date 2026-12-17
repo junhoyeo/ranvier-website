@@ -23,12 +23,30 @@ mkdirSync(out, { recursive: true });
 cpSync(join(site, "index.html"), join(out, "index.html"));
 cpSync(join(site, "app.js"), join(out, "app.js"));
 cpSync(join(site, "app"), join(out, "app"), { recursive: true });
-if (process.env.RANVIER_WALLET_API) {
-  const gateway = new URL(process.env.RANVIER_WALLET_API);
-  if (gateway.origin !== process.env.RANVIER_WALLET_API || gateway.protocol !== "https:")
-    throw Error("RANVIER_WALLET_API must be a canonical HTTPS origin");
-  const entry = join(out,"app","index.html");
-  writeFileSync(entry,readFileSync(entry,"utf8").replace("http://127.0.0.1:29815",gateway.origin));
+const walletRelay = process.env.RANVIER_WALLET_RELAY;
+const walletApi = process.env.RANVIER_WALLET_API;
+if (walletRelay && walletRelay !== "1") throw Error("RANVIER_WALLET_RELAY must be exactly 1 when enabled");
+if (walletRelay && walletApi)
+  throw Error("RANVIER_WALLET_RELAY and RANVIER_WALLET_API are mutually exclusive");
+if (walletRelay || walletApi) {
+  let gateway = "self";
+  if (walletApi) {
+    const url = new URL(walletApi);
+    if (url.origin !== walletApi || url.protocol !== "https:")
+      throw Error("RANVIER_WALLET_API must be a canonical HTTPS origin");
+    gateway = url.origin;
+  }
+  const entry = join(out, "app", "index.html");
+  const html = readFileSync(entry, "utf8");
+  if (!html.includes('name="ranvier-wallet-api" content="http://127.0.0.1:29815"'))
+    throw Error("Autopilot wallet gateway metadata is missing its build placeholder");
+  writeFileSync(
+    entry,
+    html.replace(
+      'name="ranvier-wallet-api" content="http://127.0.0.1:29815"',
+      `name="ranvier-wallet-api" content="${gateway}"`,
+    ),
+  );
 }
 cpSync(join(site, "assets"), join(out, "assets"), {
   recursive: true,
@@ -44,4 +62,6 @@ execFileSync(
     stdio: "inherit",
   },
 );
-console.log(`public/ holds the landing page, Autopilot and ${decks.length} deck PDFs; /checkpoint1 selects ${deck}`);
+console.log(
+  `public/ holds the landing page, Autopilot and ${decks.length} deck PDFs; /checkpoint1 selects ${deck}`,
+);
