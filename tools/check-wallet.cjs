@@ -85,7 +85,13 @@ async function main() {
     const [a, b] = await Promise.all([freshWallet(1200), freshWallet(375)]);
     await Promise.all([a.grant(200), b.grant(500)]);
     await a.click("#run");
-    await a.wait("#budget", "100 / 200");
+    await a.page.locator("#swap-order [name=amount]").fill("37");
+    await a.click("#swap-order button");
+    await a.wait("dialog", "0.00046019 tBTC");
+    await a.wait("dialog", "163 tUSDC");
+    assert.match(await a.page.locator("#budget").innerText(), /200 \/ 200/);
+    await a.click('[data-action="confirmSwap"]');
+    await a.wait("#budget", "163 / 200");
     await a.click('[data-action="agent"]');
     await a.page.locator("[name=delay]").fill("5");
     await a.click("#cadence button");

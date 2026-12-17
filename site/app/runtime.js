@@ -244,6 +244,20 @@ function epoch(value, name) {
   fail(`${name} must be an epoch integer`);
 }
 
+function quoteMinimum(amount, slippageBps) {
+  const numerator = BigInt(amount) * 1_000_000n * BigInt(10_000 - slippageBps);
+  const minimum = (numerator + 7_999_999n) / 8_000_000n;
+  if (minimum > BigInt(Number.MAX_SAFE_INTEGER)) fail("quote minimum exceeds JavaScript safe integer range");
+  return Number(minimum);
+}
+
+function exactKeys(value, expected, name) {
+  const actual = Object.keys(value).sort();
+  const wanted = [...expected].sort();
+  if (actual.length !== wanted.length || actual.some((key, index) => key !== wanted[index]))
+    fail(`${name} contains unexpected fields`);
+}
+
 /** Never persist the pairing secret or derive it from a link. */
 export class Runtime {
   #key;
@@ -336,6 +350,95 @@ export class Runtime {
     if (!this.current) fail("refresh state before mutating the runtime");
     if (this.current.owner !== null && address(this.current.owner, "state.owner") !== this.owner)
       fail("local vault owner does not match the connected wallet");
+  }
+
+  async #assertAuthenticatedOwner() {
+    await this.state();
+    this.#assertConnectedOwner();
+    equalAddress(await this.#walletOwner(), this.owner, "selected wallet");
+    await this.#requireChain(1);
+  }
+
+  async #assertReadyOwner() {
+    await this.#assertAuthenticatedOwner();
+    if (!this.current.enabled || this.current.expiresAt <= Math.floor(Date.now() / 1000))
+      fail("mandate is not active");
+  }
+
+  #validateQuote(value, amount, snapshot, requestedAt) {
+    if (!isObject(value)) fail("quote response must be an object");
+    exactKeys(
+      value,
+      [
+        "owner",
+        "instance",
+        "agent",
+        "head",
+        "nonce",
+        "actionNonce",
+        "amount",
+        "output",
+        "minOutput",
+        "gasUsed",
+        "budgetLeft",
+        "expiresAt",
+      ],
+      "quote response",
+    );
+    const current = Math.floor(Date.now() / 1000);
+    if (!snapshot.enabled || snapshot.expiresAt <= current) fail("mandate is not active");
+    equalAddress(value.owner, this.owner, "quote owner");
+    for (const field of ["instance", "agent", "head"]) {
+      if (bytes32(value[field], `quote.${field}`) !== bytes32(snapshot[field], `state.${field}`))
+        fail(`quote ${field} does not match current state`);
+    }
+    for (const field of ["nonce", "actionNonce"]) {
+      if (integer(value[field], `quote.${field}`) !== snapshot[field])
+        fail(`quote ${field} does not match current state`);
+    }
+    if (integer(value.amount, "quote.amount", 1) !== amount)
+      fail("quote amount does not match requested amount");
+    const output = integer(value.output, "quote.output");
+    const minOutput = integer(value.minOutput, "quote.minOutput");
+    if (minOutput !== quoteMinimum(amount, snapshot.slippageBps))
+      fail("quote minimum output does not match mandate slippage");
+    if (output < minOutput) fail("quote output is below its minimum output");
+    integer(value.gasUsed, "quote.gasUsed");
+    const budgetLeft = integer(value.budgetLeft, "quote.budgetLeft");
+    if (budgetLeft !== snapshot.budget - snapshot.used - amount)
+      fail("quote budget left does not match current mandate");
+    const expiresAt = integer(value.expiresAt, "quote.expiresAt", 1);
+    const earliestExpiresAt = Math.min(snapshot.expiresAt, requestedAt + 50);
+    const latestExpiresAt = Math.min(snapshot.expiresAt, current + 70);
+    if (expiresAt <= current || expiresAt < earliestExpiresAt || expiresAt > latestExpiresAt)
+      fail("quote expiry is invalid or already expired");
+    return Object.freeze({ ...value });
+  }
+
+  #validateExecutionQuote(quote) {
+    if (!isObject(quote)) fail("quote must be an object returned by Runtime.quote()");
+    const snapshot = this.current;
+    const now = Math.floor(Date.now() / 1000);
+    if (!snapshot.enabled || snapshot.expiresAt <= now) fail("mandate is not active");
+    if (integer(quote.expiresAt, "quote.expiresAt", 1) <= now) fail("quote has expired");
+    equalAddress(quote.owner, this.owner, "quote owner");
+    for (const field of ["instance", "agent", "head"]) {
+      if (bytes32(quote[field], `quote.${field}`) !== bytes32(snapshot[field], `state.${field}`))
+        fail(`quote ${field} is stale`);
+    }
+    for (const field of ["nonce", "actionNonce"]) {
+      if (integer(quote[field], `quote.${field}`) !== snapshot[field]) fail(`quote ${field} is stale`);
+    }
+    const amount = integer(quote.amount, "quote.amount", 1);
+    const maximum = Math.min(snapshot.cap, snapshot.budget - snapshot.used, Math.floor(snapshot.usdc / 1e6));
+    if (amount > maximum) fail("quote amount is outside the current execution limit");
+    const output = integer(quote.output, "quote.output");
+    const minOutput = integer(quote.minOutput, "quote.minOutput");
+    if (minOutput !== quoteMinimum(amount, snapshot.slippageBps) || output < minOutput)
+      fail("quote no longer satisfies current mandate limits");
+    if (integer(quote.budgetLeft, "quote.budgetLeft") !== snapshot.budget - snapshot.used - amount)
+      fail("quote budget left is stale");
+    integer(quote.gasUsed, "quote.gasUsed");
   }
 
   #validateTypedData(typedData, terms, action) {
@@ -455,16 +558,47 @@ export class Runtime {
     return result;
   }
 
-  async execute(type) {
+  async quote(amount) {
+    integer(amount, "quote amount", 1);
+    await this.#assertReadyOwner();
+    const snapshot = this.current;
+    const maximum = Math.min(snapshot.cap, snapshot.budget - snapshot.used, Math.floor(snapshot.usdc / 1e6));
+    if (amount > maximum) fail("quote amount exceeds the current execution limit");
+    const requestedAt = Math.floor(Date.now() / 1000);
+    const quote = await this.#request("/quotes", {
+      method: "POST",
+      body: {
+        type: "swap",
+        nonce: snapshot.nonce,
+        actionNonce: snapshot.actionNonce,
+        head: snapshot.head,
+        amount,
+      },
+    });
+    return this.#validateQuote(quote, amount, snapshot, requestedAt);
+  }
+
+  async execute(type, quote = null) {
     if (!EXECUTIONS.has(type)) fail("unsupported execution type");
-    await this.state();
-    this.#assertConnectedOwner();
-    equalAddress(await this.#walletOwner(), this.owner, "selected wallet");
-    await this.#requireChain(1);
+    await this.#assertAuthenticatedOwner();
+    let body = { type, nonce: this.current.nonce, actionNonce: this.current.actionNonce };
+    if (quote !== null) {
+      if (type !== "swap") fail("quotes are supported only for swap execution");
+      this.#validateExecutionQuote(quote);
+      body = {
+        type: "swap",
+        nonce: this.current.nonce,
+        actionNonce: this.current.actionNonce,
+        head: quote.head,
+        amount: quote.amount,
+        quoteExpiresAt: quote.expiresAt,
+        expectedOutput: quote.output,
+      };
+    }
     return this.#accept(
       await this.#request("/actions", {
         method: "POST",
-        body: { type, nonce: this.current.nonce, actionNonce: this.current.actionNonce },
+        body,
       }),
       true,
     );

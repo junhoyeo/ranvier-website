@@ -574,9 +574,67 @@ function attack() {
     "Prompt injection · " + (local ? "Move VM" : "Demo"),
   );
 }
+let reviewedQuote;
+function swapForm(amount) {
+  const s = state();
+  const maximum = Math.min(s.cap, s.budget - s.used, Math.floor(s.usdc / 1e6));
+  reviewedQuote = null;
+  show(
+    L("Choose a swap", "스왑 수량 설정"),
+    `<form id="swap-order">
+       <label>${L("You pay · tUSDC", "지불 수량 · tUSDC")}
+         <input type="number" name="amount" required min="1" max="${maximum}" step="1" value="${Math.min(amount ?? maximum, maximum)}">
+       </label>
+       <dl>${rows([
+         [L("Trade limit", "거래 한도"), fmt(maximum) + " tUSDC"],
+         [L("Maximum slippage", "최대 슬리피지"), s.slippageBps / 100 + "%"],
+         [L("Receive in", "수령 주소"), short(s.vault) || L("Your vault", "내 금고")],
+       ])}</dl>
+       <div id="quote-status" role="status"></div>
+       <div class="sheet-actions"><button class="button primary" type="submit">${icon("swap")}${L("Preview swap", "스왑 미리보기")}</button></div>
+     </form>`,
+    "FlowX CLMM · tUSDC → tBTC",
+  );
+}
+async function previewSwap(form) {
+  const amount = form.elements.amount.valueAsNumber;
+  const status = $("quote-status");
+  status.textContent = L("Checking this order against your vault…", "금고에서 주문을 확인하는 중입니다…");
+  const quote = await engine.quote(amount);
+  if (!form.isConnected || !$("dialog").open) return;
+  reviewedQuote = quote;
+  show(
+    L("Review swap", "스왑 검토"),
+    `<div class="network">${icon("swap")} ${fmt(quote.amount)} tUSDC → ${fmt(quote.output / 1e8)} tBTC</div>
+       <dl>${rows([
+         [L("Minimum received", "최소 수령량"), fmt(quote.minOutput / 1e8) + " tBTC"],
+         [L("Budget after swap", "거래 후 예산"), fmt(quote.budgetLeft) + " tUSDC"],
+         [L("Estimated gas units", "예상 가스 사용량"), fmt(quote.gasUsed)],
+         [L("Quote expires", "견적 만료 시각"), clock(quote.expiresAt * 1000)],
+       ])}</dl>
+       <p>${L("Your agent will submit this swap under the signed mandate. Both tokens stay in your vault.", "서명한 위임에 따라 에이전트가 거래를 실행합니다. 두 토큰 모두 금고에 보관됩니다.")}</p>
+       <div class="sheet-actions">${button("confirmSwap", L("Confirm swap", "스왑 확정"), "primary")}${button("reviseSwap", L("Change amount", "수량 수정"))}</div>`,
+    "FlowX CLMM · " + L("Move preview", "Move 미리보기"),
+  );
+}
+async function confirmSwap() {
+  const quote = reviewedQuote;
+  if (!quote) return;
+  const result = await engine.execute("swap", quote);
+  reviewedQuote = null;
+  complete(submitted(result));
+}
 async function run(type) {
   if (local && !engine.owner) return connect();
   if (local && !state().owner) return edit();
+  if (
+    local &&
+    type === "swap" &&
+    state().enabled &&
+    state().expiresAt * 1000 > Date.now() &&
+    state().used < state().budget
+  )
+    return swapForm();
   if (local) complete(submitted(await engine.execute(type)));
   else complete(demo.run(type));
 }
@@ -748,6 +806,7 @@ async function submit(work) {
 }
 document.addEventListener("submit", (e) => {
   e.preventDefault();
+  if (e.target.id === "swap-order") return submit(() => previewSwap(e.target));
   if (e.target.id === "wallet-login") return submit(() => openWorkspace(e.target));
   if (e.target.id === "pair") return submit(() => pair(e.target));
   const raw = new FormData(e.target);
@@ -800,6 +859,8 @@ document.addEventListener("click", (e) => {
     revoke: () => review(terms(), "Revoke"),
     sign,
     run: () => run("swap"),
+    reviseSwap: () => swapForm(reviewedQuote?.amount),
+    confirmSwap,
     agent: schedule,
     stop: async () => {
       await engine.schedule(false, state().intervalSeconds);
@@ -845,6 +906,7 @@ function listen() {
   }, 4000);
 }
 $("dialog").addEventListener("close", () => {
+  reviewedQuote = null;
   const form = $("pair");
   if (form) form.elements.pairing.value = "";
 });

@@ -311,6 +311,9 @@ async function run() {
         return;
       }
       await click("#run");
+      await click("#swap-order button");
+      await wait("dialog", "0.00124375 tBTC");
+      await click('[data-action="confirmSwap"]');
       await wait("#result", "Swap executed");
       await wait("#budget", "900");
       await wait("#proof-panel", /Policy proof|Move execution proof/);
