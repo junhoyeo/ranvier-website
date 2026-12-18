@@ -1,0 +1,110 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Checks the behavior of /network/ in the built site (run `npm run build` first):
+//   - the mandate simulator gives the vault's verdict and abort code for each attempt and for edited terms
+//   - the vault log never scrolls sideways, at desktop or phone width
+//   - the sticky bar stays hidden over the hero and appears after it
+//   - the mobile menu opens as a modal dialog and closes from a link
+//   - the original landing page at / still serves its own Autopilot dial
+// Exit status is 1 when any check fails. Needs Playwright with Google Chrome (channel "chrome").
+const { chromium } = require("playwright");
+
+(async () => {
+  const { createSiteServer } = await import("./serve.mjs");
+  const server = createSiteServer({ live: false });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const failures = [];
+  const expect = (condition, message) => condition || failures.push(message);
+  const browser = await chromium.launch({ channel: "chrome" });
+
+  for (const width of [1440, 390]) {
+    const page = await browser.newPage({ viewport: { width, height: 900 } });
+    await page.goto(base + "/network/", { waitUntil: "networkidle" });
+    const pick = (value) =>
+      page.evaluate((value) => {
+        const input = document.querySelector(`input[name="attempt"][value="${value}"]`);
+        input.checked = true;
+        input.dispatchEvent(new Event("change", { bubbles: true }));
+      }, value);
+    const setField = (name, value) =>
+      page.evaluate(
+        ([name, value]) => {
+          const input = document.querySelector(`#mandate-form input[name="${name}"]`);
+          input.value = value;
+          input.dispatchEvent(new Event("input", { bubbles: true }));
+        },
+        [name, value],
+      );
+    const state = () =>
+      page.evaluate(() => ({
+        chip: document.getElementById("verdict-chip").textContent.trim(),
+        title: document.getElementById("verdict-title").textContent.trim(),
+        log: document.getElementById("vault-log").textContent,
+        overflow: (() => {
+          const log = document.getElementById("vault-log");
+          return log.scrollWidth - log.clientWidth;
+        })(),
+      }));
+
+    const cases = [
+      ["buy", "Allowed", "OK"],
+      ["big", "Blocked", "E_TRADE_CAP"],
+      ["slip", "Blocked", "E_SLIPPAGE"],
+      ["drain", "Blocked", "E_OUTBOUND_TRANSFER"],
+    ];
+    for (const [attempt, chip, code] of cases) {
+      await pick(attempt);
+      const s = await state();
+      expect(s.chip === chip, `${width}px ${attempt}: chip "${s.chip}", expected "${chip}"`);
+      expect(code === "OK" ? s.log.includes("committed") : s.log.includes(code), `${width}px ${attempt}: log is missing ${code}`);
+      expect(s.overflow <= 0, `${width}px ${attempt}: vault log scrolls sideways by ${s.overflow}px`);
+    }
+
+    // Edited terms change the verdict: a 300 tUSDC cap admits the 250 order, a 200 budget then refuses it.
+    await pick("big");
+    await setField("cap", "300");
+    expect((await state()).chip === "Allowed", `${width}px: raising the cap to 300 did not allow a 250 order`);
+    await setField("budget", "200");
+    const exhausted = await state();
+    expect(exhausted.log.includes("E_BUDGET_EXHAUSTED"), `${width}px: a 200 budget did not refuse a 250 order`);
+    // Raising slippage to 5% lets the 3% attempt through.
+    await setField("budget", "1000");
+    await pick("slip");
+    await setField("slippage", "5");
+    expect((await state()).chip === "Allowed", `${width}px: 5% max slippage did not allow a 3% order`);
+
+    // The sticky bar is hidden over the hero and shown once the hero leaves the screen.
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(300);
+    expect(!(await page.evaluate(() => document.getElementById("cta-bar").hasAttribute("data-shown"))), `${width}px: sticky bar shows over the hero`);
+    await page.evaluate(() => document.getElementById("features").scrollIntoView());
+    await page.waitForTimeout(400);
+    expect(await page.evaluate(() => document.getElementById("cta-bar").hasAttribute("data-shown")), `${width}px: sticky bar did not appear below the hero`);
+
+    if (width < 1024) {
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.click("#menu-open");
+      expect(await page.evaluate(() => document.getElementById("mobile-menu").open), "mobile menu did not open");
+      expect((await page.getAttribute("#menu-open", "aria-expanded")) === "true", "menu button did not report aria-expanded=true");
+      await page.click('#mobile-menu a[href="#faq"]');
+      expect(!(await page.evaluate(() => document.getElementById("mobile-menu").open)), "mobile menu stayed open after a link");
+    }
+    await page.close();
+  }
+
+  // The original landing page is untouched and still runs its dial.
+  const classic = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  await classic.goto(base + "/", { waitUntil: "networkidle" });
+  expect((await classic.title()).startsWith("Ranvier Autopilot"), "/ no longer serves the Autopilot landing page");
+  expect((await classic.locator("#dial-verdict").count()) === 1, "/ lost its Autopilot dial");
+  await classic.close();
+
+  await browser.close();
+  server.close();
+  for (const failure of failures) console.log(failure);
+  console.log(`NETWORK CHECKS ${failures.length ? "FAILED" : "PASSED"} (${failures.length} failures)`);
+  process.exit(failures.length ? 1 : 0);
+})().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

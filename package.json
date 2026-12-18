@@ -14,7 +14,8 @@
     "check:native:escrow": "node tools/check-native-escrow.cjs",
     "check:native:wallet": "node tools/check-native-wallet.cjs",
     "check:funded": "node tools/check-funded-wallet.cjs",
-    "check:receipt": "node tools/check-saved-receipt.cjs"
+    "check:receipt": "node tools/check-saved-receipt.cjs",
+    "check:network": "node tools/check-network.cjs"
   },
   "devDependencies": {
     "@tailwindcss/cli": "4.3.5",

@@ -1,0 +1,111 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* Stylesheet for /network/, the Arc-style landing page. The original landing page keeps src/input.css. */
+@import "tailwindcss" source(none);
+@source "../site/network/index.html";
+@source "../site/network/network.js";
+
+@font-face {
+  font-family: Geist;
+  src: url(/assets/fonts/Geist.woff2) format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: Code;
+  src: url(/assets/fonts/GoogleSansCode-Regular.woff2) format("woff2");
+  font-display: swap;
+}
+
+@theme {
+  --font-sans: Geist, ui-sans-serif, system-ui, sans-serif;
+  --font-mono: Code, ui-monospace, SFMono-Regular, Menlo, monospace;
+  --color-navy-950: #030520;
+  --color-navy-900: #060b33;
+  --color-navy-800: #0b1550;
+  --color-navy-700: #132275;
+  --color-signal: #f45a1b;
+  /* The signal orange is 3.3:1 on white, so small text on light sections uses this deeper shade (5.2:1). */
+  --color-signal-ink: #c2410c;
+  --color-signal-soft: #ff8a5c;
+  --color-glass: #b9c8ff;
+  --animate-drift: drift 9s ease-in-out infinite;
+  --animate-orbit: orbit 2.8s linear infinite;
+  --animate-scroll: scroll-up 14s linear infinite;
+  @keyframes drift {
+    0%,
+    100% {
+      transform: translate3d(0, 0, 0) rotate(0deg);
+    }
+    50% {
+      transform: translate3d(0, -14px, 0) rotate(2.5deg);
+    }
+  }
+  @keyframes orbit {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  @keyframes scroll-up {
+    to {
+      transform: translateY(-50%);
+    }
+  }
+}
+
+/* The hero field: a faint grid that fades out toward the content. */
+@utility grid-field {
+  background-image:
+    linear-gradient(to right, rgb(255 255 255 / 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 255 255 / 0.06) 1px, transparent 1px);
+  background-size: 64px 64px;
+  mask-image: radial-gradient(ellipse 80% 70% at 70% 30%, black 20%, transparent 75%);
+}
+
+/* Pharos-style ribbed glass band: thin vertical light ridges over a deep blue field. */
+@utility ribbed {
+  background-image: repeating-linear-gradient(
+    to right,
+    rgb(255 255 255 / 0) 0,
+    rgb(255 255 255 / 0.05) 18px,
+    rgb(255 255 255 / 0) 34px,
+    rgb(120 150 255 / 0.08) 52px,
+    rgb(255 255 255 / 0) 70px
+  );
+}
+
+/* Hide the number spin buttons so the mandate form reads as a printed slip. */
+@utility no-spin {
+  -moz-appearance: textfield;
+  &::-webkit-inner-spin-button,
+  &::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: --spacing(6);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-signal);
+    outline-offset: 3px;
+  }
+  details > summary::-webkit-details-marker {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}

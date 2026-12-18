@@ -12,8 +12,9 @@ Ranvier’s website and investor relations (IR) materials: the product landing p
 Vercel serves the website and versioned presentation PDFs from this repository at `https://ranvier-network.vercel.app`.
 
 - `/` is the landing page in `site/`.
+- `/network/` is a second landing page in `site/network/`, styled after Arc Network with Pharos-style glass and ASCII art. Both pages stay published. `/network/` links back to `/` as the classic site; `/` is unchanged.
 - `/checkpoint1` redirects (307, temporary) to the PDF named in the redirect `destination` of `vercel.json`. It currently selects v3. When a new version ships, change that file name; the build reads it from there.
-- `npm run build` (`tools/build-site.mjs`) writes `public/`: the page, its script, its assets, the compiled stylesheet, and the versioned deck PDFs. No other file in the repository is served.
+- `npm run build` (`tools/build-site.mjs`) writes `public/`: both pages, their scripts, their assets, the two compiled stylesheets (`src/input.css` for `/`, `src/network.css` for `/network/`), and the versioned deck PDFs. No other file in the repository is served.
 - Every file response carries `X-Robots-Tag: noindex`.
 
 ## Website development
@@ -28,6 +29,7 @@ Vercel serves the website and versioned presentation PDFs from this repository a
 - `/app/#proof` opens a separate archived signed lab trade. **Verify proof and settlement** checks the transaction commitment, all 15 public fields and the SP1 Groth16 proof in a Web Worker, followed by the private checkpoint at 512 for blocks 32 and 290. The included proof covers policy arithmetic, not full Move execution. To independently verify the same exported public values and proof, run the Autopilot Solidity tests in the protocol repo.
 - `/app/?connect` pairs a hosted page with the operator's private Move runtime. The pairing key stays in the tab until reload. No wallet key or privileged API configuration is shipped to Vercel.
 - [The Blender studio](tools/studio/README.md) contains the original scene and render scripts for the vault, its three layers and all eight product icons.
+- `/network/` covers the same product in the Arc Network layout: a navy hero with a live ASCII field and rendered glass rings, a strip of figures from the recorded swap, a mandate simulator, four feature cards, a ribbed blue band with the glass mark, the apps list and FAQs. The simulator repeats four of the vault checks in the browser (outbound transfer, limit per trade, budget, slippage) and shows the abort code the app uses for each. It connects no wallet. `glass.py` in the studio renders the glass.
 
 ```sh
 npm ci
@@ -35,6 +37,7 @@ npm run dev         # http://127.0.0.1:4321
 npm run build       # generate the Vercel public directory
 npm run check       # route/visual checks, requires Playwright and Chrome
 npm run check:app   # browser interactions and mobile layout
+npm run check:network # /network/ simulator, sticky bar and mobile menu
 ```
 
 ### Verify a saved receipt
