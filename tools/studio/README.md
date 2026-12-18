@@ -37,3 +37,19 @@ env SAMPLES=14 SIZE=1512 OUTPUT_DIR=/tmp/ranvier-studio blender --background --f
 python3 tools/studio/export_webp.py /tmp/ranvier-studio/ecosystem.png /tmp/ranvier-studio/lending.png --quality 94 --trim --output-dir site/assets/3d
 python3 tools/studio/landing_assets.py
 ```
+
+## Network page glass
+
+`glass.py` draws the iridescent glass for `/network/` on a transparent background, so the
+page supplies the navy field. The thin-film thickness follows a noise texture, which gives
+the soap-bubble spectra. A bright card the camera cannot see sits behind the subject for the
+glass to refract. Cycles uses the Metal GPU when one is available, otherwise the CPU.
+
+```sh
+env SCENE=rings SAMPLES=160 SIZE=1400 OUTPUT_DIR=/tmp/ranvier-studio blender --background --factory-startup --python-exit-code 1 --python tools/studio/glass.py
+env SCENE=mark SAMPLES=160 SIZE=1200 OUTPUT_DIR=/tmp/ranvier-studio blender --background --factory-startup --python-exit-code 1 --python tools/studio/glass.py
+python3 tools/studio/export_webp.py /tmp/ranvier-studio/glass-rings.png --quality 90 --output-dir site/assets/3d
+python3 tools/studio/export_webp.py /tmp/ranvier-studio/glass-mark.png --quality 90 --trim --output-dir site/assets/3d
+```
+
+The rings keep their full 1400 × 1400 frame. The mark is trimmed to its bounds.
