@@ -25,7 +25,9 @@ let runtime,
 const L = (en, kr) => (ko ? kr : en);
 const fmt = (n) => Number(n).toLocaleString("en-US", { maximumFractionDigits: 8 });
 const short = (x) => (x ? x.slice(0, 6) + "…" + x.slice(-4) : "—");
-const icon = (name) => `<img alt="" src="/assets/3d/${name}.webp">`;
+// Glass renders match the homepage; names without a glass version keep their original render.
+const glass = new Set(["btc", "lock", "receipt", "swap", "wallet"]);
+const icon = (name) => `<img alt="" src="/assets/3d/${glass.has(name) ? "glass-" + name : name}.webp">`;
 const button = (key, label, style = "secondary") =>
   `<button type="button" class="button ${style}" data-action="${key}">${label}</button>`;
 const escape = (text) =>

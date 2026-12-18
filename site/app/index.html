@@ -3,20 +3,21 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#0b0b0c" />
+    <meta name="theme-color" content="#030520" />
     <title>Ranvier Autopilot</title>
     <meta name="ranvier-wallet-api" content="http://127.0.0.1:29815" />
     <link rel="canonical" href="/app/" />
     <link rel="preload" href="/assets/fonts/Geist.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/assets/fonts/GoogleSansCode-Regular.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="/app/styles.css" />
-    <link rel="icon" href="/assets/ranvier.svg" type="image/svg+xml" />
+    <link rel="icon" href="/assets/ranvier-ink.svg" type="image/svg+xml" />
     <script src="/app/bootstrap.js" type="module"></script>
   </head>
   <body>
     <main class="app-shell" id="app">
       <header class="topbar">
         <a href="/" class="wordmark" aria-label="Ranvier home"
-          ><img src="/assets/ranvier.svg" alt="" /><span>Ranvier</span></a
+          ><img src="/assets/ranvier.svg" alt="" width="36" height="24" /><span>Ranvier</span></a
         >
         <div class="topbar-actions">
           <button class="mode" id="mode-button" type="button" aria-describedby="mode-detail">
@@ -32,14 +33,14 @@
       <section class="hero panel" id="hero" data-power="on">
         <div class="hero-copy">
           <p class="eyebrow">
-            RANVIER AUTOPILOT <span class="live" id="live"><i></i>Autopilot on</span>
+            <span class="eyebrow-label">Ranvier autopilot</span> <span class="live" id="live"><i></i>Autopilot on</span>
           </p>
           <p class="balance-label" id="balance-label">Vault balance</p>
           <h1 id="total">$24,800<span>.00</span></h1>
           <p class="holdings" id="holdings"></p>
           <div class="hero-actions">
             <button class="button primary" id="run" type="button">
-              <img src="/assets/3d/swap.webp" alt="" />Run swap
+              <img src="/assets/3d/glass-swap.webp" alt="" />Run swap
             </button>
             <button class="button secondary" id="attack" type="button">
               <img src="/assets/3d/shield.webp" alt="" />Test guardrails
@@ -54,8 +55,8 @@
             preserveAspectRatio="xMidYMid slice"
             id="wires"
           ></svg>
-          <img src="/assets/3d/vault.webp" alt="" />
-          <div class="seal" id="seal"><img src="/assets/3d/lock.webp" alt="" /></div>
+          <img src="/assets/3d/glass-autopilot.webp" alt="" width="882" height="1093" />
+          <div class="seal" id="seal"><img src="/assets/3d/glass-lock.webp" alt="" /></div>
         </div>
       </section>
 

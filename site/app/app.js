@@ -35,7 +35,9 @@ const escape = (value) =>
     (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
   );
 const usd = (n) => Number(n).toLocaleString("en-US", { style: "currency", currency: "USD" });
-const icon = (name) => `<img alt="" src="/assets/3d/${name}.webp">`;
+// Glass renders match the homepage; names without a glass version keep their original render.
+const glass = new Set(["btc", "lock", "receipt", "swap", "wallet"]);
+const icon = (name) => `<img alt="" src="/assets/3d/${glass.has(name) ? "glass-" + name : name}.webp">`;
 const button = (key, label, style = "secondary") =>
   `<button type="button" class="button ${style}" data-action="${key}">${label}</button>`;
 const rows = (list) => list.map(([k, v]) => `<div><dt>${k}</dt><dd>${escape(v)}</dd></div>`).join("");
