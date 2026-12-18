@@ -3,29 +3,29 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Ranvier Autopilot: Your agent trades. You set the rules.</title>
-    <meta name="theme-color" content="#0b0b0c" />
+    <title>Ranvier Autopilot: Recurring buys with a limit you control</title>
+    <meta name="theme-color" content="#f4f3ef" />
     <meta
       name="description"
       content="Schedule recurring buys with Ranvier Autopilot. Set a spending limit, test a blocked order and verify a trade. Explore the Move ecosystem for Bittensor."
     />
-    <meta property="og:title" content="Ranvier Autopilot: Your agent trades. You set the rules." />
+    <meta property="og:title" content="Ranvier Autopilot: Recurring buys with a limit you control" />
     <meta
       property="og:description"
       content="Give your trading agent a budget, keep your keys and check every swap. Try the demo without connecting a wallet."
     />
     <meta property="og:type" content="website" />
-    <meta property="og:image" content="/assets/3d/autopilot-share.png" />
-    <link rel="icon" type="image/svg+xml" href="/assets/ranvier.svg" />
+    <meta property="og:image" content="/assets/3d/limit-share.png" />
+    <link rel="icon" type="image/svg+xml" href="/assets/ranvier-ink.svg" />
     <link rel="preload" href="/assets/fonts/Geist.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href="/assets/3d/autopilot.webp" as="image" />
+    <link rel="preload" href="/assets/3d/dial.webp" as="image" />
     <link rel="stylesheet" href="/styles.css" />
     <script src="/app.js" defer></script>
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>
     <header class="nav wrap">
-      <a href="/" class="brand"><img src="/assets/ranvier.svg" width="36" height="24" alt="" />Ranvier</a>
+      <a href="/" class="brand"><img src="/assets/ranvier-ink.svg" width="36" height="24" alt="" />Ranvier</a>
       <nav aria-label="Main">
         <a href="#playground">Autopilot</a>
         <a href="#ecosystem">Ecosystem</a>
@@ -40,106 +40,104 @@
     <main id="main">
       <section class="hero wrap" aria-labelledby="headline">
         <div class="intro">
-          <div class="eyebrow"><i></i> Ranvier Autopilot</div>
-          <h1 id="headline">Your agent trades.<br />You set the <em>rules.</em></h1>
+          <h1 id="headline">Autopilot</h1>
           <p>
-            Schedule recurring buys without sharing your private key. Set a budget, cap each trade and revoke
-            access from your wallet.
+            Let your agent buy on a schedule. Sign a limit for each trade and keep your private key in your
+            wallet.
           </p>
           <div class="buttons">
-            <a class="button primary" href="/app/">Try Autopilot <span aria-hidden="true">↗</span></a>
-            <a class="button muted" href="#playground">Test the limits <span aria-hidden="true">↓</span></a>
+            <a class="button primary" href="/app/">Try the demo <span aria-hidden="true">↗</span></a>
+            <a class="muted" href="#playground">Test an order <span aria-hidden="true">↓</span></a>
           </div>
         </div>
-        <div class="machine">
-          <div class="aura"></div>
-          <svg
-            class="circuit"
-            aria-hidden="true"
-            viewBox="-480 -370 960 740"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-          >
-            <defs>
-              <linearGradient id="light" x1="0" y1="0" x2="1" y2="0">
-                <stop stop-color="#693216" stop-opacity=".2" />
-                <stop offset=".6" stop-color="#ff8a49" />
-                <stop offset="1" stop-color="#ffe6d6" />
-              </linearGradient>
-              <pattern id="dots" width="17" height="17" patternUnits="userSpaceOnUse">
-                <circle fill="#ffceb2" fill-opacity=".28" cx="1" cy="1" r=".9" />
-              </pattern>
-            </defs>
-            <rect x="-480" y="-370" width="960" height="740" fill="url(#dots)" />
-            <g id="traces"></g>
-          </svg>
-          <div class="coreFloat" aria-hidden="true">
+        <div class="instrument">
+          <div class="dial" id="dial">
             <img
               class="core"
-              src="/assets/3d/autopilot.webp"
-              width="992"
-              height="1229"
+              src="/assets/3d/dial.webp"
+              width="1240"
+              height="1240"
               alt=""
               fetchpriority="high"
             />
-            <img class="token token-in" src="/assets/3d/coin.webp" width="320" height="308" alt="" />
-            <img class="token token-out" src="/assets/3d/btc.webp" width="320" height="305" alt="" />
+            <svg viewBox="0 0 500 500" class="face" aria-hidden="true">
+              <g id="ticks"></g>
+              <g id="needle">
+                <path d="M246 69h8l-1 34-3 8-3-8z" fill="#ff6425" />
+              </g>
+              <text x="250" y="183" class="dial-label">TRADE LIMIT</text>
+              <text x="250" y="285" id="readout">100</text>
+              <text x="250" y="327" class="dial-unit">tUSDC</text>
+              <g transform="translate(237 379) scale(.38)" fill="#e7e7e4">
+                <path d="M22 0H93L80 22H9ZM5 30H76L62 52H37L21 78H-24Z" />
+                <path d="M44 58H72L84 78H56Z" fill="#ff682e" />
+              </g>
+            </svg>
+            <input
+              type="range"
+              id="dial-control"
+              min="0"
+              max="2"
+              value="1"
+              aria-label="Simulated limit per trade"
+              aria-valuetext="100 tUSDC"
+            />
+          </div>
+          <div class="dial-caption">
+            <button type="button" id="less" aria-label="Lower trade limit">−</button>
+            <span class="dial-status" aria-live="polite"
+              ><span id="dial-order">150 tUSDC test order</span
+              ><strong id="dial-verdict">Blocked</strong></span
+            >
+            <button type="button" id="more" aria-label="Raise trade limit">+</button>
           </div>
         </div>
       </section>
-      <section class="playground wrap" id="playground" aria-labelledby="problem">
-        <div class="story" id="how">
-          <div class="eyebrow" id="demo"><i></i> Autopilot simulator</div>
-          <h2 id="problem">What if your agent<br />asks for <em>more?</em></h2>
-          <p>
-            You authorize 100 tUSDC per trade. A bad instruction tells your agent to spend 500. Change the
-            limit or the order size to see what your vault allows.
-          </p>
-          <a class="textlink" href="/app/#funded"
-            >Follow a trade from deposit to withdrawal <span aria-hidden="true">↗</span></a
-          >
+      <section id="playground" class="playground" aria-labelledby="problem">
+        <div class="wrap">
+          <div class="section-line" id="how">
+            <span id="demo">Autopilot simulator</span><span>tUSDC / tBTC</span>
+          </div>
+          <form id="trial" class="testbench">
+            <div class="controls">
+              <fieldset class="limits">
+                <legend>Your limit per trade</legend>
+                <div class="limit-options">
+                  <label><input name="limit" type="radio" value="50" />50 tUSDC</label>
+                  <label><input name="limit" type="radio" value="100" checked />100 tUSDC</label>
+                  <label><input name="limit" type="radio" value="250" />250 tUSDC</label>
+                </div>
+              </fieldset>
+              <label class="amount" for="size"
+                >Agent order <output for="size" id="size-value">150 tUSDC</output></label
+              >
+              <input id="size" type="range" min="25" max="500" step="25" value="150" />
+              <div class="scale" aria-hidden="true">
+                <span>25</span><span id="cap">100 limit</span><span>500</span>
+              </div>
+            </div>
+            <div class="verdict" id="outcome">
+              <h2 id="problem" aria-live="polite"><span id="decision">Order blocked</span></h2>
+              <p id="detail">50 tUSDC over your limit. No funds moved.</p>
+              <a class="textlink" href="/app/#funded"
+                >See a recorded trade <span aria-hidden="true">↗</span></a
+              >
+            </div>
+          </form>
         </div>
-        <form class="testbench" id="trial">
-          <div class="caption"><strong>Autopilot order</strong><span>Simulation</span></div>
-          <div class="route">
-            <div class="currency"><img src="/assets/3d/coin.webp" alt="" /> tUSDC</div>
-            <img src="/assets/3d/swap.webp" alt="to" width="34" />
-            <div class="currency"><img src="/assets/3d/btc.webp" alt="" /> tBTC</div>
-          </div>
-          <fieldset class="limits">
-            <legend>Your limit per trade</legend>
-            <div class="limit-options">
-              <label><input name="limit" type="radio" value="50" />50 tUSDC</label>
-              <label><input name="limit" type="radio" value="100" checked />100 tUSDC</label>
-              <label><input name="limit" type="radio" value="250" />250 tUSDC</label>
-            </div>
-          </fieldset>
-          <label class="amount" for="size"
-            >Agent order <output for="size" id="size-value">500 tUSDC</output></label
-          >
-          <input id="size" type="range" min="25" max="500" step="25" value="500" />
-          <div class="scale" aria-hidden="true">
-            <span>25</span><span id="cap">100 limit</span><span>500</span>
-          </div>
-          <div class="verdict" id="outcome" aria-live="polite">
-            <img src="/assets/3d/lock.webp" width="49" alt="" id="symbol" />
-            <div>
-              <strong id="decision">Order blocked</strong>
-              <p id="detail">400 tUSDC over your limit. No funds moved.</p>
-            </div>
-          </div>
-        </form>
       </section>
       <section class="ecosystem wrap" id="ecosystem" aria-labelledby="eco-title">
         <div class="eco-title">
           <div>
-            <div class="eyebrow"><i></i> The Ranvier ecosystem</div>
-            <h2 id="eco-title">Beyond <em>Autopilot.</em></h2>
+            <div class="eyebrow">Ecosystem</div>
+            <h2 id="eco-title">Built on Ranvier</h2>
             <p>
-              Autopilot is one app built on Ranvier, a shared Move execution layer for Bittensor. Developers
-              can use the same runtime to build exchanges, lending markets and payment apps.
+              Ranvier runs financial apps written in Move for Bittensor. The same runtime behind Autopilot can
+              power exchanges, payment services and lending markets.
             </p>
-            <a class="textlink" href="#build">Build DeFi apps on Ranvier <span aria-hidden="true">↓</span></a>
+            <a class="textlink" href="#build"
+              >Explore the developer guide <span aria-hidden="true">↓</span></a
+            >
           </div>
           <div class="ecosystem-map">
             <img
@@ -157,14 +155,12 @@
         </div>
         <div class="applications">
           <article id="autopilot">
-            <img src="/assets/3d/agent.webp" alt="" width="320" height="235" />
             <span class="availability">Interactive demo</span>
             <h3>Autopilot</h3>
             <p>Schedule recurring buys, set a budget and see which orders your vault blocks.</p>
             <a class="textlink" href="/app/">Try the demo <span aria-hidden="true">↗</span></a>
           </article>
           <article id="market">
-            <img src="/assets/3d/swap.webp" alt="" width="313" height="257" />
             <span class="availability">Local market</span>
             <h3>Native Market</h3>
             <p>Swap tUSDC for tBTC. Two vaults can trade against one pool without sharing balances.</p>
@@ -173,13 +169,9 @@
             >
           </article>
           <article id="payments">
-            <img src="/assets/3d/wallet.webp" alt="" width="320" height="269" />
             <span class="availability">Move example</span>
             <h3>Agent payments</h3>
-            <p>
-              Give an agent a spending allowance for services. Check every payment against the remaining
-              budget.
-            </p>
+            <p>Pay a service provider from a fixed allowance and track the remaining budget.</p>
             <a
               class="textlink"
               href="https://github.com/junhoyeo/ranvier/blob/feat/ranvier-autopilot/move/sources/payment_vault.move"
@@ -187,13 +179,9 @@
             >
           </article>
           <article id="lending">
-            <img src="/assets/3d/lending.webp" alt="" width="509" height="344" />
             <span class="availability">Local prototype</span>
             <h3>Lending</h3>
-            <p>
-              Test a vault that supplies assets to a lending pool and lets the owner withdraw them. Borrowing
-              is disabled.
-            </p>
+            <p>Supply assets to a test pool, then withdraw them to the same vault.</p>
             <a
               class="textlink"
               href="https://github.com/junhoyeo/ranvier/tree/feat/ranvier-autopilot/move-profiles/native-lending"
@@ -204,8 +192,8 @@
       </section>
       <section class="network" id="network" aria-labelledby="stack-title">
         <div class="wrap">
-          <div class="eyebrow" id="bittensor"><i></i> Inside Ranvier</div>
-          <h2 id="stack-title">How a trade gets verified.</h2>
+          <div class="eyebrow" id="bittensor">Execution</div>
+          <h2 id="stack-title">Inside a verified trade</h2>
           <div class="architecture" id="how-it-works" data-step="0">
             <div class="exploded" aria-hidden="true">
               <img class="tier top" src="/assets/3d/top.webp" alt="" />
@@ -254,12 +242,13 @@
           <a class="proof-strip" id="results" href="/app/#execution">
             <img src="/assets/3d/receipt.webp" alt="" width="291" height="320" />
             <div>
-              <span class="availability">Recorded swap on private Subtensor</span>
+              <span class="availability">Private Subtensor receipt</span>
               <strong>100 tUSDC <span aria-hidden="true">→</span> 0.00124937 tBTC</strong>
             </div>
             <div class="checkpoint">
               <span>Settlement block <b>#786</b></span>
               <span>Finality checkpoint <b>#1024</b></span>
+              <span>Move transaction <b>0x6dda…2cbc</b></span>
             </div>
             <span class="textlink">Verify in browser <span aria-hidden="true">↗</span></span>
           </a>
@@ -267,17 +256,17 @@
       </section>
       <section class="closing wrap" id="build" aria-labelledby="build-title">
         <div id="roadmap">
-          <div class="eyebrow"><i></i> For developers</div>
-          <h2 id="build-title">What will you build?</h2>
+          <div class="eyebrow">For developers</div>
+          <h2 id="build-title">Build with Move</h2>
           <p>
-            Start with a Move module and test your own DeFi app locally. We are working toward letting
-            independent teams publish their apps on Ranvier and prove how they run.
+            Run a market locally, connect a test wallet and write your own Move rules. Open deployment for
+            independent teams is in development.
           </p>
           <div class="buttons">
             <a
               class="button primary"
               href="https://github.com/junhoyeo/ranvier/blob/feat/ranvier-autopilot/tools/autopilot/NATIVE_MARKET.md"
-              >Build on Ranvier <span aria-hidden="true">↗</span></a
+              >Read the guide <span aria-hidden="true">↗</span></a
             >
             <a class="textlink" href="https://github.com/junhoyeo/ranvier/tree/feat/ranvier-autopilot"
               >View source <span aria-hidden="true">↗</span></a
@@ -287,7 +276,7 @@
       </section>
     </main>
     <footer class="wrap">
-      <a class="brand" href="/"><img src="/assets/ranvier.svg" alt="" width="30" height="20" />Ranvier</a>
+      <a class="brand" href="/"><img src="/assets/ranvier-ink.svg" alt="" width="30" height="20" />Ranvier</a>
       <a href="#ecosystem">Ecosystem</a>
       <a href="/checkpoint1">Deck <span aria-hidden="true">↗</span></a>
       <a href="#main">Back to top <span aria-hidden="true">↑</span></a>

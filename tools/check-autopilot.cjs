@@ -39,11 +39,19 @@ async function run() {
       }
     };
     await page.goto(base);
+    await wait("#dial-verdict", "Blocked");
+    await click("#more");
+    await wait("#dial-verdict", "Allowed");
+    await wait("#decision", "Within your limit");
+    await page.locator("#dial-control").press("ArrowLeft");
+    await wait("#decision", "Order blocked");
     await page.locator("#size").fill("100");
     await wait("#decision", "Within your limit");
     await page.locator('input[name="limit"][value="50"]').check();
     await wait("#decision", "Order blocked");
     await wait("#detail", "50 tUSDC over");
+    await wait("#readout", "50");
+    await wait("#dial-verdict", "Blocked");
     await page.locator('input[name="limit"][value="250"]').check();
     await wait("#decision", "Within your limit");
     await page.locator('input[name="limit"][value="100"]').check();
