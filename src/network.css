@@ -4,6 +4,9 @@
 @source "../site/network/index.html";
 @source "../site/network/network.js";
 
+/* Leave room for the dial below the buttons on landscape laptops. */
+@custom-variant short-screen (@media (min-width: 64rem) and (max-height: 58rem));
+
 @font-face {
   font-family: Geist;
   src: url(/assets/fonts/Geist.woff2) format("woff2");

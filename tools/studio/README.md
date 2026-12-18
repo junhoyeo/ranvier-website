@@ -40,6 +40,19 @@ python3 tools/studio/landing_assets.py
 
 ## Network page glass
 
+The /network/ hero uses the Vector dial and wide orbits from `glass_dials.py`.
+Keep its full transparent 2:1 frame. With Blender 5, Pillow and fontTools:
+
+```sh
+env DIAL=vector SIZE=2560 SAMPLES=112 OUTPUT_DIR=/tmp/ranvier-studio blender --background --factory-startup --python-exit-code 1 --python tools/studio/glass_dials.py
+python3 tools/studio/network_assets.py /tmp/ranvier-studio/vector.png
+```
+
+The export writes 1024, 1600 and 2560 px WebP images and the 1200 × 630
+share card. `DIAL=orbital` and `DIAL=halo` render the other two concepts.
+
+### Original rings and mark
+
 `glass.py` draws the iridescent glass for `/network/` on a transparent background, so the
 page supplies the navy field. The thin-film thickness follows a noise texture, which gives
 the soap-bubble spectra. A bright card the camera cannot see sits behind the subject for the

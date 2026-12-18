@@ -33,9 +33,9 @@
     context.textBaseline = "top";
     columns = Math.ceil(box.width / (cell * 0.62));
     rows = Math.ceil(box.height / cell);
-    // The rings' wrapper does not drift, so it gives a steady center and scale.
+    // Use the stationary frame's short side so the ripple crests just beyond the wide orbits.
     const rings = anchor?.getBoundingClientRect();
-    span = Math.max(rings?.width || box.width / 3, 1);
+    span = Math.max(rings?.height || box.width / 3, 1);
     centerX = rings ? rings.left - box.left + rings.width / 2 : box.width / 2;
     centerY = rings ? rings.top - box.top + rings.height / 2 : box.height * 0.7;
   }
