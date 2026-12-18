@@ -53,3 +53,21 @@ python3 tools/studio/export_webp.py /tmp/ranvier-studio/glass-mark.png --quality
 ```
 
 The rings keep their full 1400 × 1400 frame. The mark is trimmed to its bounds.
+
+### Older scenes in glass
+
+`glass_vault.py` runs one of the older scene scripts unchanged and swaps in the glass
+materials, the navy studio and the strip lights just before each render. Outputs get a
+`glass-` prefix in `OUTPUT_DIR`, so they never overwrite the originals. `art.py` writes
+`glass-vault.png`.
+
+```sh
+env SAMPLES=128 SIZE=1200 OUTPUT_DIR=/tmp/ranvier-studio blender --background --factory-startup --python-exit-code 1 --python tools/studio/glass_vault.py -- tools/studio/autopilot.py
+env SAMPLES=64 OUTPUT_DIR=/tmp/ranvier-studio blender --background --factory-startup --python-exit-code 1 --python tools/studio/glass_vault.py -- tools/studio/icons.py
+env SAMPLES=96 SIZE=1512 OUTPUT_DIR=/tmp/ranvier-studio blender --background --factory-startup --python-exit-code 1 --python tools/studio/glass_vault.py -- tools/studio/ecosystem.py
+python3 tools/studio/export_webp.py /tmp/ranvier-studio/glass-{autopilot,btc,swap,wallet,lending,lock,receipt}.png --quality 90 --trim --output-dir site/assets/3d
+```
+
+`/network/` uses the glass agent over its vault, the coin, swap, wallet and lending icons in
+the Agents section, and the lock and receipt in the feature cards. `ecosystem.py` is only
+needed for the lending icon; its glass ecosystem render is not used.
