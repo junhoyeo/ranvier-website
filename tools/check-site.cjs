@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Checks the built site in public/ (run `npm run build` first). Serves it with the vercel.json rules and
 // opens it in Google Chrome at several widths. It reports:
-//   - routes: / and /network/ serve their pages, /checkpoint1 redirects (307) to the deck PDF, nothing else is served
+//   - routes: / and /classic/ serve their pages, /network redirects (307) to /, /checkpoint1 redirects (307) to the deck PDF, nothing else is served
 //   - horizontal page overflow, fonts or images that did not load, and console errors
 //   - text below 4.5:1 contrast against the color behind it
 //   - copy that breaks the deck's writing rules (see README.md)
@@ -15,8 +15,8 @@ const BANNED_CHARS = [
 ];
 const BANNED_PHRASES = [/\bnot only\b/i, /\bis where\b/i, /\bat the (heart|center)\b/i, /\bby design\b/i, /\bit's\b|\bwe're\b|\bdon't\b|\bcan't\b|\bisn't\b/i];
 const WIDTHS = [1440, 1024, 768, 390, 320];
-// The original landing page and the /network/ redesign; both stay published side by side.
-const PAGES = ["/", "/network/"];
+// The Network redesign is the homepage; the original Autopilot landing stays at /classic/.
+const PAGES = ["/", "/classic/"];
 const FONTS = ['400 16px "Geist"', '600 16px "Geist"', '400 16px "Code"'];
 
 (async () => {
@@ -35,6 +35,12 @@ const FONTS = ['400 16px "Geist"', '600 16px "Geist"', '400 16px "Code"'];
     if (index.status !== 200) issues.push(`${path} returned ${index.status}`);
     if (index.robots !== "noindex") issues.push(`${path} is missing X-Robots-Tag: noindex`);
   }
+  for (const path of ["/network", "/network/"]) {
+    const legacy = await head(path);
+    if (legacy.status !== 307 || legacy.location !== "/") issues.push(`${path} returned ${legacy.status} to ${legacy.location}`);
+  }
+  for (const path of ["/network/styles.css", "/network/network.js"])
+    if ((await head(path)).status !== 200) issues.push(`${path} is not served`);
   const deck = await head("/checkpoint1");
   if (deck.status !== 307 || !/^\/Ranvier_Track1_Deck_draft_v\d+\.pdf$/.test(deck.location || "")) issues.push(`/checkpoint1 returned ${deck.status} to ${deck.location}`);
   else if ((await head(deck.location)).status !== 200) issues.push(`${deck.location} is not served`);

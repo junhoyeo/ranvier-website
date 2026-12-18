@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// /network/ page behavior: the ASCII field behind the hero, the mandate simulator, the sticky
+// Network homepage: the ASCII field behind the hero, the mandate simulator, the sticky
 // call-to-action bar, and the mobile menu. Nothing here connects a wallet or moves funds.
 
 // ---------------------------------------------------------------- ASCII field

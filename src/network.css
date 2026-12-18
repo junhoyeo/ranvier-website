@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
-/* Stylesheet for /network/, the Arc-style landing page. The original landing page keeps src/input.css. */
+/* Network homepage. The classic Autopilot page uses src/input.css. */
 @import "tailwindcss" source(none);
-@source "../site/network/index.html";
+@source "../site/index.html";
 @source "../site/network/network.js";
 
 /* Leave room for the dial below the buttons on landscape laptops. */

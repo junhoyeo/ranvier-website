@@ -9,6 +9,8 @@
     "api/gateway.js": { "maxDuration": 60 }
   },
   "redirects": [
+    { "source": "/network", "destination": "/", "permanent": false },
+    { "source": "/network/", "destination": "/", "permanent": false },
     {
       "source": "/checkpoint1",
       "destination": "/Ranvier_Track1_Deck_draft_v3.pdf",

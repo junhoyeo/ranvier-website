@@ -21,6 +21,7 @@ if (!/^Ranvier_Track1_Deck_draft_v\d+\.pdf$/.test(deck) || !existsSync(join(root
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 cpSync(join(site, "index.html"), join(out, "index.html"));
+cpSync(join(site, "classic"), join(out, "classic"), { recursive: true });
 cpSync(join(site, "app.js"), join(out, "app.js"));
 cpSync(join(site, "app"), join(out, "app"), { recursive: true });
 cpSync(join(site, "network"), join(out, "network"), { recursive: true });
@@ -67,5 +68,5 @@ for (const [input, output] of [
   });
 }
 console.log(
-  `public/ holds the landing page, /network/, Autopilot and ${decks.length} deck PDFs; /checkpoint1 selects ${deck}`,
+  `public/ holds the Network homepage, /classic/, /app/ and ${decks.length} deck PDFs; /checkpoint1 selects ${deck}`,
 );

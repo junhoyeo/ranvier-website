@@ -11,15 +11,16 @@ Ranvier’s website and investor relations (IR) materials: the product landing p
 
 Vercel serves the website and versioned presentation PDFs from this repository at `https://ranvier-network.vercel.app`.
 
-- `/` is the landing page in `site/`.
-- `/network/` is a second landing page in `site/network/`, styled after Arc Network with Pharos-style glass and ASCII art. Both pages stay published. `/network/` links back to `/` as the classic site; `/` is unchanged.
+- `/` is the Network homepage in `site/index.html`, styled after Arc Network with Pharos-style glass and ASCII art. Its script and stylesheet stay at `/network/network.js` and `/network/styles.css`.
+- `/classic/` keeps the original Autopilot landing page (`site/classic/index.html`). The homepage links to it as the classic site. Section links shared before the redesign, such as `/#ecosystem`, are forwarded to the same section at `/classic/`.
+- `/network` and `/network/` redirect (307, temporary) to `/`.
 - `/checkpoint1` redirects (307, temporary) to the PDF named in the redirect `destination` of `vercel.json`. It currently selects v3. When a new version ships, change that file name; the build reads it from there.
-- `npm run build` (`tools/build-site.mjs`) writes `public/`: both pages, their scripts, their assets, the two compiled stylesheets (`src/input.css` for `/`, `src/network.css` for `/network/`), and the versioned deck PDFs. No other file in the repository is served.
+- `npm run build` (`tools/build-site.mjs`) writes `public/`: both pages, their scripts, their assets, the two compiled stylesheets (`src/network.css` for `/`, `src/input.css` for `/classic/`), and the versioned deck PDFs. No other file in the repository is served.
 - Every file response carries `X-Robots-Tag: noindex`.
 
 ## Website development
 
-- `/` introduces Ranvier Autopilot. The physical dial and the simulator share a single per-trade limit. Visitors can test a 150 tUSDC order without connecting a wallet, then inspect a separate signed swap receipt. It then shows how Autopilot uses Ranvier, a shared Move runtime for DeFi apps on Bittensor. The four modules in the [ecosystem](https://ranvier-network.vercel.app/#ecosystem) point to the Autopilot demo, local Native Market, payments module and supply-only lending prototype. The developer section links to local setup and source. See [Ranvier Studio](tools/studio/README.md) to rebuild the artwork.
+- `/classic/` introduces Ranvier Autopilot. The physical dial and the simulator share a single per-trade limit. Visitors can test a 150 tUSDC order without connecting a wallet, then inspect a separate signed swap receipt. It then shows how Autopilot uses Ranvier, a shared Move runtime for DeFi apps on Bittensor. The four modules in the [ecosystem](https://ranvier-network.vercel.app/classic/#ecosystem) point to the Autopilot demo, local Native Market, payments module and supply-only lending prototype. The developer section links to local setup and source. See [Ranvier Studio](tools/studio/README.md) to rebuild the artwork.
 - `/app/` is a bilingual in-browser simulation with recurring buys, a stop-at-balance target, attack controls, revoke and receipt replay. Demo orders run in the visible tab only. It does not sign wallet messages or run a server.
 - [Native Market](https://ranvier-network.vercel.app/app/?wallet&native) uses the [shared Move gateway](https://github.com/junhoyeo/ranvier/blob/feat/ranvier-autopilot/tools/autopilot/NATIVE_MARKET.md) at `http://127.0.0.1:29817`. Sign in and authorize with chain ID 1; no Ethereum funds are needed. A signed budget, per-order cap, UTC daily cap, expiry and price tolerance apply to a single tUSDC → tBTC pool. Simulation, local credits, and escrow accounting are separate. The local scheduler can continue after logout. Stop pauses the scheduler; Revoke invalidates the grant.
 - For the optional Anvil profile select chain 31337 for escrow transactions. Save a recovery card before funding. [Wallet recovery](https://ranvier-network.vercel.app/app/?recover&native) reads current rights directly from that chain; it does not use cached amounts to authorize payouts. The card carries public deployment metadata, not login credentials. Normal withdrawals have a separate EIP-712 signature; withdrawal claims become payable after proof acceptance. A freeze permanently ends trading for all owners. Private Subtensor settlement is operated by the checked CLI; this browser does not broadcast on chain 42.
@@ -29,7 +30,7 @@ Vercel serves the website and versioned presentation PDFs from this repository a
 - `/app/#proof` opens a separate archived signed lab trade. **Verify proof and settlement** checks the transaction commitment, all 15 public fields and the SP1 Groth16 proof in a Web Worker, followed by the private checkpoint at 512 for blocks 32 and 290. The included proof covers policy arithmetic, not full Move execution. To independently verify the same exported public values and proof, run the Autopilot Solidity tests in the protocol repo.
 - `/app/?connect` pairs a hosted page with the operator's private Move runtime. The pairing key stays in the tab until reload. No wallet key or privileged API configuration is shipped to Vercel.
 - [The Blender studio](tools/studio/README.md) contains the original scene and render scripts for the vault, its three layers and all eight product icons.
-- `/network/` covers the same product in the Arc Network layout: a centered navy hero with the Vector limit dial inside three glass orbits over a live ASCII ripple, a strip of figures from the recorded swap, an Agents section, a mandate simulator, four feature cards, a ribbed blue band with the glass mark and FAQs. The Agents section shows the Studio agent and vault in glass beside the four vaults agents can use today (Autopilot, Native Market, agent payments and lending), each with abort codes that its app or Move module reports. The simulator repeats four of the vault checks in the browser (outbound transfer, limit per trade, budget, slippage) and shows the abort code the app uses for each. It connects no wallet. `glass_dials.py` renders the wide hero, `glass.py` renders the original rings and mark, and `glass_vault.py` re-renders the older Studio scenes in the same look.
+- `/` covers the same product in the Arc Network layout: a centered navy hero with the Vector limit dial inside three glass orbits over a live ASCII ripple, a strip of figures from the recorded swap, an Agents section, a mandate simulator, four feature cards, a ribbed blue band with the glass mark and FAQs. The Agents section shows the Studio agent and vault in glass beside the four vaults agents can use today (Autopilot, Native Market, agent payments and lending), each with abort codes that its app or Move module reports. The simulator repeats four of the vault checks in the browser (outbound transfer, limit per trade, budget, slippage) and shows the abort code the app uses for each. It connects no wallet. `glass_dials.py` renders the wide hero, `glass.py` renders the original rings and mark, and `glass_vault.py` re-renders the older Studio scenes in the same look.
 
 ```sh
 npm ci
@@ -37,7 +38,7 @@ npm run dev         # http://127.0.0.1:4321
 npm run build       # generate the Vercel public directory
 npm run check       # route/visual checks, requires Playwright and Chrome
 npm run check:app   # browser interactions and mobile layout
-npm run check:network # /network/ centered hero, Agents, simulator, sticky bar and mobile menu
+npm run check:network # / centered hero, Agents, simulator, sticky bar, mobile menu and /classic/ links
 ```
 
 ### Verify a saved receipt

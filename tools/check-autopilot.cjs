@@ -38,7 +38,7 @@ async function run() {
         );
       }
     };
-    await page.goto(base);
+    await page.goto(base + "/classic/");
     await wait("#dial-verdict", "Blocked");
     await click("#more");
     await wait("#dial-verdict", "Allowed");

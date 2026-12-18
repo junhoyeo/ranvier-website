@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Checks the behavior of /network/ in the built site (run `npm run build` first):
+// Checks the behavior of the Network homepage at / in the built site (run `npm run build` first):
 //   - the hero is centered at desktop and phone width: eyebrow, headline, buttons and glass rings
 //   - the Agents section lists four vaults, each with its glass art and abort codes, and the nav links to it
 //   - the mandate simulator gives the vault's verdict and abort code for each attempt and for edited terms
 //   - the vault log never scrolls sideways, at desktop or phone width
 //   - the sticky bar stays hidden over the hero and appears after it
 //   - the mobile menu opens as a modal dialog and closes from a link
-//   - the original landing page at / still serves its own Autopilot dial
+//   - the original Autopilot landing remains available at /classic/
 // Exit status is 1 when any check fails. Needs Playwright with Google Chrome (channel "chrome").
 const { chromium } = require("playwright");
 
@@ -21,7 +21,7 @@ const { chromium } = require("playwright");
 
   for (const width of [1440, 390]) {
     const page = await browser.newPage({ viewport: { width, height: 900 } });
-    await page.goto(base + "/network/", { waitUntil: "networkidle" });
+    await page.goto(base + "/", { waitUntil: "networkidle" });
     await page.evaluate(() => document.fonts.ready);
 
     // Centered hero: every block shares the page's center line. The rings' wrapper is measured because
@@ -47,6 +47,14 @@ const { chromium } = require("playwright");
     for (const [part, center] of Object.entries(hero.parts))
       expect(Math.abs(center - hero.page) <= 2, `${width}px: hero ${part} sits ${Math.round(center - hero.page)}px off center`);
     expect(hero.align === "center", `${width}px: hero headline is aligned ${hero.align}, expected center`);
+    expect(
+      await page.evaluate(() => [...document.querySelectorAll('a[aria-label="Homepage"]')].length === 3 && [...document.querySelectorAll('a[aria-label="Homepage"]')].every((link) => link.getAttribute("href") === "/")),
+      `${width}px: Network homepage logos do not all point to /`,
+    );
+    expect(
+      (await page.locator('footer a[href="/classic/"]').count()) === 1,
+      `${width}px: footer does not link to /classic/`,
+    );
 
     // Agents: four vaults with loaded glass art and at least one abort code each, linked from the nav.
     const agents = await page.evaluate(() =>
@@ -134,15 +142,42 @@ const { chromium } = require("playwright");
       expect((await page.getAttribute("#menu-open", "aria-expanded")) === "true", "menu button did not report aria-expanded=true");
       await page.click('#mobile-menu a[href="#faq"]');
       expect(!(await page.evaluate(() => document.getElementById("mobile-menu").open)), "mobile menu stayed open after a link");
+
+      await page.click("#menu-open");
+      expect((await page.locator('#mobile-menu a[href="/classic/"]').count()) === 1, "mobile menu does not link to /classic/");
+      await page.click('#mobile-menu a[href="/classic/"]');
+      await page.waitForURL(base + "/classic/");
+      expect((await page.title()).startsWith("Ranvier Autopilot"), "mobile Classic site link did not open the Autopilot landing");
+      await page.click(".nav .brand");
+      await page.waitForURL(base + "/");
+    } else {
+      const classicLink = page.locator('header > div > div:last-child > a[href="/classic/"]');
+      expect(await classicLink.isVisible(), "desktop header does not show a Classic site link");
+      await classicLink.click();
+      await page.waitForURL(base + "/classic/");
+      expect((await page.title()).startsWith("Ranvier Autopilot"), "desktop Classic site link did not open the Autopilot landing");
+      await page.click(".nav .brand");
+      await page.waitForURL(base + "/");
     }
     await page.close();
   }
 
-  // The original landing page is untouched and still runs its dial.
+  // Section links shared before the redesign, such as /#ecosystem, land on the same section at /classic/.
+  const shared = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  for (const section of ["ecosystem", "playground", "results"]) {
+    await shared.goto(`${base}/#${section}`);
+    await shared.waitForURL(`${base}/classic/#${section}`, { timeout: 5000 }).catch(() => {});
+    expect(shared.url() === `${base}/classic/#${section}`, `/#${section} went to ${shared.url()}, expected /classic/#${section}`);
+  }
+  await shared.goto(`${base}/#agents`);
+  expect(shared.url() === `${base}/#agents`, "/#agents left the Network homepage");
+  await shared.close();
+
+  // The original landing page is untouched and still runs its dial at /classic/.
   const classic = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-  await classic.goto(base + "/", { waitUntil: "networkidle" });
-  expect((await classic.title()).startsWith("Ranvier Autopilot"), "/ no longer serves the Autopilot landing page");
-  expect((await classic.locator("#dial-verdict").count()) === 1, "/ lost its Autopilot dial");
+  await classic.goto(base + "/classic/", { waitUntil: "networkidle" });
+  expect((await classic.title()).startsWith("Ranvier Autopilot"), "/classic/ no longer serves the Autopilot landing page");
+  expect((await classic.locator("#dial-verdict").count()) === 1, "/classic/ lost its Autopilot dial");
   await classic.close();
 
   await browser.close();
