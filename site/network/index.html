@@ -40,9 +40,9 @@
             </a>
           </div>
           <nav aria-label="Main" class="flex items-center gap-x-8 text-sm text-white/75 max-lg:hidden">
+            <a href="#agents" class="hover:text-white">Agents</a>
             <a href="#mandate" class="hover:text-white">Autopilot</a>
             <a href="#features" class="hover:text-white">Network</a>
-            <a href="#apps" class="hover:text-white">Apps</a>
             <a href="#faq" class="hover:text-white">FAQ</a>
           </nav>
           <div class="flex flex-1 items-center justify-end gap-x-3">
@@ -90,9 +90,9 @@
             </button>
           </div>
           <nav aria-label="Mobile" class="grid gap-y-1 px-4 pt-6 text-2xl font-light tracking-tight sm:px-6">
+            <a href="#agents" class="border-b border-white/10 py-4">Agents</a>
             <a href="#mandate" class="border-b border-white/10 py-4">Autopilot</a>
             <a href="#features" class="border-b border-white/10 py-4">Network</a>
-            <a href="#apps" class="border-b border-white/10 py-4">Apps</a>
             <a href="#faq" class="border-b border-white/10 py-4">FAQ</a>
             <a href="/" class="border-b border-white/10 py-4">Classic site</a>
             <a href="/app/" class="py-4">Launch app</a>
@@ -232,6 +232,151 @@
                 </dd>
               </div>
             </dl>
+          </div>
+        </section>
+
+        <!-- Agents: the glass agent over its vault, and the vaults agents run in today -->
+        <section id="agents" class="relative overflow-hidden bg-navy-950 py-24 text-white sm:py-32" aria-labelledby="agents-title">
+          <div class="absolute inset-0 bg-[radial-gradient(70%_60%_at_22%_55%,#1a2f9e_0%,#0b1550_42%,#030520_82%)]" aria-hidden="true"></div>
+          <div class="absolute inset-0 grid-field opacity-60" aria-hidden="true"></div>
+          <div class="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <p class="font-mono text-sm tracking-wide text-glass uppercase">
+              <span class="text-signal">{</span>Agents<span class="text-signal">}</span>
+            </p>
+            <h2 id="agents-title" class="mt-4 max-w-[24ch] text-4xl font-light tracking-tight text-balance sm:text-5xl">
+              Put an agent to work inside a vault
+            </h2>
+            <p class="mt-6 max-w-[52ch] text-lg text-pretty text-white/70">
+              The agent signs its own transactions, and a vault holds the funds. The vault's Move module decides what the
+              agent may do with them and how much each action may move.
+            </p>
+            <div class="mt-16 grid items-start gap-x-16 gap-y-14 lg:grid-cols-[5fr_7fr]">
+              <div class="mx-auto w-full max-w-sm lg:sticky lg:top-12 lg:max-w-none">
+                <div class="relative">
+                  <div class="absolute inset-[18%] rounded-full bg-[#3a4dff]/35 blur-3xl" aria-hidden="true"></div>
+                  <img
+                    src="/assets/3d/glass-autopilot.webp"
+                    width="882"
+                    height="1093"
+                    alt=""
+                    decoding="async"
+                    class="relative w-full motion-safe:animate-drift"
+                  />
+                </div>
+                <dl class="mt-8 grid gap-y-3 border-t border-white/10 pt-6 font-mono text-sm">
+                  <div class="flex gap-x-4">
+                    <dt class="w-16 shrink-0 tracking-wide text-glass uppercase">Agent</dt>
+                    <dd class="text-white/70">Signs each transaction.</dd>
+                  </div>
+                  <div class="flex gap-x-4">
+                    <dt class="w-16 shrink-0 tracking-wide text-glass uppercase">Vault</dt>
+                    <dd class="text-white/70">Holds the funds and runs the checks.</dd>
+                  </div>
+                </dl>
+              </div>
+              <ul id="agent-apps" role="list" class="divide-y divide-white/10 border-y border-white/10">
+                <li class="flex gap-x-5 py-8 sm:gap-x-8">
+                  <div class="flex size-20 shrink-0 items-center justify-center rounded-2xl bg-white/5 ring-1 ring-white/10 sm:size-24">
+                    <img src="/assets/3d/glass-btc.webp" width="368" height="350" alt="" decoding="async" class="size-14 object-contain sm:size-18" />
+                  </div>
+                  <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+                      <p class="font-mono text-sm tracking-wide text-white/65">//R.01</p>
+                      <p class="rounded-full px-2 py-0.5 font-mono text-xs bg-emerald-400/10 text-emerald-300">Interactive demo</p>
+                    </div>
+                    <h3 class="mt-2 text-2xl font-normal tracking-tight">
+                      <a href="/app/" class="inline-flex items-center gap-x-2 hover:text-glass">Autopilot
+                        <svg viewBox="0 0 16 16" class="size-4 shrink-0 fill-current" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M4.22 11.78a.75.75 0 0 1 0-1.06L9.44 5.5H5.75a.75.75 0 0 1 0-1.5h5.5a.75.75 0 0 1 .75.75v5.5a.75.75 0 0 1-1.5 0V6.56l-5.22 5.22a.75.75 0 0 1-1.06 0Z" /></svg></a
+                      >
+                    </h3>
+                    <p class="mt-2 max-w-[52ch] text-base text-pretty text-white/70">
+                      Buys tBTC on a schedule you choose. It stops at an optional target balance, when the budget or mandate
+                      runs out, or when you revoke it.
+                    </p>
+                    <ul role="list" aria-label="Abort codes" class="mt-4 flex flex-wrap gap-2 font-mono text-xs text-white/70">
+                      <li class="rounded-md bg-white/5 px-2 py-1 ring-1 ring-white/10">E_TRADE_CAP</li>
+                      <li class="rounded-md bg-white/5 px-2 py-1 ring-1 ring-white/10">E_SLIPPAGE</li>
+                      <li class="rounded-md bg-white/5 px-2 py-1 ring-1 ring-white/10">E_CAPABILITY_REVOKED</li>
+                    </ul>
+                  </div>
+                </li>
+                <li class="flex gap-x-5 py-8 sm:gap-x-8">
+                  <div class="flex size-20 shrink-0 items-center justify-center rounded-2xl bg-white/5 ring-1 ring-white/10 sm:size-24">
+                    <img src="/assets/3d/glass-swap.webp" width="314" height="257" alt="" decoding="async" class="size-14 object-contain sm:size-18" />
+                  </div>
+                  <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+                      <p class="font-mono text-sm tracking-wide text-white/65">//R.02</p>
+                      <p class="rounded-full px-2 py-0.5 font-mono text-xs bg-glass/10 text-glass">Local market</p>
+                    </div>
+                    <h3 class="mt-2 text-2xl font-normal tracking-tight">
+                      <a href="/app/?wallet&amp;native" class="inline-flex items-center gap-x-2 hover:text-glass">Native Market
+                        <svg viewBox="0 0 16 16" class="size-4 shrink-0 fill-current" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M4.22 11.78a.75.75 0 0 1 0-1.06L9.44 5.5H5.75a.75.75 0 0 1 0-1.5h5.5a.75.75 0 0 1 .75.75v5.5a.75.75 0 0 1-1.5 0V6.56l-5.22 5.22a.75.75 0 0 1-1.06 0Z" /></svg></a
+                      >
+                    </h3>
+                    <p class="mt-2 max-w-[52ch] text-base text-pretty text-white/70">
+                      Agents for different owners trade against one protected pool without sharing balances. Each vault also
+                      enforces a daily limit.
+                    </p>
+                    <ul role="list" aria-label="Abort codes" class="mt-4 flex flex-wrap gap-2 font-mono text-xs text-white/70">
+                      <li class="rounded-md bg-white/5 px-2 py-1 ring-1 ring-white/10">E_DAILY_CAP</li>
+                      <li class="rounded-md bg-white/5 px-2 py-1 ring-1 ring-white/10">E_TRADE_CAP</li>
+                      <li class="rounded-md bg-white/5 px-2 py-1 ring-1 ring-white/10">E_POOL_PRICE</li>
+                    </ul>
+                  </div>
+                </li>
+                <li class="flex gap-x-5 py-8 sm:gap-x-8">
+                  <div class="flex size-20 shrink-0 items-center justify-center rounded-2xl bg-white/5 ring-1 ring-white/10 sm:size-24">
+                    <img src="/assets/3d/glass-wallet.webp" width="405" height="342" alt="" decoding="async" class="size-14 object-contain sm:size-18" />
+                  </div>
+                  <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+                      <p class="font-mono text-sm tracking-wide text-white/65">//R.03</p>
+                      <p class="rounded-full px-2 py-0.5 font-mono text-xs bg-glass/10 text-glass">Move example</p>
+                    </div>
+                    <h3 class="mt-2 text-2xl font-normal tracking-tight">
+                      <a href="https://github.com/junhoyeo/ranvier/blob/feat/ranvier-autopilot/move/sources/payment_vault.move" class="inline-flex items-center gap-x-2 hover:text-glass">Agent payments
+                        <svg viewBox="0 0 16 16" class="size-4 shrink-0 fill-current" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M4.22 11.78a.75.75 0 0 1 0-1.06L9.44 5.5H5.75a.75.75 0 0 1 0-1.5h5.5a.75.75 0 0 1 .75.75v5.5a.75.75 0 0 1-1.5 0V6.56l-5.22 5.22a.75.75 0 0 1-1.06 0Z" /></svg></a
+                      >
+                    </h3>
+                    <p class="mt-2 max-w-[52ch] text-base text-pretty text-white/70">
+                      Pays services on an allowlist from a fixed budget. Each nonce works once per grant, and every payment returns
+                      a receipt.
+                    </p>
+                    <ul role="list" aria-label="Abort codes" class="mt-4 flex flex-wrap gap-2 font-mono text-xs text-white/70">
+                      <li class="rounded-md bg-white/5 px-2 py-1 ring-1 ring-white/10">E_RECIPIENT_NOT_ALLOWED</li>
+                      <li class="rounded-md bg-white/5 px-2 py-1 ring-1 ring-white/10">E_BUDGET_EXCEEDED</li>
+                      <li class="rounded-md bg-white/5 px-2 py-1 ring-1 ring-white/10">E_NONCE_REPLAY</li>
+                    </ul>
+                  </div>
+                </li>
+                <li class="flex gap-x-5 py-8 sm:gap-x-8">
+                  <div class="flex size-20 shrink-0 items-center justify-center rounded-2xl bg-white/5 ring-1 ring-white/10 sm:size-24">
+                    <img src="/assets/3d/glass-lending.webp" width="509" height="344" alt="" decoding="async" class="size-14 object-contain sm:size-18" />
+                  </div>
+                  <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+                      <p class="font-mono text-sm tracking-wide text-white/65">//R.04</p>
+                      <p class="rounded-full px-2 py-0.5 font-mono text-xs bg-glass/10 text-glass">Local prototype</p>
+                    </div>
+                    <h3 class="mt-2 text-2xl font-normal tracking-tight">
+                      <a href="https://github.com/junhoyeo/ranvier/tree/feat/ranvier-autopilot/move-profiles/native-lending" class="inline-flex items-center gap-x-2 hover:text-glass">Lending
+                        <svg viewBox="0 0 16 16" class="size-4 shrink-0 fill-current" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M4.22 11.78a.75.75 0 0 1 0-1.06L9.44 5.5H5.75a.75.75 0 0 1 0-1.5h5.5a.75.75 0 0 1 .75.75v5.5a.75.75 0 0 1-1.5 0V6.56l-5.22 5.22a.75.75 0 0 1-1.06 0Z" /></svg></a
+                      >
+                    </h3>
+                    <p class="mt-2 max-w-[52ch] text-base text-pretty text-white/70">
+                      Supplies one listed asset to a test lending pool and withdraws it back to the same vault. Only the owner
+                      can redeem, and a redemption pays the owner's own address.
+                    </p>
+                    <ul role="list" aria-label="Abort codes" class="mt-4 flex flex-wrap gap-2 font-mono text-xs text-white/70">
+                      <li class="rounded-md bg-white/5 px-2 py-1 ring-1 ring-white/10">E_CAP</li>
+                      <li class="rounded-md bg-white/5 px-2 py-1 ring-1 ring-white/10">E_NOT_AGENT</li>
+                      <li class="rounded-md bg-white/5 px-2 py-1 ring-1 ring-white/10">E_BORROWING_ENABLED</li>
+                    </ul>
+                  </div>
+                </li>
+              </ul>
+            </div>
           </div>
         </section>
 
@@ -481,52 +626,8 @@
           </div>
         </section>
 
-        <!-- Apps, //R.0x list -->
-        <section id="apps" class="bg-white py-24 sm:py-32" aria-labelledby="apps-title">
-          <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <p class="font-mono text-sm tracking-wide text-zinc-500 uppercase">
-              <span class="text-signal-ink">{</span>Built on Ranvier<span class="text-signal-ink">}</span>
-            </p>
-            <h2 id="apps-title" class="mt-4 max-w-[30ch] text-4xl font-light tracking-tight text-balance sm:text-5xl">Apps and examples</h2>
-            <ul role="list" class="mt-14 grid gap-x-12 gap-y-12 sm:grid-cols-2 lg:grid-cols-4">
-              <li class="flex flex-col gap-y-4 border-t border-zinc-950/10 pt-6">
-                <p class="font-mono text-sm tracking-wide text-zinc-500">//R.01</p>
-                <a href="/app/" class="group flex items-center gap-x-2 text-xl font-medium">
-                  Autopilot
-                  <svg viewBox="0 0 16 16" class="size-4 shrink-0 fill-current" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M4.22 11.78a.75.75 0 0 1 0-1.06L9.44 5.5H5.75a.75.75 0 0 1 0-1.5h5.5a.75.75 0 0 1 .75.75v5.5a.75.75 0 0 1-1.5 0V6.56l-5.22 5.22a.75.75 0 0 1-1.06 0Z" /></svg>
-                </a>
-                <p class="text-base text-pretty text-zinc-600">Schedule recurring buys with a signed budget and see which orders the vault blocks.</p>
-              </li>
-              <li class="flex flex-col gap-y-4 border-t border-zinc-950/10 pt-6">
-                <p class="font-mono text-sm tracking-wide text-zinc-500">//R.02</p>
-                <a href="/app/?wallet&amp;native" class="group flex items-center gap-x-2 text-xl font-medium">
-                  Native Market
-                  <svg viewBox="0 0 16 16" class="size-4 shrink-0 fill-current" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M4.22 11.78a.75.75 0 0 1 0-1.06L9.44 5.5H5.75a.75.75 0 0 1 0-1.5h5.5a.75.75 0 0 1 .75.75v5.5a.75.75 0 0 1-1.5 0V6.56l-5.22 5.22a.75.75 0 0 1-1.06 0Z" /></svg>
-                </a>
-                <p class="text-base text-pretty text-zinc-600">Swap tUSDC for tBTC. Two vaults trade against one pool without sharing balances.</p>
-              </li>
-              <li class="flex flex-col gap-y-4 border-t border-zinc-950/10 pt-6">
-                <p class="font-mono text-sm tracking-wide text-zinc-500">//R.03</p>
-                <a href="https://github.com/junhoyeo/ranvier/blob/feat/ranvier-autopilot/move/sources/payment_vault.move" class="group flex items-center gap-x-2 text-xl font-medium">
-                  Agent payments
-                  <svg viewBox="0 0 16 16" class="size-4 shrink-0 fill-current" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M4.22 11.78a.75.75 0 0 1 0-1.06L9.44 5.5H5.75a.75.75 0 0 1 0-1.5h5.5a.75.75 0 0 1 .75.75v5.5a.75.75 0 0 1-1.5 0V6.56l-5.22 5.22a.75.75 0 0 1-1.06 0Z" /></svg>
-                </a>
-                <p class="text-base text-pretty text-zinc-600">Pay allowlisted services from a fixed allowance and keep a receipt for each payment.</p>
-              </li>
-              <li class="flex flex-col gap-y-4 border-t border-zinc-950/10 pt-6">
-                <p class="font-mono text-sm tracking-wide text-zinc-500">//R.04</p>
-                <a href="https://github.com/junhoyeo/ranvier/tree/feat/ranvier-autopilot/move-profiles/native-lending" class="group flex items-center gap-x-2 text-xl font-medium">
-                  Lending
-                  <svg viewBox="0 0 16 16" class="size-4 shrink-0 fill-current" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M4.22 11.78a.75.75 0 0 1 0-1.06L9.44 5.5H5.75a.75.75 0 0 1 0-1.5h5.5a.75.75 0 0 1 .75.75v5.5a.75.75 0 0 1-1.5 0V6.56l-5.22 5.22a.75.75 0 0 1-1.06 0Z" /></svg>
-                </a>
-                <p class="text-base text-pretty text-zinc-600">Supply assets to a local test pool, then withdraw them to the same vault.</p>
-              </li>
-            </ul>
-          </div>
-        </section>
-
         <!-- FAQ -->
-        <section id="faq" class="border-t border-zinc-950/10 bg-white py-24 sm:py-32" aria-labelledby="faq-title">
+        <section id="faq" class="bg-white py-24 sm:py-32" aria-labelledby="faq-title">
           <div class="mx-auto grid max-w-7xl gap-x-12 gap-y-10 px-4 sm:px-6 lg:grid-cols-[5fr_7fr] lg:px-8">
             <h2 id="faq-title" class="text-4xl font-light tracking-tight sm:text-5xl">FAQs</h2>
             <div class="divide-y divide-zinc-950/10 border-y border-zinc-950/10">

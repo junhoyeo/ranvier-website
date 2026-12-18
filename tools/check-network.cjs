@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Checks the behavior of /network/ in the built site (run `npm run build` first):
 //   - the hero is centered at desktop and phone width: eyebrow, headline, buttons and glass rings
+//   - the Agents section lists four vaults, each with its glass art and abort codes, and the nav links to it
 //   - the mandate simulator gives the vault's verdict and abort code for each attempt and for edited terms
 //   - the vault log never scrolls sideways, at desktop or phone width
 //   - the sticky bar stays hidden over the hero and appears after it
@@ -46,6 +47,24 @@ const { chromium } = require("playwright");
     for (const [part, center] of Object.entries(hero.parts))
       expect(Math.abs(center - hero.page) <= 2, `${width}px: hero ${part} sits ${Math.round(center - hero.page)}px off center`);
     expect(hero.align === "center", `${width}px: hero headline is aligned ${hero.align}, expected center`);
+
+    // Agents: four vaults with loaded glass art and at least one abort code each, linked from the nav.
+    const agents = await page.evaluate(() =>
+      [...document.querySelectorAll("#agent-apps > li")].map((row) => ({
+        title: row.querySelector("h3")?.textContent.trim(),
+        art: [...row.querySelectorAll("img")].every((image) => image.complete && image.naturalWidth > 0),
+        codes: [...row.querySelectorAll('ul[aria-label="Abort codes"] li')].map((code) => code.textContent.trim()),
+      })),
+    );
+    expect(agents.length === 4, `${width}px: Agents lists ${agents.length} vaults, expected 4`);
+    for (const agent of agents) {
+      expect(agent.art, `${width}px: ${agent.title} art did not load`);
+      expect(agent.codes.length > 0 && agent.codes.every((code) => /^E_[A-Z_]+$/.test(code)), `${width}px: ${agent.title} abort codes ${agent.codes}`);
+    }
+    expect(
+      await page.evaluate(() => document.querySelectorAll('#mobile-menu a[href="#agents"], header nav a[href="#agents"]').length === 2),
+      `${width}px: the menus do not both link to #agents`,
+    );
 
     const pick = (value) =>
       page.evaluate((value) => {
