@@ -101,66 +101,61 @@
       </header>
 
       <main id="main">
-        <!-- Hero -->
+        <!-- Hero, centered at every width: headline, then the glass rings over an ASCII ripple -->
         <section class="relative overflow-hidden bg-navy-950 text-white" aria-labelledby="hero-title">
-          <div class="absolute inset-0 bg-[radial-gradient(120%_90%_at_75%_10%,#1a2f9e_0%,#0b1550_38%,#030520_80%)]" aria-hidden="true"></div>
+          <div class="absolute inset-0 bg-[radial-gradient(75%_55%_at_50%_78%,#1a2f9e_0%,#0b1550_45%,#030520_85%)]" aria-hidden="true"></div>
           <div class="absolute inset-0 grid-field" aria-hidden="true"></div>
           <canvas
             id="ascii-field"
-            class="absolute inset-0 size-full opacity-80 [mask-image:linear-gradient(to_left,black_35%,transparent_85%)] max-md:opacity-40"
+            class="absolute inset-0 size-full [mask-image:linear-gradient(to_bottom,transparent_32%,black_72%)]"
             aria-hidden="true"
           ></canvas>
-          <svg
-            id="hero-arc"
-            viewBox="0 0 1000 800"
-            preserveAspectRatio="xMaxYMid slice"
-            class="absolute inset-0 size-full max-md:hidden"
-            aria-hidden="true"
-          >
-            <path d="M560 -40 C 760 180, 960 300, 1060 660" class="fill-none stroke-white/20" stroke-width="1" />
-            <path d="M620 -40 C 800 160, 1000 260, 1100 560" class="fill-none stroke-white/10" stroke-width="1" />
-            <circle r="5" class="fill-signal">
-              <animateMotion dur="11s" repeatCount="indefinite" path="M560 -40 C 760 180, 960 300, 1060 660" />
-            </circle>
-          </svg>
-          <div class="relative mx-auto max-w-7xl px-4 pt-36 pb-24 sm:px-6 sm:pt-44 lg:px-8 lg:pb-32">
-            <div class="grid items-center gap-x-12 gap-y-14 lg:grid-cols-[13fr_9fr]">
-              <div>
-                <p class="font-mono text-sm tracking-wide text-glass uppercase">
-                  <span class="text-signal">{</span>Ranvier network<span class="text-signal">}</span>
-                </p>
-                <h1 id="hero-title" class="mt-6 max-w-[20ch] text-5xl font-light tracking-tight text-balance sm:text-7xl">
-                  Move execution for agents that move money
-                </h1>
-                <p class="mt-8 max-w-[40ch] text-lg text-pretty text-white/70 sm:text-xl">
-                  Ranvier runs Move programs for Bittensor. Your agent trades inside a vault that enforces the limits you
-                  signed, and you can verify a proven swap in your browser.
-                </p>
-                <div class="mt-10 flex flex-wrap items-center gap-x-6 gap-y-4">
-                  <a
-                    href="/app/"
-                    class="rounded-md bg-glass px-4 py-3 text-base font-medium text-navy-950 hover:bg-white focus-visible:outline-offset-2"
-                    >Try the demo</a
-                  >
-                  <a href="#mandate" class="flex items-center gap-x-2 text-base font-medium text-white hover:text-glass"
-                    >Sign a test mandate
-                    <svg viewBox="0 0 16 16" class="size-4 shrink-0 fill-current" aria-hidden="true">
-                      <path fill-rule="evenodd" clip-rule="evenodd" d="M2 8a.75.75 0 0 1 .75-.75h8.69L8.22 4.03a.75.75 0 0 1 1.06-1.06l4.5 4.5a.75.75 0 0 1 0 1.06l-4.5 4.5a.75.75 0 0 1-1.06-1.06l3.22-3.22H2.75A.75.75 0 0 1 2 8Z" />
-                    </svg>
-                  </a>
-                </div>
+          <div class="relative mx-auto max-w-7xl px-4 pt-36 pb-12 sm:px-6 sm:pt-44 sm:pb-16 lg:px-8">
+            <div class="mx-auto flex max-w-4xl flex-col items-center text-center">
+              <p class="font-mono text-sm tracking-wide text-glass uppercase">
+                <span class="text-signal">{</span>Ranvier network<span class="text-signal">}</span>
+              </p>
+              <h1 id="hero-title" class="mt-6 max-w-[22ch] text-5xl font-light tracking-tight text-balance sm:text-7xl">
+                Move execution for agents that move money
+              </h1>
+              <p class="mt-8 max-w-[44ch] text-lg text-pretty text-white/70 sm:text-xl">
+                Ranvier runs Move programs for Bittensor. Your agent trades inside a vault that enforces the limits you
+                signed, and you can verify a proven swap in your browser.
+              </p>
+              <div class="mt-10 flex flex-wrap items-center justify-center gap-x-6 gap-y-4">
+                <a
+                  href="/app/"
+                  class="rounded-md bg-glass px-4 py-3 text-base font-medium text-navy-950 hover:bg-white focus-visible:outline-offset-2"
+                  >Try the demo</a
+                >
+                <a href="#mandate" class="flex items-center gap-x-2 text-base font-medium text-white hover:text-glass"
+                  >Sign a test mandate
+                  <svg viewBox="0 0 16 16" class="size-4 shrink-0 fill-current" aria-hidden="true">
+                    <path fill-rule="evenodd" clip-rule="evenodd" d="M2 8a.75.75 0 0 1 .75-.75h8.69L8.22 4.03a.75.75 0 0 1 1.06-1.06l4.5 4.5a.75.75 0 0 1 0 1.06l-4.5 4.5a.75.75 0 0 1-1.06-1.06l3.22-3.22H2.75A.75.75 0 0 1 2 8Z" />
+                  </svg>
+                </a>
               </div>
-              <div class="relative mx-auto w-full max-w-md lg:max-w-none">
-                <div class="absolute inset-[12%] rounded-full bg-[#3a4dff]/40 blur-3xl" aria-hidden="true"></div>
-                <img
-                  src="/assets/3d/glass-rings.webp"
-                  width="1400"
-                  height="1400"
-                  alt=""
-                  fetchpriority="high"
-                  class="relative w-full motion-safe:animate-drift"
-                />
-              </div>
+            </div>
+            <div class="relative mx-auto mt-8 w-full max-w-sm sm:max-w-md lg:max-w-lg">
+              <div class="absolute inset-[14%] rounded-full bg-[#3a4dff]/40 blur-3xl" aria-hidden="true"></div>
+              <!-- A thin orbit behind the rings, Arc-style, with the signal dot passing behind the glass. -->
+              <svg id="hero-arc" viewBox="0 0 200 200" class="absolute -inset-[28%] size-[156%]" aria-hidden="true">
+                <g transform="rotate(-14 100 100)">
+                  <path d="M3 100a97 34 0 1 0 194 0a97 34 0 1 0-194 0" class="fill-none stroke-white/20" stroke-width="0.4" />
+                  <circle r="1.6" class="fill-signal">
+                    <animateMotion dur="14s" repeatCount="indefinite" path="M3 100a97 34 0 1 0 194 0a97 34 0 1 0-194 0" />
+                  </circle>
+                </g>
+              </svg>
+              <img
+                id="hero-rings"
+                src="/assets/3d/glass-rings.webp"
+                width="1400"
+                height="1400"
+                alt=""
+                fetchpriority="high"
+                class="relative w-full motion-safe:animate-drift"
+              />
             </div>
           </div>
         </section>

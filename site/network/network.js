@@ -8,6 +8,8 @@
 (() => {
   const canvas = document.getElementById("ascii-field");
   if (!canvas) return;
+  // The ripples spread from the glass rings, wherever the centered layout puts them.
+  const anchor = document.getElementById("hero-rings")?.parentElement;
   const context = canvas.getContext("2d");
   const ramp = " .:-=+*#%@";
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -16,18 +18,26 @@
   let rows = 0;
   let visible = true;
   let frame = 0;
+  let centerX = 0;
+  let centerY = 0;
+  let span = 1;
 
   function resize() {
     const ratio = Math.min(devicePixelRatio || 1, 2);
-    const { width, height } = canvas.getBoundingClientRect();
-    cell = width < 640 ? 13 : 15;
-    canvas.width = Math.round(width * ratio);
-    canvas.height = Math.round(height * ratio);
+    const box = canvas.getBoundingClientRect();
+    cell = box.width < 640 ? 13 : 15;
+    canvas.width = Math.round(box.width * ratio);
+    canvas.height = Math.round(box.height * ratio);
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
     context.font = `${cell}px Code, ui-monospace, monospace`;
     context.textBaseline = "top";
-    columns = Math.ceil(width / (cell * 0.62));
-    rows = Math.ceil(height / cell);
+    columns = Math.ceil(box.width / (cell * 0.62));
+    rows = Math.ceil(box.height / cell);
+    // The rings' wrapper does not drift, so it gives a steady center and scale.
+    const rings = anchor?.getBoundingClientRect();
+    span = Math.max(rings?.width || box.width / 3, 1);
+    centerX = rings ? rings.left - box.left + rings.width / 2 : box.width / 2;
+    centerY = rings ? rings.top - box.top + rings.height / 2 : box.height * 0.7;
   }
 
   function draw(time) {
@@ -36,16 +46,15 @@
     context.clearRect(0, 0, width, height);
     const step = cell * 0.62;
     for (let y = 0; y < rows; y++) {
+      // Rows are squashed, so the ripples lie on a floor seen at a low angle around the rings.
+      const dy = (((y + 0.5) * cell - centerY) / span) * 2.4;
       for (let x = 0; x < columns; x++) {
-        const u = x / columns;
-        const v = y / rows;
+        const dx = ((x + 0.5) * step - centerX) / span;
         // Rings travel outward from the glass object, brightest in a band just outside it, with a slow
         // diagonal swell so the pattern never repeats exactly.
-        const dx = (u - 0.74) * (width / height);
-        const dy = v - 0.42;
         const r = Math.sqrt(dx * dx + dy * dy);
-        const wave = Math.sin(r * 26 - t * 1.3) * 0.6 + Math.sin((u * 1.4 + v) * 7 + t * 0.5) * 0.4;
-        const band = Math.exp(-(((r - 0.44) / 0.2) ** 2));
+        const wave = Math.sin(r * 15 - t * 1.3) * 0.6 + Math.sin(dx * 4.5 + dy * 2.5 + t * 0.5) * 0.4;
+        const band = Math.exp(-(((r - 0.85) / 0.5) ** 2));
         const level = (wave * 0.5 + 0.5) * band;
         if (level < 0.14) continue;
         const index = Math.min(ramp.length - 1, Math.floor(level * ramp.length));

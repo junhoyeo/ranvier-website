@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Checks the behavior of /network/ in the built site (run `npm run build` first):
+//   - the hero is centered at desktop and phone width: eyebrow, headline, buttons and glass rings
 //   - the mandate simulator gives the vault's verdict and abort code for each attempt and for edited terms
 //   - the vault log never scrolls sideways, at desktop or phone width
 //   - the sticky bar stays hidden over the hero and appears after it
@@ -20,6 +21,32 @@ const { chromium } = require("playwright");
   for (const width of [1440, 390]) {
     const page = await browser.newPage({ viewport: { width, height: 900 } });
     await page.goto(base + "/network/", { waitUntil: "networkidle" });
+    await page.evaluate(() => document.fonts.ready);
+
+    // Centered hero: every block shares the page's center line. The rings' wrapper is measured because
+    // the image itself drifts.
+    const hero = await page.evaluate(() => {
+      const middle = (...elements) => {
+        const boxes = elements.map((element) => element.getBoundingClientRect());
+        return (Math.min(...boxes.map((box) => box.left)) + Math.max(...boxes.map((box) => box.right))) / 2;
+      };
+      const title = document.getElementById("hero-title");
+      const buttons = [...title.parentElement.querySelectorAll("a")];
+      return {
+        page: document.documentElement.clientWidth / 2,
+        parts: {
+          eyebrow: middle(title.previousElementSibling),
+          headline: middle(title),
+          buttons: middle(...buttons),
+          rings: middle(document.getElementById("hero-rings").parentElement),
+        },
+        align: getComputedStyle(title).textAlign,
+      };
+    });
+    for (const [part, center] of Object.entries(hero.parts))
+      expect(Math.abs(center - hero.page) <= 2, `${width}px: hero ${part} sits ${Math.round(center - hero.page)}px off center`);
+    expect(hero.align === "center", `${width}px: hero headline is aligned ${hero.align}, expected center`);
+
     const pick = (value) =>
       page.evaluate((value) => {
         const input = document.querySelector(`input[name="attempt"][value="${value}"]`);
