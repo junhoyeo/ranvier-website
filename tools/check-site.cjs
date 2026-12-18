@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Checks the built site in public/ (run `npm run build` first). Serves it with the vercel.json rules and
 // opens it in Google Chrome at several widths. It reports:
-//   - routes: / serves the page, /checkpoint1 redirects (307) to the deck PDF, nothing else is served
+//   - routes: / and /classic/ serve their pages, /network redirects (307) to /, /checkpoint1 redirects (307) to the deck PDF, nothing else is served
 //   - horizontal page overflow, fonts or images that did not load, and console errors
 //   - text below 4.5:1 contrast against the color behind it
 //   - copy that breaks the deck's writing rules (see README.md)
@@ -15,7 +15,9 @@ const BANNED_CHARS = [
 ];
 const BANNED_PHRASES = [/\bnot only\b/i, /\bis where\b/i, /\bat the (heart|center)\b/i, /\bby design\b/i, /\bit's\b|\bwe're\b|\bdon't\b|\bcan't\b|\bisn't\b/i];
 const WIDTHS = [1440, 1024, 768, 390, 320];
-const FONTS = ['400 16px "Google Sans"', '500 16px "Google Sans"', '400 16px "Google Sans Code"', 'italic 400 16px "Google Sans Code"', '700 16px "Ranvier Wordmark"'];
+// The Network redesign is the homepage; the original Autopilot landing stays at /classic/.
+const PAGES = ["/", "/classic/"];
+const FONTS = ['400 16px "Geist"', '600 16px "Geist"', '400 16px "Code"'];
 
 (async () => {
   const { createSiteServer } = await import("./serve.mjs");
@@ -28,9 +30,17 @@ const FONTS = ['400 16px "Google Sans"', '500 16px "Google Sans"', '400 16px "Go
     const response = await fetch(base + path, { redirect: "manual" });
     return { status: response.status, location: response.headers.get("location"), robots: response.headers.get("x-robots-tag") };
   };
-  const index = await head("/");
-  if (index.status !== 200) issues.push(`/ returned ${index.status}`);
-  if (index.robots !== "noindex") issues.push("/ is missing X-Robots-Tag: noindex");
+  for (const path of PAGES) {
+    const index = await head(path);
+    if (index.status !== 200) issues.push(`${path} returned ${index.status}`);
+    if (index.robots !== "noindex") issues.push(`${path} is missing X-Robots-Tag: noindex`);
+  }
+  for (const path of ["/network", "/network/"]) {
+    const legacy = await head(path);
+    if (legacy.status !== 307 || legacy.location !== "/") issues.push(`${path} returned ${legacy.status} to ${legacy.location}`);
+  }
+  for (const path of ["/network/styles.css", "/network/network.js"])
+    if ((await head(path)).status !== 200) issues.push(`${path} is not served`);
   const deck = await head("/checkpoint1");
   if (deck.status !== 307 || !/^\/Ranvier_Track1_Deck_draft_v\d+\.pdf$/.test(deck.location || "")) issues.push(`/checkpoint1 returned ${deck.status} to ${deck.location}`);
   else if ((await head(deck.location)).status !== 200) issues.push(`${deck.location} is not served`);
@@ -38,19 +48,19 @@ const FONTS = ['400 16px "Google Sans"', '500 16px "Google Sans"', '400 16px "Go
     const path = `/Ranvier_Track1_Deck_draft_v${version}.pdf`;
     if ((await head(path)).status !== 200) issues.push(`${path} is not served`);
   }
-  for (const path of ["/deck.html", "/vercel.json", "/README.md", "/src/input.css", "/tools/build-site.mjs", "/.env.local", "/assets/.DS_Store", "/assets/logos/aave.png"]) {
+  for (const path of ["/deck.html", "/vercel.json", "/README.md", "/src/input.css", "/src/network.css", "/tools/build-site.mjs", "/tools/studio/glass.py", "/.env.local", "/assets/.DS_Store", "/assets/logos/aave.png"]) {
     const { status } = await head(path);
     if (status !== 404) issues.push(`${path} returned ${status}; only the page, its assets, and versioned deck PDFs may be served`);
   }
 
   const browser = await chromium.launch({ channel: "chrome" });
-  for (const width of WIDTHS) {
+  for (const [path, width] of PAGES.flatMap((path) => WIDTHS.map((width) => [path, width]))) {
     const page = await browser.newPage({ viewport: { width, height: 900 } });
     const errors = [];
     page.on("console", (message) => message.type() === "error" && errors.push(message.text()));
     page.on("pageerror", (error) => errors.push(error.message));
     page.on("requestfailed", (request) => errors.push(`request failed: ${request.url()}`));
-    await page.goto(base + "/", { waitUntil: "networkidle" });
+    await page.goto(base + path, { waitUntil: "networkidle" });
     await page.evaluate(() => document.fonts.ready);
     const report = await page.evaluate(
       ({ fonts, chars, phrases, first }) => {
@@ -93,7 +103,9 @@ const FONTS = ['400 16px "Google Sans"', '500 16px "Google Sans"', '400 16px "Go
         };
         const seen = new Set();
         for (const element of document.querySelectorAll("body *")) {
-          if (element.closest("[hidden], [popover]:not(:popover-open), .sr-only, svg")) continue;
+          // [data-decorative][aria-hidden] marks texture drawn with characters (the /network/ ASCII art); it is
+          // not read as text, so contrast does not apply. Both attributes are required.
+          if (element.closest('[hidden], [popover]:not(:popover-open), .sr-only, svg, [data-decorative][aria-hidden="true"]')) continue;
           const own = [...element.childNodes].some((node) => node.nodeType === 3 && node.textContent.trim());
           if (!own) continue;
           const style = getComputedStyle(element);
@@ -129,13 +141,13 @@ const FONTS = ['400 16px "Google Sans"', '500 16px "Google Sans"', '400 16px "Go
       },
       { fonts: FONTS, chars: BANNED_CHARS, phrases: BANNED_PHRASES.map((r) => ({ source: r.source, flags: r.flags })), first: width === WIDTHS[0] },
     );
-    for (const item of [...report, ...errors]) issues.push(`${width}px: ${item}`);
+    for (const item of [...report, ...errors]) issues.push(`${path} ${width}px: ${item}`);
     await page.close();
   }
   await browser.close();
   server.close();
   for (const issue of issues) console.log(issue);
-  console.log(`WIDTHS ${WIDTHS.length}, ISSUES ${issues.length}`);
+  console.log(`PAGES ${PAGES.length}, WIDTHS ${WIDTHS.length}, ISSUES ${issues.length}`);
   process.exit(issues.length ? 1 : 0);
 })().catch((error) => {
   console.error(error);

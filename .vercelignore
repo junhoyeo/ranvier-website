@@ -1,0 +1,7 @@
+/qa/
+.env*
+/node_modules/
+/public/
+/.git/
+/deck.html
+/assets/
