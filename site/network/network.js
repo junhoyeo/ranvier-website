@@ -57,8 +57,13 @@
     }
   }
 
+  let last = 0;
   function loop(time) {
-    if (visible) draw(time);
+    // The wave moves slowly, so 30 frames a second looks the same and halves the drawing work.
+    if (visible && time - last >= 33) {
+      last = time;
+      draw(time);
+    }
     frame = requestAnimationFrame(loop);
   }
 
