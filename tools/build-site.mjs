@@ -23,6 +23,7 @@ mkdirSync(out, { recursive: true });
 cpSync(join(site, "index.html"), join(out, "index.html"));
 cpSync(join(site, "app.js"), join(out, "app.js"));
 cpSync(join(site, "app"), join(out, "app"), { recursive: true });
+cpSync(join(site, "network"), join(out, "network"), { recursive: true });
 const walletRelay = process.env.RANVIER_WALLET_RELAY;
 const walletApi = process.env.RANVIER_WALLET_API;
 if (process.env.VERCEL_ENV === "production" && (walletRelay || walletApi))
@@ -56,14 +57,15 @@ cpSync(join(site, "assets"), join(out, "assets"), {
 });
 const decks = readdirSync(root).filter((name) => /^Ranvier_Track1_Deck_draft_v\d+\.pdf$/.test(name));
 for (const name of decks) cpSync(join(root, name), join(out, name));
-execFileSync(
-  join(root, "node_modules", ".bin", "tailwindcss"),
-  ["-i", "src/input.css", "-o", "public/styles.css", "--minify"],
-  {
+for (const [input, output] of [
+  ["src/input.css", "public/styles.css"],
+  ["src/network.css", "public/network/styles.css"],
+]) {
+  execFileSync(join(root, "node_modules", ".bin", "tailwindcss"), ["-i", input, "-o", output, "--minify"], {
     cwd: root,
     stdio: "inherit",
-  },
-);
+  });
+}
 console.log(
-  `public/ holds the landing page, Autopilot and ${decks.length} deck PDFs; /checkpoint1 selects ${deck}`,
+  `public/ holds the landing page, /network/, Autopilot and ${decks.length} deck PDFs; /checkpoint1 selects ${deck}`,
 );

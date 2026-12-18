@@ -46,7 +46,8 @@ export function createSiteServer({ live }) {
     }
     let path;
     if (!live) path = within(out, url.pathname);
-    else if (url.pathname === "/styles.css") path = join(out, "styles.css");
+    else if (url.pathname === "/styles.css" || url.pathname === "/network/styles.css")
+      path = join(out, url.pathname.slice(1));
     else if (/^\/Ranvier_Track1_Deck_draft_v\d+\.pdf$/.test(url.pathname))
       path = join(root, url.pathname.slice(1));
     else path = within(site, url.pathname);
