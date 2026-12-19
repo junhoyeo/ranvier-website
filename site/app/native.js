@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { NativeRuntime, baseOrigin } from "./native-runtime.js";
 import { testMarket } from "./environment.js";
+import { attachPlan } from "./native-plan.js";
+import { bindTabs, presentTabs, tab } from "./tabs.js";
+import { renderClmm, cleanClmm } from "./clmm.js";
+import { lendingAmount, lendingName, lendingReceipt, renderLending, validateLending } from "./lending.js";
 import {
   claimFrozenBalance,
   claimWithdrawal,
@@ -22,7 +26,7 @@ let runtime,
   quote,
   recovery,
   busy = false,
-  ko = false,
+  ko = query.get("lang") === "ko",
   last;
 const L = (en, kr) => (ko ? kr : en);
 const fmt = (n) => Number(n).toLocaleString("en-US", { maximumFractionDigits: 8 });
@@ -78,8 +82,198 @@ function eventRow(e) {
   const symbol = icon(e.ok ? (e.type === "swap" ? "swap" : "wallet") : "shield");
   return activityRow(e, symbol, eventName(e), escape(e.code) + " / " + proofLabel(e.proof));
 }
+// Product state is scoped to a single in-memory wallet session. A delayed
+// response from an old wallet must never repaint the next wallet's screen.
+let generation = 0, expiryTimer, lending, lendingStatus = "off", lendingRender, fetching, polledAt = 0;
+function endSession() {
+  const previous = runtime;
+  generation++;
+  clearTimeout(expiryTimer);
+  runtime = draft = recovery = quote = last = lending = lendingRender = fetching = null;
+  lendingStatus = "off";
+  busy = false;
+  close();
+  cleanClmm($("clmm-view"));
+  for (const id of ["sheet", "activity-view", "lending-view", "lending-summary", "strategy", "result",
+    "reserve-panel", "feed", "facts", "budget", "mandate-actions", "holdings", "total", "allocation",
+    "plan-status", "audit", "proof-panel"]) $(id).replaceChildren();
+  previous?.logout().catch(() => {});
+  draw();
+}
+
+function startSession(session) {
+  if (session.sessionExpiresAt) expiryTimer = setTimeout(() => {
+    if (session === runtime) endSession();
+  }, Math.max(0, session.sessionExpiresAt * 1000 - Date.now()));
+  if (testMarket) loadLending(session, true);
+}
+async function loadLending(session, check = false) {
+  if (!session || session !== runtime || fetching) return;
+  fetching = session;
+  if (check) lendingStatus = "loading";
+  try {
+    if (check && !(await session.capabilities())?.lending?.enabled) {
+      if (runtime === session) lendingStatus = "off";
+      return;
+    }
+    if (session !== runtime) return;
+    const raw = await session.lendingRequest("/lending/state");
+    if (session !== runtime) return;
+    if (!lending || BigInt(raw.version) >= BigInt(lending.version)) {
+      lending = validateLending(raw, session.owner);
+      lendingStatus = "ready";
+    }
+  } catch {
+    if (runtime !== session) return;
+    if (session.expired) return endSession();
+    lendingStatus = "error";
+  } finally {
+    if (fetching === session) {
+      fetching = null;
+      polledAt = Date.now();
+      if (!busy && !$("dialog").open) draw();
+    }
+  }
+}
+
+async function lendingRequest(...args) {
+  const session = runtime;
+  if (!session) throw Error(L("Sign in again.", "다시 로그인하세요."));
+  try { return await session.lendingRequest(...args); }
+  finally { if (runtime === session && session.expired) endSession(); }
+}
+
+function openLendingReceipt(id) {
+  const session = runtime;
+  const event = lending?.events.find(e => String(e.id) === String(id));
+  if (!event || !session || session.expired) return;
+  lendingReceipt(event, {
+    show, ko, state: lending, request: lendingRequest,
+    current: () => session === runtime && !session.expired,
+  });
+}
+
+function activity(s) {
+  if (!s) return [];
+  const entries = s.events.map(e => {
+    const product = e.automatic || ["grant", "revoke"].includes(e.type) ? "autopilot" : "clmm";
+    const usdc = Math.abs(e.before.usdc - e.after.usdc) / 1e6;
+    const btc = Math.abs(e.before.btc - e.after.btc) / 1e8;
+    const changes = [usdc && fmt(usdc) + " tUSDC", btc && fmt(btc) + " tBTC"].filter(Boolean);
+    return {
+      key: [product, s.instance, s.owner, e.id].join(":"), product,
+      id: e.id, time: e.time, automatic: !!e.automatic, type: e.type, title: eventName(e),
+      detail: changes.join(e.type === "swap" ? " → " : " · ") || e.code,
+      status: !e.ok ? "blocked" : testMarket ? e.localChain ? "recorded" : "pending"
+        : e.proof.status === "settled" ? "settled" : "executed",
+    };
+  });
+  for (const e of lending?.events ?? []) {
+    entries.push({
+      key: ["lending", lending.instance, lending.evmOwner, e.id].join(":"), product: "lending",
+      id: e.id, time: e.time, automatic: false, type: e.op, title: lendingName(e.op, ko),
+      detail: BigInt(e.amount) ? lendingAmount(e.amount, lending.decimals, lending.symbol)
+        : L("Vault ", "금고 ") + short(lending.vault),
+      status: "executed",
+    });
+  }
+  return entries;
+}
+
 function draw() {
+  const session = runtime;
+  if (session?.expired) return endSession();
   const s = state();
+  dashboard(s);
+  const view = tab;
+  const current = () => session && runtime === session && tab === view && !session.expired;
+  const setBusy = value => {
+    if (runtime !== session) return;
+    busy = value;
+    if (!value) draw();
+  };
+  const onOpen = entry => {
+    if (busy || !current()) return;
+    if (entry.product !== "lending") return submit(() => receipt(entry.id));
+    openLendingReceipt(entry.id);
+  };
+  presentTabs({ ko, state: s, native: true, eventRow, onOpen, entries: view === "activity" ? activity(s) : [] });
+  if (!s) return;
+  if (view === "clmm") {
+    renderClmm($("clmm-view"), {
+      ko, state: s, current, busy: setBusy,
+      quote: async amount => {
+        try { return await session.quote(amount); }
+        finally { if (runtime === session && (session.expired || tab === view)) draw(); }
+      },
+      action: async (name, value) => {
+        if (!current()) throw Error(L("Sign in again.", "다시 로그인하세요."));
+        if (name === "deposit") return depositDialog();
+        if (name === "edit") return policyForm();
+        if (name === "receipt") return receipt(value);
+        if (name !== "confirmSwap") throw Error("Unknown action");
+        const result = await session.execute("swap", value);
+        if (!current()) return;
+        last = result.events.find(e => e.id === result.submittedId);
+        if (!last?.ok || last.type !== "swap" || last.automatic)
+          throw Error(last?.code || L("Check the order in Activity.", "실행 기록에서 주문을 확인하세요."));
+        return last;
+      },
+    });
+  }
+  if (view === "autopilot") {
+    if (last?.type === "swap" && !last.automatic && !s.agentError) $("result").hidden = true;
+    if (s.usdc < 1e6 && !s.market.frozen && !s.market.settlementPending) {
+      $("run").classList.add("fund-first");
+      $("edit").hidden = true;
+    }
+  }
+  if (view === "overview" && lending && lendingStatus === "ready") {
+    const summary = $("lending-summary");
+    summary.hidden = false;
+    summary.innerHTML = `<span class="event-icon">${icon("vault")}</span><div>
+      <h2>${L("Lending vault", "예치 금고")}</h2><p></p></div>
+      <button class="button secondary">${L("Open lending", "예치 보기")}${icon("arrow-right")}</button>`;
+    const line = summary.querySelector("p");
+    line.className = "sensitive";
+    line.textContent = lending.created
+      ? lendingAmount(lending.available, lending.decimals, lending.symbol) + L(" available", " 사용 가능") +
+        " · " + lendingAmount(lending.receipts, lending.decimals, "aToken")
+      : L("Set individual limits for a separate Aave Move vault.", "별도 Aave Move 금고에서 예치 한도를 설정하세요.");
+  }
+  if (view !== "lending") return;
+  const root = $("lending-view");
+  if (lendingStatus !== "ready") {
+    lendingRender = null;
+    const loading = lendingStatus === "loading", failed = lendingStatus === "error";
+    root.innerHTML = `<section class="panel product-unavailable" role="status">${icon("vault")}
+      <div><h2>${L("Aave Move vault", "Aave Move 금고")}</h2><p>${loading
+        ? L("Opening your lending account…", "예치 계좌를 불러오는 중입니다…")
+        : failed ? L("Couldn’t load your lending balance. Try again.", "예치 잔액을 불러오지 못했습니다. 다시 시도하세요.")
+        : L("This market has no lending reserve. Only trading is available.", "이 마켓에는 예치 준비금이 없어 거래만 가능합니다.")}</p></div>
+      ${failed ? `<button class="button secondary">${L("Retry", "다시 시도")}</button>` : ""}</section>`;
+    if (failed) root.querySelector("button").onclick = () => {
+      loadLending(session, true);
+      draw();
+    };
+    return;
+  }
+  const key = [lending.instance, lending.version, lending.active, lending.expiresAt <= Date.now()/1000, ko].join(":");
+  if (key === lendingRender) return;
+  renderLending(root, {
+    state: lending, ko, show, close, request: lendingRequest, current, busy: setBusy,
+    sign: typed => session.signLending(typed),
+    commit: next => {
+      if (!current()) return;
+      lending = validateLending(next, session.owner);
+      polledAt = Date.now();
+      draw();
+    },
+  });
+  lendingRender = key;
+}
+
+function dashboard(s) {
   workspace({ ko, active: Boolean(s), native: true });
   $("mode-button").querySelector("b").textContent = testMarket ? L("Test market", "테스트 마켓") : "Native Market";
   $("mode-detail").hidden = false;
@@ -96,6 +290,7 @@ function draw() {
     "Native Market · 테스트 자산 전용 · 서명된 가격 보고서",
   );
   $("reset").textContent = runtime ? L("Sign out", "로그아웃") : L("Open wallet", "지갑 열기");
+  $("wallet").disabled = busy;
   $("wallet").textContent = runtime?.owner ? short(runtime.owner) : L("Connect wallet", "지갑 연결");
   if (!s) return;
   const left = s.budget - s.used,
@@ -119,8 +314,10 @@ function draw() {
             : L("Authorized", "위임 완료");
   $("live").innerHTML = `<i></i>${status}`;
   $("live").className = "live" + (s.market.frozen || !ready ? " protected" : "");
-  $("balance-label").textContent = L("Your isolated vault", "내 격리 금고");
+  $("balance-label").textContent = L("CLMM vault balance", "CLMM 금고 잔액");
   balancesView({ usdc: s.usdc / 1e6, btc: s.btc / 1e8, price: s.market.price });
+  $("run").classList.remove("fund-first");
+  $("edit").hidden = false;
   $("run").innerHTML =
     icon(needsFunds ? "wallet" : ready ? "swap" : "agent") +
     (needsFunds
@@ -134,13 +331,14 @@ function draw() {
     s.market.frozen || s.market.settlementPending;
   $("plan").innerHTML = icon("clock") + L("Plan recurring buys", "정기 매수 계획");
   $("plan-status").hidden = !s.automatic;
+  const nextBuy = s.nextRun ? new Date(s.nextRun * 1000).toLocaleString(ko ? "ko-KR" : "en-US") : "—";
   $("plan-status").textContent = s.automatic
-    ? L(`Buying ${fmt(s.orderUSDC)} tUSDC of tBTC every ${s.intervalSeconds}s. Runs after sign-out.`,
-        `${s.intervalSeconds}초마다 ${fmt(s.orderUSDC)} tUSDC만큼 tBTC를 매수합니다. 로그아웃 후에도 계속됩니다.`)
+    ? L(`Next buy: ${fmt(s.orderUSDC)} tUSDC at ${nextBuy}. Runs after sign-out.`,
+        `다음 매수: ${nextBuy}, ${fmt(s.orderUSDC)} tUSDC. 로그아웃 후에도 계속됩니다.`)
     : "";
 
   $("mandate-title").textContent = L("Native agent mandate", "네이티브 에이전트 위임");
-  $("activity-title").textContent = L("Shared market activity", "공유 시장 기록");
+  $("activity-title").textContent = L("Trading activity", "거래 내역");
   $("edit").innerHTML = icon("sliders") + L("Edit mandate", "위임 수정");
   $("all").textContent = L("View all", "전체 보기");
   budgetView(left, s.budget, L("Budget left", "남은 예산"));
@@ -208,7 +406,7 @@ function draw() {
   $("reserve-panel").classList.add("native-reserve");
   $("reserve-panel").innerHTML =
     `${icon("vault")}<div><h3>${funded ? L("Test asset custody", "테스트 자산 보관") : testMarket ? L("Test balance", "테스트 잔액") : L("Local test balance", "로컬 테스트 잔액")}</h3><p>${escape(statusText)}</p></div><div class="native-funds">${buttons.join("")}</div>`;
-  for (const el of document.querySelectorAll("button")) el.disabled = busy;
+  for (const el of document.querySelectorAll("#hero button,.dashboard button")) el.disabled = busy;
   $("run").disabled =
     busy || (needsFunds && !canFund) || (!needsFunds && ready && (!s.market.priceValid || !daily || !left));
   if (locked) {
@@ -358,6 +556,7 @@ function scheduleForm() {
       <button class="button primary" type="submit">${L("Start agent", "자동 운용 시작")}</button>
     </form>`,
   );
+  attachPlan($("native-plan"), s, ko);
 }
 function attack() {
   show(
@@ -396,6 +595,15 @@ async function receipt(id) {
       ]),
     ])}</dl>${available ? `<button type="button" class="button primary" id="native-check">${L("Verify execution", "실행 증명 검증")}</button><p class="proof-note" role="status" id="native-check-result"></p>` : ""}<details><summary>${L("Raw receipt", "원본 영수증")}</summary><pre>${escape(JSON.stringify(e, null, 2))}</pre></details>`,
   );
+  if (tab === "activity") {
+    const product = e.automatic || ["grant", "revoke"].includes(e.type) ? "autopilot" : "clmm";
+    const link = document.createElement("button");
+    link.type = "button";
+    link.className = "text-button";
+    link.textContent = product === "clmm" ? L("Open CLMM", "CLMM 보기") : L("Open Autopilot", "자동 운용 보기");
+    link.onclick = () => document.querySelector(`#vault-nav [data-tab="${product}"]`).click();
+    $("sheet").append(link);
+  }
   if (testMarket && !chain) {
     const refresh = document.createElement("button");
     refresh.type = "button";
@@ -566,11 +774,14 @@ function recoveryDialog() {
 }
 async function submit(fn) {
   if (busy) return;
+  const started = generation;
   busy = true;
   draw();
   try {
     await fn();
   } catch (error) {
+    if (started !== generation) return;
+    if (runtime?.expired) return endSession();
     if ($("dialog").open)
       $("sheet").insertAdjacentHTML(
         "beforeend",
@@ -579,12 +790,15 @@ async function submit(fn) {
     else
       show(L("Native Market error", "Native Market 오류"), `<p class="warning">${escape(error.message)}</p>`);
   } finally {
-    busy = false;
-    draw();
+    if (started === generation) {
+      busy = false;
+      draw();
+    }
   }
 }
 document.addEventListener("submit", (event) => {
   const form = event.target;
+  if (!["wallet-login", "settings", "native-plan", "deposit", "withdraw", "swap-order"].includes(form.id)) return;
   event.preventDefault();
   submit(async () => {
     if (form.id === "wallet-login") {
@@ -604,6 +818,7 @@ document.addEventListener("submit", (event) => {
         if (cancelled()) return session.logout();
         runtime = session;
         close();
+        startSession(session);
       } catch (error) {
         hint.textContent = error.message;
       }
@@ -673,9 +888,18 @@ document.addEventListener("submit", (event) => {
 });
 document.addEventListener("click", (event) => {
   const target = event.target.closest("button");
-  if (!target || busy || (target.form && target.type === "submit") || target.id === "native-check") return;
+  if (!target || busy || target.closest("#clmm-view,#lending-view,#activity-view,#lending-summary") ||
+      (target.form && target.type === "submit") || target.id === "native-check") return;
   const [action, arg] = (target.dataset.action || target.id).split(":");
-  if (action === "search") return searchWorkspace(show, state()?.events.map(eventRow).join(""));
+  if (action === "search") {
+    const events = state()?.events.map(eventRow) ?? [];
+    for (const e of lending?.events ?? []) {
+      events.push(activityRow({ ...e, ok: true }, icon("vault"), lendingName(e.op, ko),
+        L("Lending", "예치") + " #" + e.id, "lendingReceipt"));
+    }
+    return searchWorkspace(show, events.join(""));
+  }
+  if (action === "lendingReceipt") return openLendingReceipt(arg);
   if (!action || target.hasAttribute("data-target") || ["nav-toggle", "hide-nav", "privacy", "allocation-toggle"].includes(action)) return;
   submit(async () => {
     if (action === "close") return close();
@@ -684,8 +908,10 @@ document.addEventListener("click", (event) => {
       ko = !ko;
       return draw();
     }
-    if (action === "wallet" || action === "reset")
-      return runtime ? (await runtime.logout(), location.replace("/app/?wallet&native")) : login();
+    if (action === "wallet" || action === "reset") {
+      if (runtime) endSession();
+      return login();
+    }
     if (action === "run")
       return state().usdc < 1e6 ? depositDialog() : active(state()) ? swapForm() : policyForm();
     if (action === "deposit") return depositDialog();
@@ -781,27 +1007,45 @@ document.addEventListener("click", (event) => {
       close();
     }
     if (action === "receipt") return receipt(Number(arg));
-    if (action === "all")
-      return show(
-        L("All native activity", "전체 네이티브 기록"),
-        `<div class="feed">${state().events.map(eventRow).join("")}</div>`,
-      );
   });
 });
 $("dialog").addEventListener("click", (e) => {
   if (e.target === $("dialog")) close();
 });
+bindTabs(draw, () => busy);
 draw();
 if (!testMarket && query.has("recover")) recoveryDialog();
 else if (query.has("wallet")) login();
-// Poll only an authenticated, visible workspace. Never overwrite an open review
-// or wallet request: each mutation refreshes and validates its own response.
-setInterval(async () => {
-  if (!runtime || busy || document.hidden || $("dialog").open) return;
-  try {
-    await runtime.state();
+window.ethereum?.on?.("accountsChanged", accounts => {
+  if (runtime && accounts?.[0]?.toLowerCase() !== runtime.owner) endSession();
+});
+window.ethereum?.on?.("disconnect", () => { if (runtime) endSession(); });
+window.ethereum?.on?.("chainChanged", chain => {
+  if (!runtime) return;
+  // Only the legacy local escrow requires a switch between signing and funding.
+  if (!testMarket && state()?.market.mode === "escrow" && /^0x(?:0*1|0*7a69)$/i.test(chain)) {
+    draft = quote = null;
+    cleanClmm($("clmm-view"));
+    if (!busy && !recovery) close();
     draw();
+  } else endSession();
+});
+
+// One serial poll loop for every tab. Never replace an open wallet review.
+async function poll() {
+  const session = runtime;
+  try {
+    if (session?.expired) return endSession();
+    if (!session || busy || document.hidden || $("dialog").open) return;
+    await session.state();
+    if (runtime !== session || busy || $("dialog").open) return;
+    draw();
+    if (lendingStatus === "ready" && Date.now() - polledAt > 30000 &&
+        ["overview", "lending", "activity"].includes(tab)) await loadLending(session);
   } catch {
-    /* retain last verified state; explicit actions report errors */
+    if (runtime === session && session.expired) endSession();
+  } finally {
+    setTimeout(poll, 5000);
   }
-}, 5000);
+}
+setTimeout(poll, 5000);

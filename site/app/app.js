@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { bindTabs, marketLink, presentTabs, tab } from "./tabs.js";
 import { createVault } from "./demo.js";
 import { testMarket } from "./environment.js";
 import { projectBuys } from "./plan.js";
@@ -27,7 +28,7 @@ let engine,
   selected = "limit",
   busy = false,
   unavailable = false;
-let ko = false;
+let ko = query.get("lang") === "ko";
 const L = (en, kr) => (ko ? kr : en);
 const fmt = (n) => Number(n).toLocaleString("en-US", { maximumFractionDigits: 8 });
 const short = (x) => (x ? x.slice(0, 6) + "…" + x.slice(-4) : "");
@@ -106,6 +107,16 @@ function show(title, html, kicker = "Ranvier") {
 const close = () => $("dialog").close();
 function draw() {
   const s = state();
+  dashboard(s);
+  const entries = tab === "activity" && s ? s.events.map(e => ({
+    key: [local ? "move" : "demo", s.instance, s.owner, e.id].join(":"),
+    id: e.id, time: e.time, product: local ? "autopilot" : "demo",
+    type: e.type, automatic: !!e.automatic, title: label(e), detail: summary(e),
+    status: !e.ok ? "blocked" : !local ? "simulated" : e.proof?.status === "settled" ? "settled" : "executed",
+  })) : [];
+  presentTabs({ ko, state: s, entries, eventRow, onOpen: entry => submit(() => receipt(entry.id)) });
+}
+function dashboard(s) {
   workspace({ ko, active: Boolean(s) });
   $("mode-button").querySelector("b").textContent = local ? L("Move VM", "Move VM") : L("Demo", "데모");
   $("wallet").textContent = local
@@ -485,7 +496,7 @@ function setupWalletProfiles() {
   buttons.forEach((item, index) => {
     item.onclick = () => {
       if (busy) return;
-      if (profiles[index].native) return location.replace("/app/?wallet&native");
+      if (profiles[index].native) return location.replace(marketLink());
       input.value = profiles[index].endpoint;
       display();
     };
@@ -1501,7 +1512,8 @@ document.addEventListener("click", (e) => {
     return;
   }
   if (key === "search") return searchWorkspace(show, state()?.events.map(eventRow).join(""));
-  if (testMarket && ["wallet", "mode-button"].includes(key)) return location.assign("/app/?wallet&native");
+  if ((testMarket && ["wallet", "mode-button"].includes(key)) ||
+      (key === "wallet" && !local && tab === "clmm")) return location.assign(marketLink());
   if (key === "mode-button") return chooseMode();
   if (key === "reset") {
     if (local) chooseMode();
@@ -1544,11 +1556,6 @@ document.addEventListener("click", (e) => {
       else demo.stop();
       close();
     },
-    all: () =>
-      show(
-        L("All activity", "전체 실행 기록"),
-        `<div class="feed">${state().events.map(eventRow).join("")}</div>`,
-      ),
     attack,
     select: () => {
       selected = arg;
@@ -1603,6 +1610,7 @@ $("dialog").addEventListener("close", () => {
   const form = $("pair");
   if (form) form.elements.pairing.value = "";
 });
+bindTabs(draw, () => busy);
 if (local) {
   try {
     engine = new Runtime(runtimeURL);

@@ -55,16 +55,6 @@ document.addEventListener("keydown", (e) => {
 for (const button of document.querySelectorAll("[data-target]")) {
   button.onclick = () => $(button.dataset.target).click();
 }
-function highlight() {
-  const links = [...$("sidebar").querySelectorAll('a[href^="#"]')];
-  const current = links.find(link => link.hash === location.hash) || links[0];
-  for (const link of links) {
-    if (link === current) link.setAttribute("aria-current", "page");
-    else link.removeAttribute("aria-current");
-  }
-}
-window.addEventListener("hashchange", highlight);
-highlight();
 const korean = () => document.documentElement.lang === "ko";
 function describe(id, label) {
   $(id).setAttribute("aria-label", label);
@@ -93,13 +83,12 @@ $("allocation-toggle").onclick = () => {
 export function workspace({ ko, active, native = false }) {
   document.documentElement.lang = ko ? "ko" : "en";
   for (const t of strings) t.label.textContent = ko ? t.ko : t.en;
-  $("page-title").textContent = native ? "Native Market" : (ko ? "금고 개요" : "Vault overview");
   $("language").textContent = ko ? "EN" : "한국어";
   $("other-market").hidden = native;
   $("proof-nav").hidden = native;
   $("welcome").hidden = active;
   $("mobile-demo").hidden = true;
-  for (const id of ["vault-nav", "live", "hero", "privacy"]) $(id).hidden = !active;
+  for (const id of ["live", "hero", "privacy"]) $(id).hidden = !active;
   document.querySelector(".dashboard").hidden = !active;
   if (!active) {
     $("reserve-panel").hidden = $("result").hidden = true;
@@ -148,14 +137,14 @@ export function budgetView(left, total, label) {
   $("meter").style.setProperty("--remaining", remaining + "%");
 }
 
-export function activityRow(event, symbol, title, detail) {
+export function activityRow(event, symbol, title, detail, action = "receipt") {
   const ko = korean();
   const date = new Date(event.time);
   const time = date.toLocaleString(ko ? "ko-KR" : "en-US", {
     month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
   });
   const status = event.ok ? (ko ? "완료" : "Completed") : (ko ? "차단됨" : "Blocked");
-  return `<button class="event" data-action="receipt:${event.id}">
+  return `<button class="event" data-action="${action}:${event.id}">
     <span class="event-icon">${symbol}</span>
     <span class="event-body"><b>${title}</b><small>${detail}</small></span>
     <span class="event-time">${time}</span>
@@ -168,8 +157,11 @@ export function activityRow(event, symbol, title, detail) {
 export function searchWorkspace(show, receipts) {
   const ko = korean();
   const title = ko ? "작업 및 영수증 검색" : "Search actions and receipts";
-  const actions = ["all", "plan", "edit", "attack", "sample", "import", "fundedSample", "wallet", "mode-button"]
-    .map($).filter(node => !node.disabled && !node.closest("[hidden]"));
+  const actions = [
+    ...$("vault-nav").querySelectorAll("a"),
+    ...["plan", "edit", "attack", "sample", "import", "fundedSample", "wallet", "mode-button"]
+      .map($).filter(node => !node.disabled && !node.closest("[hidden]")),
+  ];
   show(title, `<input id="find" type="search" autocomplete="off" aria-label="${title}"
     placeholder="${ko ? "작업 이름 또는 영수증 번호" : "Action or receipt number"}">
     <div id="matches"></div><p class="empty" hidden>${ko ? "검색 결과가 없습니다." : "No matching actions or receipts."}</p>`);
@@ -177,8 +169,7 @@ export function searchWorkspace(show, receipts) {
   for (const target of actions) {
     const item = document.createElement("button");
     item.className = "find-item";
-    item.textContent = target.id === "all" ? (ko ? "전체 실행 기록" : "All activity")
-      : target.id === "mode-button" ? (ko ? "작업 공간 전환" : "Switch workspace")
+    item.textContent = target.id === "mode-button" ? (ko ? "작업 공간 전환" : "Switch workspace")
       : target.textContent.trim();
     item.onclick = (event) => {
       event.stopPropagation();

@@ -5,13 +5,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#171822" media="(prefers-color-scheme: dark)" />
-    <title>Ranvier Autopilot</title>
+    <title>Ranvier</title>
     <meta name="ranvier-wallet-api" content="http://127.0.0.1:29815" />
     <link rel="canonical" href="/app/" />
     <link rel="preload" href="/assets/fonts/Geist.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="/app/styles.css" />
     <link rel="stylesheet" href="/app/sheets.css" />
     <link rel="stylesheet" href="/app/trend.css" />
+    <link rel="stylesheet" href="/app/tabs.css" />
+    <link rel="stylesheet" href="/app/clmm.css" />
+    <link rel="stylesheet" href="/app/lending.css" />
+    <link rel="stylesheet" href="/app/activity.css" />
     <link rel="icon" href="/assets/ranvier.svg" type="image/svg+xml" />
     <script src="/app/bootstrap.js" type="module"></script>
   </head>
@@ -29,14 +33,15 @@
         </div>
         <button id="mode-button" aria-describedby="mode-detail">
           <span class="workspace-icon" data-icon="vault"></span>
-          <span>Autopilot<b>Demo</b></span><span data-icon="chevron-down"></span>
+          <span><span data-ko="내 작업 공간">Workspace</span><b>Demo</b></span><span data-icon="chevron-down"></span>
         </button>
         <nav aria-label="Workspace">
-          <a class="nav-item" aria-current="page" href="#overview" data-icon="home" data-ko="개요">Overview</a>
           <div id="vault-nav">
-            <a class="nav-item" href="#holdings-card" data-icon="pie" data-ko="보유 자산">Holdings</a>
-            <a class="nav-item" href="#mandate" data-icon="sliders" data-ko="에이전트 위임">Agent mandate</a>
-            <button class="nav-item" data-target="all" data-icon="activity" data-ko="실행 기록">Activity</button>
+            <a class="nav-item" data-tab="overview" href="?tab=overview" data-icon="home" data-ko="개요">Overview</a>
+            <a class="nav-item" data-tab="autopilot" href="?tab=autopilot" data-icon="agent" data-ko="자동 운용">Autopilot</a>
+            <a class="nav-item" data-tab="clmm" href="?tab=clmm" data-icon="swap">CLMM</a>
+            <a class="nav-item" data-tab="lending" href="?tab=lending" data-icon="vault" data-ko="예치">Lending</a>
+            <a class="nav-item" data-tab="activity" href="?tab=activity" data-icon="activity" data-ko="실행 기록">Activity</a>
           </div>
           <div id="proof-nav">
             <h2 data-ko="검증">Verification</h2>
@@ -69,7 +74,7 @@
         </header>
         <div class="content">
           <div class="heading">
-            <h1 id="page-title">Autopilot</h1>
+            <h1 id="page-title" tabindex="-1">Overview</h1>
             <span class="live" id="live" hidden></span>
             <span id="mobile-demo" data-ko="데모" hidden>Demo</span>
           </div>
@@ -79,6 +84,7 @@
             <h2 data-ko="지갑을 연결해 금고를 열어보세요">Connect a wallet to open your vault</h2>
             <button class="button primary" data-target="wallet" data-ko="지갑 연결">Connect wallet</button>
           </div>
+          <section id="strategy" class="panel" hidden></section>
           <div id="hero" hidden>
             <div class="hero-actions">
               <button class="button primary" id="run"></button>
@@ -109,6 +115,7 @@
               </section>
             </div>
           </div>
+          <section id="lending-summary" class="panel" hidden></section>
           <div class="dashboard" hidden>
             <section id="mandate" class="panel mandate">
               <div class="mandate-card" aria-hidden="true">
@@ -138,6 +145,10 @@
               <div class="audit" id="audit"></div>
             </section>
           </div>
+          <section id="market-preview" class="panel" hidden></section>
+          <div id="clmm-view" hidden></div>
+          <div id="lending-view" hidden></div>
+          <div id="activity-view" hidden></div>
           <footer><span id="notice"></span></footer>
         </div>
       </main>

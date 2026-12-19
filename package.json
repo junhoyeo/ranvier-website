@@ -11,6 +11,8 @@
     "check:app": "node tools/check-autopilot.cjs",
     "check:wallet": "node tools/check-wallet.cjs",
     "check:native": "node tools/check-native-market.cjs",
+    "check:defi": "node tools/check-defi.cjs",
+    "check:plans": "node --test tools/check-demo.mjs tools/check-native-plan.mjs tools/check-native-runtime.mjs",
     "check:native:escrow": "node tools/check-native-escrow.cjs",
     "check:native:wallet": "node tools/check-native-wallet.cjs",
     "check:funded": "node tools/check-funded-wallet.cjs",

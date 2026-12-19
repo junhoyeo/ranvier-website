@@ -316,11 +316,14 @@ async function run() {
     await page.setViewportSize({ width: 375, height: 812 });
     await page.emulateMedia({ colorScheme: "dark" });
     await click("#nav-toggle");
-    await click('#sidebar a[href="#mandate"]');
+    await click('#sidebar a[data-tab="autopilot"]');
+    await wait("#strategy", "정기 매수");
     assert.equal(await page.locator("#nav-toggle").getAttribute("aria-expanded"), "false");
     await click("#nav-toggle");
-    await click('#sidebar [data-target="all"]');
-    await wait("dialog", "전체 실행 기록");
+    await click('#sidebar a[data-tab="activity"]');
+    await wait("#page-title", "실행 기록");
+    await page.locator(".activity-row").first().click();
+    await page.locator("dialog[open]").waitFor();
     await click(".close");
     await page.setViewportSize({ width: 1440, height: 860 });
     console.log("Landing, demo, attacks, revocation, regrant, language and responsive app passed");

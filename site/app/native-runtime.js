@@ -9,6 +9,11 @@ const EXECUTIONS = new Set(["swap", "limit", "slip", "transfer"]);
 const MARKET = "Ranvier tUSDC/tBTC 0.05%";
 const VAULT_MODULE = `0x${"0".repeat(60)}5a17`;
 const MAX_DURATION_HOURS = 168;
+const LENDING_PROFILE = "ranvier-native-lending-v1";
+
+// A network failure, unreadable success response or gateway timeout can occur
+// after the engine has committed. Never treat these as a rejected order.
+class UncertainResponse extends Error {}
 
 const fail = (message) => {
   throw new Error(`Ranvier Native Market: ${message}`);
@@ -214,17 +219,49 @@ function validateState(value) {
 
 export class NativeRuntime {
   #session;
+  #expiresAt;
   #api;
   #generation = 0;
+  #orderKeys = new WeakMap();
+  #discovery = 0;
+  #lendingEnabled = false;
+  #lendingVersion = -1;
+  #lendingInstance = null;
   constructor(base, _key = "", session = "", expiresAt = 0) {
-    if (!/^[a-f0-9]{64}$/.test(session) || !Number.isSafeInteger(expiresAt)) fail("invalid session");
+    if (!/^[a-f0-9]{64}$/.test(session) || !Number.isSafeInteger(expiresAt) || expiresAt < 0)
+      fail("invalid session");
     this.base = baseOrigin(base);
     this.#api = this.base + "/api/v1";
     this.#session = session;
+    this.#expiresAt = expiresAt;
     this.owner = null;
     this.current = null;
   }
-  async #request(path, method = "GET", body) {
+  get sessionExpiresAt() {
+    return this.#expiresAt;
+  }
+  get expired() {
+    // sign-in.js and the gateway use Unix seconds. Older local callers omit the expiry.
+    if (this.#session && this.#expiresAt && Date.now() / 1000 >= this.#expiresAt) this.#invalidate();
+    return !this.#session;
+  }
+  #invalidate() {
+    this.#session = "";
+    this.owner = null;
+    this.current = null;
+    this.#lendingEnabled = false;
+    this.#generation++;
+  }
+  #active() {
+    if (this.expired) fail("session expired or rejected; sign in again");
+    if (testMarket && this.#api !== location.origin + "/api/v1") {
+      this.#invalidate();
+      fail("test market origin changed; sign in again");
+    }
+  }
+  async #request(path, method = "GET", body, key) {
+    this.#active();
+    const logout = path === "/session/logout";
     let response;
     try {
       response = await fetch(this.#api + path, {
@@ -232,7 +269,7 @@ export class NativeRuntime {
         headers: {
           Accept: "application/json",
           Authorization: "Bearer " + this.#session,
-          ...(body ? { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() } : {}),
+          ...(body ? { "Content-Type": "application/json", "Idempotency-Key": key ?? crypto.randomUUID() } : {}),
         },
         credentials: "omit",
         cache: "no-store",
@@ -242,38 +279,73 @@ export class NativeRuntime {
         body: body ? JSON.stringify(body) : undefined,
       });
     } catch {
-      fail("Native Market runtime is unreachable");
+      if (!logout) this.#active();
+      throw new UncertainResponse("Ranvier Native Market: runtime is unreachable");
+    }
+    if (response.status === 401) {
+      this.#invalidate();
+      if (logout) return;
+      fail("session expired or rejected; sign in again");
     }
     const json = await response.json().catch(() => null);
-    if (!response.ok) fail(typeof json?.error === "string" ? json.error : `HTTP ${response.status}`);
+    if (!logout) this.#active();
+    const detail = typeof json?.error === "string" ? json.error : `HTTP ${response.status}`;
+    if (response.status >= 500 || response.status === 408 ||
+      (response.ok && (!json || typeof json !== "object" || Array.isArray(json))))
+      throw new UncertainResponse(`Ranvier Native Market: ${response.ok ? "unreadable response" : detail}`);
+    if (!response.ok) fail(detail);
     return object(json, "API response");
   }
   #accept(value) {
+    this.#active();
     const state = validateState(value);
     if (testMarket && state.market.mode !== "local") fail("The hosted market accepts test credits only");
-    if (this.current && ["agent", "instance", "vault"].some((key) => this.current[key] !== state[key]))
+    if (this.current && ["agent", "instance", "vault"].some((key) => this.current[key] !== state[key])) {
+      this.#invalidate();
       fail("market identity changed; reconnect the wallet");
-    if (this.owner && state.owner !== this.owner) fail("market owner changed; reconnect the wallet");
+    }
+    if (this.owner && state.owner !== this.owner) {
+      this.#invalidate();
+      fail("market owner changed; reconnect the wallet");
+    }
     const revision = state.market.revision;
     if (this.current && revision < this.current.market.revision) fail("market revision moved backwards");
+    this.#generation++;
     this.current = state;
     return state;
   }
   #wallet() {
+    this.#active();
     if (!window.ethereum?.request) fail("an EIP-1193 wallet is required");
     return window.ethereum;
   }
+  async #assertWallet(owner = this.owner) {
+    const wallet = this.#wallet();
+    const accounts = await wallet.request({ method: "eth_accounts" });
+    this.#active();
+    if (!owner || typeof accounts?.[0] !== "string" || accounts[0].toLowerCase() !== owner) {
+      this.#invalidate();
+      fail("wallet account changed");
+    }
+    const chain = await wallet.request({ method: "eth_chainId" });
+    this.#active();
+    if (wallet !== this.#wallet() || typeof chain !== "string" || !/^0x0*1$/i.test(chain)) {
+      this.#invalidate();
+      fail("wallet must be on Ethereum chain 1");
+    }
+  }
   async #assertOwner() {
     await this.state();
-    const account = (await this.#wallet().request({ method: "eth_accounts" }))[0];
-    if (address(account, "selected wallet") !== this.owner) fail("wallet account changed");
-    if (BigInt(await this.#wallet().request({ method: "eth_chainId" })) !== 1n)
-      fail("wallet must be on Ethereum chain 1");
+    await this.#assertWallet();
   }
   async state() {
     const generation = ++this.#generation;
     const value = await this.#request("/state");
-    if (generation !== this.#generation) return this.current;
+    this.#active();
+    if (generation !== this.#generation) {
+      if (!this.current) fail("market refresh superseded");
+      return this.current;
+    }
     return this.#accept(value);
   }
   async connect() {
@@ -281,13 +353,101 @@ export class NativeRuntime {
       (await this.#wallet().request({ method: "eth_requestAccounts" }))[0],
       "wallet account",
     );
-    if (BigInt(await this.#wallet().request({ method: "eth_chainId" })) !== 1n)
-      fail("wallet must be on Ethereum chain 1");
+    this.#active();
+    if (this.owner && this.owner !== owner) {
+      this.#invalidate();
+      fail("wallet account changed");
+    }
+    await this.#assertWallet(owner);
     const state = await this.state();
+    this.#active();
     if (state.owner !== null && address(state.owner, "state.owner") !== owner)
       fail("native vault belongs to another wallet");
     this.owner = owner;
     return owner;
+  }
+  async capabilities() {
+    if (!testMarket) return null;
+    const discovery = ++this.#discovery;
+    this.#lendingEnabled = false;
+    const products = await this.#request("/capabilities");
+    this.#active();
+    if (discovery !== this.#discovery) fail("capability check superseded");
+    if (products.profile !== "ranvier-test-market-v1") fail("incompatible test market");
+    this.#lendingEnabled = products.lending?.profile === LENDING_PROFILE && products.lending.enabled === true;
+    return products;
+  }
+  #requireLending() {
+    this.#active();
+    if (!testMarket || !this.#lendingEnabled || !this.owner)
+      fail("Lending is unavailable on this market");
+  }
+  async lendingRequest(path, body, key) {
+    this.#requireLending();
+    const read = path === "/lending/state" ||
+      (typeof path === "string" && /^\/lending\/receipts\/[1-9][0-9]{0,14}$/.test(path));
+    if (read) {
+      if (body !== undefined || key !== undefined) fail("unexpected lending read parameters");
+    } else {
+      if (path !== "/lending/prepare" && path !== "/lending/actions") fail("unsupported lending route");
+      body = structuredClone(object(body, "lending request"));
+      key ??= crypto.randomUUID();
+      if (typeof key !== "string" || !/^[A-Za-z0-9._:-]{1,128}$/.test(key))
+        fail("invalid lending request key");
+      await this.#assertWallet();
+      this.#requireLending();
+    }
+    let result;
+    try {
+      result = await this.#request(path, read ? "GET" : "POST", body, key);
+    } catch (error) {
+      if (path !== "/lending/actions" || !(error instanceof UncertainResponse)) throw error;
+      // Lending stores the exact signed request and result by owner and key.
+      await this.#assertWallet();
+      this.#requireLending();
+      result = await this.#request(path, "POST", body, key);
+    }
+    this.#requireLending();
+    if (path === "/lending/state" || path === "/lending/actions" || path === "/lending/prepare") {
+      const state = result.state ?? result;
+      const instance = bytes32(state.instance, "lending instance");
+      if (state.profile !== LENDING_PROFILE || address(state.evmOwner, "lending owner") !== this.owner ||
+        (this.#lendingInstance && instance !== this.#lendingInstance))
+        fail("unexpected lending vault");
+      const version = epoch(state.version, "lending version");
+      if (version < this.#lendingVersion) fail("stale lending state");
+      this.#lendingInstance = instance;
+      this.#lendingVersion = version;
+    }
+    return result;
+  }
+  async signLending(typedData) {
+    this.#requireLending();
+    typedData = structuredClone(object(typedData, "lending typed data"));
+    await this.#assertWallet();
+    this.#requireLending();
+    const { domain, message, primaryType } = typedData;
+    if (primaryType !== "LendingAction" || domain?.name !== "Ranvier Native Lending" ||
+      domain.version !== "1" || domain.chainId !== 1 || message?.origin !== location.origin ||
+      address(message.owner, "lending owner") !== this.owner)
+      fail("invalid lending signature identity");
+    const checkFresh = () => {
+      if ((this.#lendingInstance && bytes32(domain.salt, "lending salt") !== this.#lendingInstance) ||
+        epoch(message.version, "lending version") < this.#lendingVersion ||
+        epoch(message.expiresAt, "lending expiry") <= Date.now() / 1000)
+        fail("stale lending signature");
+    };
+    checkFresh();
+    const signature = await this.#wallet().request({
+      method: "eth_signTypedData_v4",
+      params: [this.owner, JSON.stringify(typedData)],
+    });
+    if (typeof signature !== "string" || !/^0x[0-9a-fA-F]{130}$/.test(signature))
+      fail("wallet returned an invalid signature");
+    await this.#assertWallet();
+    this.#requireLending();
+    checkFresh();
+    return signature;
   }
   #typed(typedData, policy, action) {
     if (
@@ -430,6 +590,9 @@ export class NativeRuntime {
       head: s.head,
       amount,
     });
+    this.#active();
+    if (this.current.head !== s.head || this.current.actionNonce !== s.actionNonce || this.current.nonce !== s.nonce)
+      fail("stale native quote");
     for (const key of [
       "owner",
       "instance",
@@ -472,9 +635,12 @@ export class NativeRuntime {
     await this.#assertOwner();
     const s = this.current;
     let body = { type, nonce: s.nonce, actionNonce: s.actionNonce };
-    if (quote) {
+    if (quote || type === "swap") {
       if (
-        type !== "swap" ||
+        type !== "swap" || !quote ||
+        address(quote.owner, "quote owner") !== this.owner ||
+        bytes32(quote.instance, "quote instance") !== s.instance ||
+        bytes32(quote.agent, "quote agent") !== s.agent ||
         quote.nonce !== s.nonce ||
         quote.actionNonce !== s.actionNonce ||
         quote.head !== s.head ||
@@ -490,7 +656,26 @@ export class NativeRuntime {
         round: quote.round,
       };
     }
-    return this.#accept(await this.#request("/actions", "POST", body));
+    // Reconfirming the same reviewed quote cannot create a different request.
+    const key = this.#orderKeys.get(quote) ?? crypto.randomUUID();
+    if (quote) this.#orderKeys.set(quote, key);
+    try {
+      return this.#accept(await this.#request("/actions", "POST", body, key));
+    } catch (error) {
+      if (!testMarket || !(error instanceof UncertainResponse)) throw error;
+      // Only a matching committed request can resolve a lost confirmation.
+      // A later swap by this wallet (including Autopilot) is not evidence.
+      let order;
+      try {
+        order = await this.#request("/orders/" + key);
+      } catch {
+        this.#active();
+      }
+      if (order?.found !== true || !Number.isSafeInteger(order.submittedId) || order.submittedId < 1)
+        fail(`Order outcome unknown (${key}). Check Activity before trying again.`);
+      const next = await this.state();
+      return this.#accept({ ...next, submittedId: order.submittedId });
+    }
   }
   async schedule(automatic, intervalSeconds, preferences) {
     if (typeof automatic !== "boolean") fail("automatic must be boolean");
@@ -539,12 +724,9 @@ export class NativeRuntime {
     return this.#request("/receipts/" + integer(id, "receipt", 1) + "/chain");
   }
   async logout() {
-    try {
-      await this.#request("/session/logout", "POST", {});
-    } finally {
-      this.owner = null;
-      this.current = null;
-      this.#session = "";
-    }
+    if (this.expired) return;
+    const pending = this.#request("/session/logout", "POST", {});
+    this.#invalidate();
+    await pending;
   }
 }

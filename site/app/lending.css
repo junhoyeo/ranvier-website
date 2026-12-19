@@ -1,0 +1,136 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+.lending-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap);
+  padding-bottom: 20px;
+  font-variant-numeric: tabular-nums;
+}
+.lending-page .panel { padding: var(--space); }
+.lending-page .panel-title { margin-bottom: 16px; }
+.lending-page .panel-title > span:not(.live), .lending-caption { color: var(--muted); font-size: 12px; }
+.lending-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); }
+.lending-grid .panel { display: flex; flex-direction: column; }
+.lending-grid h2 { font-size: 14px; }
+.lending-amount {
+  overflow-wrap: anywhere;
+  font-size: clamp(20px, 2vw, 26px);
+  font-weight: 480;
+  letter-spacing: -.04em;
+  line-height: 1.2;
+}
+.lending-caption { margin: 5px 0 16px; }
+.lending-meter { height: 7px; margin: 11px 0 21px; overflow: hidden; border-radius: 99px; background: var(--subtle); }
+.lending-meter i { display: block; width: var(--used); height: 100%; border-radius: inherit; background: var(--primary); }
+.lending-page dl { margin-top: auto; }
+.lending-page dl > div { display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); }
+.lending-page dl > div:last-child { padding-bottom: 0; }
+.lending-page dt { color: var(--muted); font-size: 12px; }
+.lending-page dd { min-width: 0; overflow-wrap: anywhere; font-size: 12px; text-align: right; }
+.lending-lifecycle .panel-title { flex-wrap: wrap; }
+.lending-lifecycle .panel-title p, .lending-owner-actions p { margin-top: 4px; color: var(--muted); font-size: 12px; }
+.lending-inactive { color: var(--muted); background: var(--subtle); }
+.lending-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin: 0; padding: 0; list-style: none; }
+.lending-steps li {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  grid-template-rows: 1fr auto;
+  column-gap: 8px;
+  align-items: start;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.lending-steps li > span {
+  display: grid;
+  place-items: center;
+  width: 23px;
+  height: 23px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  color: var(--muted);
+  font-size: 11px;
+}
+.lending-steps li.current > span { border-color: transparent; color: var(--accent); background: var(--accent-soft); }
+.lending-steps b, .lending-owner-actions b { font-size: 13px; }
+.lending-steps small { display: block; margin-top: 4px; color: var(--muted); font-size: 12px; line-height: 1.4; }
+.lending-steps .button { grid-column: 2; justify-self: start; margin-top: 14px; }
+.lending-page .button { padding: 8px 13px; min-height: 34px; font-size: 12px; }
+.lending-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 18px;
+  padding: 11px 13px;
+  border-radius: 8px;
+  background: var(--rail);
+  color: var(--muted);
+  font-size: 12px;
+}
+.lending-notice .icon { color: var(--accent); width: 16px; }
+.lending-owner-actions { display: flex; justify-content: space-between; align-items: center; gap: 18px; margin-top: 20px; }
+.lending-owner-actions > div:first-child { flex: 1 1 40%; }
+.lending-owner-actions > div:last-child { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.lending-identities { padding-top: 16px; margin-top: 18px; border-top: 1px solid var(--line); }
+.lending-identities summary { cursor: pointer; font-size: 12px; color: var(--accent); }
+.lending-identities dl { margin-top: 12px; }
+.lending-identities dt { flex: none; }
+.lending-identities dd { font-family: var(--mono); user-select: all; }
+.lending-event-list { display: grid; margin: -4px -9px -10px; }
+.lending-event {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) 20px;
+  align-items: center;
+  width: 100%;
+  gap: 8px;
+  padding: 10px 9px;
+  border-radius: 8px;
+  text-align: left;
+}
+.lending-event:hover { background: var(--subtle); }
+.lending-event > span:first-child { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; color: var(--accent); background: var(--accent-soft); }
+.lending-event .icon { width: 16px; }
+.lending-event > .icon { color: var(--faint); }
+.lending-event b, .lending-event small { display: block; }
+.lending-event b { font-size: 13px; }
+.lending-event small { margin-top: 2px; color: var(--muted); font-size: 12px; }
+.lending-events .empty { padding: 10px 0 2px; color: var(--muted); font-size: 13px; }
+
+dialog .sheet .lending-form .form-grid { align-items: start; }
+.lending-field { min-width: 0; }
+.lending-field:only-child { grid-column: 1 / -1; }
+.lending-field > div { position: relative; margin: 7px 0 4px; }
+dialog .sheet .lending-field input:has(+ button) { padding-right: 58px; }
+.lending-field .text-button { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); padding: 8px; }
+.lending-field output { display: block; overflow-wrap: anywhere; color: var(--muted); font-size: 12px; }
+dialog .sheet .lending-form > p, dialog .sheet .lending-form .sheet-actions { margin: 0; }
+dialog .sheet .lending-hint { font-size: 12px; }
+dialog .sheet .lending-changes { width: 100%; border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums; font-size: 12px; }
+.lending-changes caption { margin-bottom: 8px; text-align: left; font-weight: 530; }
+.lending-changes th, .lending-changes td { text-align: right; padding: 7px 3px; overflow-wrap: anywhere; border-bottom: 1px solid var(--line); }
+.lending-changes th { color: var(--muted); font-weight: 450; }
+.lending-changes th:first-child { width: 44%; text-align: left; }
+#app.masked ~ #dialog .sensitive { filter: blur(7px); user-select: none; }
+
+@media (max-width: 1080px) {
+  .lending-owner-actions { display: grid; gap: 12px; }
+  .lending-owner-actions > div:last-child { justify-content: flex-start; }
+  .lending-steps .button { grid-column: 1 / -1; }
+}
+@media (max-width: 960px) {
+  .lending-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+  .lending-steps .button { grid-column: 2; }
+  .lending-grid { gap: 12px; }
+  .lending-grid .panel { padding: 14px; }
+  .lending-grid .panel-title { align-items: start; flex-wrap: wrap; gap: 5px; }
+}
+@media (max-width: 680px) {
+  .lending-grid { grid-template-columns: minmax(0, 1fr); }
+  .lending-grid .panel { padding: var(--space); }
+  .lending-grid .panel-title { margin-bottom: 10px; }
+  .lending-steps { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .lending-steps li { grid-template-columns: 24px minmax(0, 1fr) auto; grid-template-rows: auto; align-items: center; padding-top: 14px; }
+  .lending-steps .button { grid-column: 3; margin: 0; }
+  .lending-page .button { min-height: 38px; }
+  .lending-identities dl > div { display: grid; gap: 3px; }
+  .lending-identities dd { text-align: left; }
+}
