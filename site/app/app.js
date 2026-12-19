@@ -4,7 +4,7 @@ import { createVault } from "./demo.js";
 import { testMarket } from "./environment.js";
 import { projectBuys } from "./plan.js";
 import { Runtime, importReceipt, validateChainEvidence } from "./runtime.js";
-import { signIn } from "./sign-in.js";
+import { bindSignIn, walletControls } from "./sign-in.js";
 import { readRecovery, sendReserveTransaction, verifyReserveSettlement } from "./reserve.js";
 import { icon } from "./icons.js";
 import { activityRow, balancesView, budgetView, searchWorkspace, workspace } from "./workspace.js";
@@ -495,7 +495,7 @@ function setupWalletProfiles() {
   };
   buttons.forEach((item, index) => {
     item.onclick = () => {
-      if (busy) return;
+      if (busy || input.readOnly) return;
       if (profiles[index].native) return location.replace(marketLink());
       input.value = profiles[index].endpoint;
       display();
@@ -530,8 +530,7 @@ function walletDialog() {
       }
       ${endpoint}
       ${needsLocalEngine ? `<a id="engine-guide" class="text-button" href="https://github.com/junhoyeo/ranvier/tree/feat/ranvier-autopilot/tools/autopilot#sign-in-with-a-wallet" target="_blank" rel="noopener noreferrer">${L("Set up a local engine", "로컬 엔진 설정하기")} ↗</a>` : ""}
-      <div role="status" aria-live="polite" id="login-status"></div>
-      <button type="submit" class="button primary">${icon("wallet")}${L("Sign in with wallet", "지갑으로 로그인")}</button>
+      ${walletControls(ko)}
       ${button("close", L("Practice without a wallet", "지갑 없이 연습하기"))}
       ${advanced}
       <button type="button" class="text-button" data-action="recover">${L("Recover a vault without the engine", "엔진 없이 금고 복구")}</button>
@@ -539,34 +538,20 @@ function walletDialog() {
     "Ranvier · EIP-712",
   );
   if (needsLocalEngine) setupWalletProfiles();
-}
-async function openWorkspace(form) {
-  const hint = $("login-status");
-  const submitButton = form.querySelector("[type=submit]");
-  submitButton.disabled = form.elements.endpoint.readOnly = true;
-  hint.textContent = L("Checking the wallet gateway…", "지갑 게이트웨이를 확인하는 중입니다…");
-  try {
-    const session = await signIn(form.elements.endpoint.value.trim(), {
-      cancelled: () => !form.isConnected || !$("dialog").open,
-      onReady: () => {
-        hint.textContent = L(
-          "Confirm the sign-in message in your wallet. No trading permission is granted.",
-          "지갑에서 로그인 메시지를 확인하세요. 거래 권한이 부여되지 않습니다.",
-        );
-      },
-    });
-    if (!form.isConnected || !$("dialog").open) return session.logout();
-    engine = session;
-    local = walletSession = true;
-    last = draft = null;
-    history.replaceState(null, "", session.current.reserve ? "/app/?wallet&funded" : "/app/?wallet");
-    close();
-    listen();
-  } catch (error) {
-    hint.textContent = error.message;
-  } finally {
-    submitButton.disabled = form.elements.endpoint.readOnly = false;
-  }
+  const form = $("wallet-login");
+  bindSignIn(form, {
+    ko, hosted: hostedWalletRelay || gateway.startsWith("https:"),
+    endpoint: () => form.elements.endpoint.value.trim(),
+    onSession(session) {
+      engine = session;
+      local = walletSession = true;
+      last = draft = null;
+      history.replaceState(null, "", session.current.reserve ? "/app/?wallet&funded" : "/app/?wallet");
+      close();
+      listen();
+      draw();
+    },
+  });
 }
 async function signOut() {
   if (!walletSession) return;
@@ -1138,7 +1123,7 @@ function addVerifier(receipt, kind, chain = false, saved = false, savedEvidence 
     };
     const cancel = () => finish("cancelled");
     try {
-      worker = new Worker(new URL("./verify-worker.js", import.meta.url), { type: "module" });
+      worker = new Worker("/app/verify-worker.js", { type: "module" });
       worker.onmessage = ({ data }) => {
         if (data === "checking-chain") {
           result.textContent = L(
@@ -1490,7 +1475,7 @@ document.addEventListener("submit", (e) => {
       const current = await readRecovery(e.target.elements.contract.value.trim(), true);
       if (e.target.isConnected && $("dialog").open) showRecovery(current);
     });
-  if (e.target.id === "wallet-login") return submit(() => openWorkspace(e.target));
+  if (e.target.id === "wallet-login") return;
   if (e.target.id === "pair") return submit(() => pair(e.target));
   const raw = new FormData(e.target);
   if (e.target.id === "cadence") return startSchedule(raw);

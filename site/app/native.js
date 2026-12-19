@@ -14,7 +14,7 @@ import {
   requestRecovery,
   inspectRecovery,
 } from "./native-escrow.js";
-import { signIn } from "./sign-in.js";
+import { bindSignIn, walletControls } from "./sign-in.js";
 import { icon } from "./icons.js";
 import { activityRow, balancesView, budgetView, searchWorkspace, workspace } from "./workspace.js";
 
@@ -416,24 +416,32 @@ function dashboard(s) {
       $("mandate-actions").querySelector('[data-action="agent"]')?.toggleAttribute("disabled", busy);
   }
 }
-async function login() {
-  if (testMarket) {
-    return show(
-      L("Join the test market", "테스트 마켓 참여"),
-      `<p>${L("Use an Ethereum test wallet on chain ID 1 to sign in. This message gives no trading permission. No ETH is sent.", "체인 ID 1의 테스트 지갑으로 로그인합니다. 이 메시지는 거래 권한을 주지 않으며 ETH를 보내지 않습니다.")}</p>
-      <div class="network">${icon("shield")}${L("Get free test credits, set spending limits, then review your first swap.", "무료 테스트 크레딧을 받고 거래 한도를 설정한 뒤 첫 스왑을 검토하세요.")}</div>
-      <form id="wallet-login">
-        <div role="status" id="login-status"></div>
-        <button type="submit" class="button primary">${icon("wallet")}${L("Sign in with wallet", "지갑으로 로그인")}</button>
-        <a class="button secondary" href="/app/">${L("Practice without a wallet", "지갑 없이 연습하기")}</a>
-      </form>`,
-      L("Ranvier test credits", "Ranvier 테스트 크레딧"),
-    );
-  }
-  show(
-    L("Open Native Market", "Native Market 열기"),
-    `<p>${L("Use your wallet only to sign an origin-bound login. Deposit, mandate, and withdrawal are separate actions.", "지갑은 출처에 묶인 로그인 서명에만 사용합니다. 입금·위임·출금은 각각 별도 작업입니다.")}</p><form id="wallet-login"><label>${L("Native Market gateway", "Native Market 게이트웨이")}<input name="endpoint" type="url" required value="${DEFAULT_GATEWAY}" spellcheck="false"></label><p class="network">${icon("vault")}${L("Loopback engine · test assets only", "로컬 엔진 · 테스트 자산 전용")}</p><div role="status" id="login-status"></div><button class="button primary" type="submit">${icon("wallet")}${L("Sign in with wallet", "지갑으로 로그인")}</button><a class="button secondary" href="/app/">${L("Practice without a wallet", "지갑 없이 연습하기")}</a></form>`,
-  );
+function login() {
+  const title = testMarket ? L("Sign in to the test market", "테스트 마켓 로그인") : L("Open Native Market", "Native Market 열기");
+  const detail = testMarket
+    ? L("Use your wallet to sign a message on Ethereum Mainnet. No ETH, gas or trading permission is required.",
+        "이더리움 메인넷에서 로그인 메시지만 서명합니다. ETH나 가스비가 필요 없고, 거래 권한도 부여되지 않습니다.")
+    : L("Sign in with your test wallet. Deposits, mandates and withdrawals are separate actions.",
+        "테스트 지갑으로 로그인하세요. 입금, 위임, 출금은 각각 별도로 진행합니다.");
+  show(title, `<p>${detail}</p>
+    <form id="wallet-login">
+      ${testMarket ? "" : `<label>${L("Native Market gateway", "Native Market 게이트웨이")}
+        <input name="endpoint" type="url" required value="${DEFAULT_GATEWAY}" spellcheck="false"></label>
+        <p class="network">${icon("vault")}${L("Loopback engine · test assets only", "로컬 엔진 · 테스트 자산 전용")}</p>`}
+      ${walletControls(ko)}
+      <a class="text-button" href="/app/${ko ? "?lang=ko" : ""}">${L("Practice without a wallet", "지갑 없이 연습하기")}</a>
+    </form>`, testMarket ? L("Ranvier test credits", "Ranvier 테스트 크레딧") : "Ranvier · Native Market");
+  const form = $("wallet-login");
+  bindSignIn(form, {
+    ko, hosted: testMarket, RuntimeClass: NativeRuntime,
+    endpoint: () => baseOrigin(testMarket ? location.origin : form.elements.endpoint.value.trim()),
+    onSession(session) {
+      runtime = session;
+      close();
+      startSession(session);
+      draw();
+    },
+  });
 }
 function policyForm() {
   const s = state(),
@@ -798,32 +806,9 @@ async function submit(fn) {
 }
 document.addEventListener("submit", (event) => {
   const form = event.target;
-  if (!["wallet-login", "settings", "native-plan", "deposit", "withdraw", "swap-order"].includes(form.id)) return;
+  if (!["settings", "native-plan", "deposit", "withdraw", "swap-order"].includes(form.id)) return;
   event.preventDefault();
   submit(async () => {
-    if (form.id === "wallet-login") {
-      const hint = $("login-status");
-      hint.textContent = L("Checking the wallet gateway…", "지갑 게이트웨이를 확인하는 중입니다…");
-      const cancelled = () => !form.isConnected || !$("dialog").open;
-      try {
-        const session = await signIn(baseOrigin(testMarket ? location.origin : form.endpoint.value.trim()), {
-          RuntimeClass: NativeRuntime,
-          cancelled,
-          onReady: () => {
-            hint.textContent = L("Confirm the sign-in message in your wallet…", "지갑에서 로그인 메시지를 확인하세요…");
-          },
-        });
-        if (cancelled()) return session.logout();
-        await session.connect();
-        if (cancelled()) return session.logout();
-        runtime = session;
-        close();
-        startSession(session);
-      } catch (error) {
-        hint.textContent = error.message;
-      }
-      return;
-    }
     if (form.id === "native-plan") {
       const raw = form.elements.target.value.trim();
       const targetBtc = raw ? Math.round(Number(raw) * 1e8) : null;

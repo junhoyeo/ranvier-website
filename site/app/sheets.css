@@ -300,7 +300,37 @@ dialog .sheet .wallet-profiles button[aria-pressed="true"] {
 
 dialog .sheet #profile-detail,
 dialog .sheet #login-status { margin: 0; color: var(--muted); font-size: 12px; }
-dialog .sheet #login-status { color: var(--accent); overflow-wrap: anywhere; }
+dialog .sheet #login-status { color: var(--accent); overflow-wrap: anywhere; font-size: 13px; }
+#wallet-login { grid-template-columns: minmax(0, 1fr); }
+#wallet-login .primary { min-height: 44px; font-size: 14px; }
+#wallet-login :is(.primary, .text-button) { text-align: center; }
+#wallet-login .network { margin: 0; font-size: 13px; }
+#wallet-network {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 15px;
+  background: var(--rail);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  font-size: 14px;
+}
+#wallet-network > svg { flex: none; }
+#wallet-network > div { min-width: 0; }
+#wallet-network small { display: block; margin-bottom: 2px; font-size: 12px; color: var(--muted); }
+#wallet-network strong { overflow-wrap: anywhere; text-wrap: pretty; }
+#wallet-network [data-network-state] { flex: none; margin-left: auto; color: var(--good); font-size: 12px; }
+#wallet-network [data-network-state]:empty { display: none; }
+#wallet-network [data-network-state]::before { content: ""; width: 6px; height: 6px; display: inline-block; background: currentColor; border-radius: 50%; margin: 0 5px 2px 0; }
+#wallet-login #wallet-help { margin: 0; color: var(--muted); }
+#wallet-help summary { font-size: 13px; text-align: center; font-weight: 450; }
+#wallet-help p { padding: 12px; background: var(--rail); border-radius: 8px; }
+:lang(ko) #wallet-login, :lang(ko) .sheet > p { word-break: keep-all; }
+@media (max-width: 380px) {
+  #wallet-network { flex-wrap: wrap; padding: 12px; gap: 10px; }
+  #wallet-network > div { flex: 1 1 120px; }
+  #wallet-network [data-network-state] { display: none; }
+}
 dialog .sheet #pair small { color: var(--muted); font-size: 12px; line-height: 1.5; }
 dialog .sheet #pair .sheet-actions { margin-top: 0; }
 
