@@ -11,11 +11,12 @@ Ranvier’s website and investor relations (IR) materials: the product landing p
 
 Vercel serves the website and versioned presentation PDFs from this repository at `https://ranvier-network.vercel.app`.
 
-- `/` is the Network homepage in `site/index.html`, styled after Arc Network with Pharos-style glass and ASCII art. Its script and stylesheet stay at `/network/network.js` and `/network/styles.css`.
-- `/classic/` keeps the original Autopilot landing page (`site/classic/index.html`). The homepage links to it as the classic site. Section links shared before the redesign, such as `/#ecosystem`, are forwarded to the same section at `/classic/`.
+- `/` is the Next.js App Router homepage in `src/app/(network)`. React components handle the glass hero’s ASCII field, mobile navigation, mandate simulator and sticky action bar.
+- `/classic/` keeps the original Autopilot landing page in `src/app/(classic)`. The dial and simulator share React state. The homepage links to it as the classic site. Section links shared before the redesign, such as `/#ecosystem`, are forwarded to the same section at `/classic/`.
 - `/network` and `/network/` redirect (307, temporary) to `/`.
 - `/checkpoint1` redirects (307, temporary) to the PDF named in the redirect `destination` of `vercel.json`. It currently selects v3. When a new version ships, change that file name; the build reads it from there.
-- `npm run build` (`tools/build-site.mjs`) writes `public/`: both pages, their scripts, their assets, the two compiled stylesheets (`src/network.css` for `/`, `src/input.css` for `/classic/`), and the versioned deck PDFs. No other file in the repository is served.
+- `/app/` is built from `src/app/(dashboard)`. Its client entry loads the appropriate wallet or demo controller from `site/app/` after hydration. Each route group has an independent root layout, stylesheet and metadata.
+- `npm run build` prepares generated assets in `public/` and runs `next build` to produce the deployable static export in `out/`. Pass the absolute path to **out/** to the shared market launcher. Vercel applies the redirects and preview-only API routing in `vercel.json`. The dashboard bundles, public verification worker, pinned archives, fonts and deck PDFs work without a Node server.
 - Every file response carries `X-Robots-Tag: noindex`.
 
 ## Website development
@@ -24,6 +25,7 @@ Vercel serves the website and versioned presentation PDFs from this repository a
 - `/app/` opens a bilingual vault dashboard with **Overview**, **Autopilot**, **CLMM**, **Lending** and **Activity**. Use `?tab=autopilot` for the planner or `?wallet&native&tab=clmm` to open the signed market. Tabs share an in-memory login. Reloading a signed view requires signing in again. Use **Search** (⌘K or Ctrl+K) to find an action or receipt. The dashboard follows the system color scheme. The demo trend values today’s holdings at simulated daily prices; connected vaults show their current allocation instead.
 - **Plan recurring buys** shows the order count, first and last times, total spend and estimated holdings before you start. Download the CSV without starting a schedule. The forecast uses a fixed 80,000 tUSDC per tBTC and excludes orders at or after expiry. **Run swap** previews an exact amount and requires confirmation. Practice activity and limits are restored in the same tab when session storage is available (up to 240 events or 96 KB). Reload pauses recurring buys. Reset clears that tab's demo. No wallet credentials are stored.
 - A separate [shared test-credit launcher](https://github.com/junhoyeo/ranvier/blob/feat/ranvier-autopilot/tools/autopilot/NATIVE_MARKET.md#share-a-disposable-local-chain) serves this build and the signed Move market together over HTTPS. Only that service enables the same-origin test market. Open **Open test market** with a test wallet on chain ID 1, get credits, set a mandate and preview a swap. The host records Move results on its local Anvil chain (31337). This ledger is not an escrow, ZK settlement or payout. Only the host needs to run the engine. The browser demo remains available without signing in.
+- **MetaMask** uses a [site-specific network](https://support.metamask.com/configure/networks/how-to-change-networks/). The hosted sign-in sheet shows the current network and offers to request Ethereum Mainnet. Confirm the network switch, then sign the login message. If the wallet requires manual selection, open the connected site icon at the top right in MetaMask, choose the network, then Ethereum Mainnet. On mobile, open the link in the wallet browser. Login grants no trading permissions and sends no ETH.
 - **CLMM** offers exact-input tUSDC → tBTC trades at the 0.05% tier. The pool is read-only. **Autopilot** shares the trading vault and its daily limits. Its connected CSV uses the current reference price and excludes fees and slippage. A fill by another wallet or a scheduled order can invalidate a quote.
 - **Lending** needs the [host's optional Aave Move reserve](https://github.com/junhoyeo/ranvier/blob/feat/ranvier-autopilot/tools/autopilot/NATIVE_MARKET.md#enable-the-lending-tab). Its assets, fees, delegation and Move receipts are separate. Try a cap of 400 base units, fund 500 plus 9 octas, supply 400 and withdraw 250. This leaves 150 aTokens in base units, with zero supply capacity. Revoke, recover 150, then return 500 to the local owner. **Activity** distinguishes signed Move execution, blocked actions and Anvil trading records.
 - [Native Market](https://ranvier-network.vercel.app/app/?wallet&native) uses the [shared Move gateway](https://github.com/junhoyeo/ranvier/blob/feat/ranvier-autopilot/tools/autopilot/NATIVE_MARKET.md) at `http://127.0.0.1:29817`. Sign in and authorize with chain ID 1; no Ethereum funds are needed. A signed budget, per-order cap, UTC daily cap, expiry and price tolerance apply to a single tUSDC → tBTC pool. Simulation, local credits, and escrow accounting are separate. The local scheduler can continue after logout. Stop pauses the scheduler; Revoke invalidates the grant.
@@ -39,10 +41,11 @@ Vercel serves the website and versioned presentation PDFs from this repository a
 ```sh
 npm ci
 npm run dev         # http://127.0.0.1:4321
-npm run build       # generate the Vercel public directory
+npm run build       # static Next.js export in out/
 npm run check       # route/visual checks, requires Playwright and Chrome
 npm run check:app   # planner, quote review, activity, receipts and mobile layout
-node --test tools/check-demo.mjs # planner math, ledger replay and stale quotes
+npm run check:plans # planner math, ledger replay, session expiry and stale quotes
+npm run check:wallet-network # switching, cancellation, manual recovery and wallet changes
 npm run check:network # / centered hero, Agents, simulator, sticky bar, mobile menu and /classic/ links
 ```
 

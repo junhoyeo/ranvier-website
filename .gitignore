@@ -1,6 +1,8 @@
 .DS_Store
 .vercel/
 public/
+.next/
+out/
 qa/
 node_modules/
 .vercel

@@ -302,6 +302,9 @@ dialog .sheet #profile-detail,
 dialog .sheet #login-status { margin: 0; color: var(--muted); font-size: 12px; }
 dialog .sheet #login-status { color: var(--accent); overflow-wrap: anywhere; font-size: 13px; }
 #wallet-login { grid-template-columns: minmax(0, 1fr); }
+#wallet-login [data-wallet-controls] { display: contents; }
+dialog .sheet:has(#wallet-login) { border-radius: 16px; }
+dialog .sheet:has(#wallet-login) .close:not(:focus-visible) { outline: none; }
 #wallet-login .primary { min-height: 44px; font-size: 14px; }
 #wallet-login :is(.primary, .text-button) { text-align: center; }
 #wallet-login .network { margin: 0; font-size: 13px; }

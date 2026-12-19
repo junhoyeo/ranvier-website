@@ -4,7 +4,7 @@ import { createVault } from "./demo.js";
 import { testMarket } from "./environment.js";
 import { projectBuys } from "./plan.js";
 import { Runtime, importReceipt, validateChainEvidence } from "./runtime.js";
-import { bindSignIn, walletControls } from "./sign-in.js";
+import { bindSignIn } from "./sign-in.js";
 import { readRecovery, sendReserveTransaction, verifyReserveSettlement } from "./reserve.js";
 import { icon } from "./icons.js";
 import { activityRow, balancesView, budgetView, searchWorkspace, workspace } from "./workspace.js";
@@ -491,7 +491,7 @@ function setupWalletProfiles() {
         "직접 지정한 엔진입니다. 로그인 전에 주소를 확인하세요.",
       );
     $("engine-guide").hash = profiles[selected]?.guide ?? profiles[0].guide;
-    $("login-status").textContent = "";
+    form.dispatchEvent(new Event("profilechange"));
   };
   buttons.forEach((item, index) => {
     item.onclick = () => {
@@ -530,7 +530,7 @@ function walletDialog() {
       }
       ${endpoint}
       ${needsLocalEngine ? `<a id="engine-guide" class="text-button" href="https://github.com/junhoyeo/ranvier/tree/feat/ranvier-autopilot/tools/autopilot#sign-in-with-a-wallet" target="_blank" rel="noopener noreferrer">${L("Set up a local engine", "로컬 엔진 설정하기")} ↗</a>` : ""}
-      ${walletControls(ko)}
+      <div data-wallet-controls></div>
       ${button("close", L("Practice without a wallet", "지갑 없이 연습하기"))}
       ${advanced}
       <button type="button" class="text-button" data-action="recover">${L("Recover a vault without the engine", "엔진 없이 금고 복구")}</button>

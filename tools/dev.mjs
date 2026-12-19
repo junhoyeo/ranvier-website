@@ -1,39 +1,36 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Local preview. Serves site/ as it is on disk, keeps public/styles.css rebuilding with the Tailwind watcher,
-// and applies the redirect and headers from vercel.json. Reload the page to see an edit.
-// Usage: npm run dev [-- --port 4321]
+// Next owns all routes. Keep the two isolated Tailwind builds and the pinned
+// browser verifier available at their existing public URLs during development.
 import { spawn } from "node:child_process";
-import { mkdirSync } from "node:fs";
+import { watch } from "node:fs";
 import { join } from "node:path";
-import { createSiteServer, root } from "./serve.mjs";
+import { copyAssets, prepare, root, styles } from "./build-site.mjs";
 
-const portFlag = process.argv.indexOf("--port");
-const port = portFlag > -1 ? Number(process.argv[portFlag + 1]) : 4321;
+prepare();
+const args = process.argv.slice(2);
+if (!args.includes("--port") && !args.includes("-p")) args.push("--port", "4321");
+const children = [];
+let stopping = false;
+function stop(code = 0) {
+  if (stopping) return;
+  stopping = true;
+  process.exitCode = code;
+  watcher.close();
+  for (const child of children) child.kill("SIGTERM");
+}
+function run(command, flags) {
+  const child = spawn(join(root, "node_modules/.bin", command), flags, { cwd: root, stdio: "inherit" });
+  children.push(child);
+  child.once("error", error => { console.error(error.message); stop(1); });
+  child.once("exit", code => stop(code ?? 1));
+}
 
-mkdirSync(join(root, "public", "network"), { recursive: true });
-const watchers = [
-  ["src/input.css", "public/styles.css"],
-  ["src/network.css", "public/network/styles.css"],
-].map(([input, output]) => {
-  const watcher = spawn(join(root, "node_modules", ".bin", "tailwindcss"), ["-i", input, "-o", output, "--watch=always"], {
-    cwd: root,
-    stdio: ["ignore", "inherit", "inherit"],
-  });
-  watcher.on("exit", (code) => {
-    console.error(`The Tailwind watcher for ${input} exited with code ${code}`);
-    process.exit(code ?? 1);
-  });
-  return watcher;
+const watcher = watch(join(root, "site"), { recursive: true }, (_, file) => {
+  // Next handles changes to the application modules via Fast Refresh.
+  if (file && !file.endsWith(".html")) copyAssets();
 });
-
-const server = createSiteServer({ live: true });
-server.listen(port, "127.0.0.1", () => console.log(`Serving site/ at http://localhost:${port}`));
-const stop = () => {
-  for (const watcher of watchers) {
-    watcher.removeAllListeners("exit");
-    watcher.kill();
-  }
-  server.close(() => process.exit(0));
-};
-process.on("SIGINT", stop);
-process.on("SIGTERM", stop);
+for (const [input, output] of styles)
+  run("tailwindcss", ["-i", input, "-o", output, "--watch=always"]);
+run("next", ["dev", "--hostname", "127.0.0.1", ...args]);
+process.once("SIGINT", () => stop());
+process.once("SIGTERM", () => stop());

@@ -14,7 +14,7 @@ import {
   requestRecovery,
   inspectRecovery,
 } from "./native-escrow.js";
-import { bindSignIn, walletControls } from "./sign-in.js";
+import { bindSignIn } from "./sign-in.js";
 import { icon } from "./icons.js";
 import { activityRow, balancesView, budgetView, searchWorkspace, workspace } from "./workspace.js";
 
@@ -428,7 +428,7 @@ function login() {
       ${testMarket ? "" : `<label>${L("Native Market gateway", "Native Market 게이트웨이")}
         <input name="endpoint" type="url" required value="${DEFAULT_GATEWAY}" spellcheck="false"></label>
         <p class="network">${icon("vault")}${L("Loopback engine · test assets only", "로컬 엔진 · 테스트 자산 전용")}</p>`}
-      ${walletControls(ko)}
+      <div data-wallet-controls></div>
       <a class="text-button" href="/app/${ko ? "?lang=ko" : ""}">${L("Practice without a wallet", "지갑 없이 연습하기")}</a>
     </form>`, testMarket ? L("Ranvier test credits", "Ranvier 테스트 크레딧") : "Ranvier · Native Market");
   const form = $("wallet-login");

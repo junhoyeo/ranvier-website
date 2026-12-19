@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// After building public/: node --test tools/check-wallet-network.cjs
+// After building out/: node --test tools/check-wallet-network.cjs
 // The hosted test market is simulated in Chrome. No extension, RPC or backend is needed.
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
