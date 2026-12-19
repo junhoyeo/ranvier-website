@@ -388,3 +388,20 @@ dialog .sheet a.button { text-decoration: none; }
   dialog .sheet { padding: 17px; border-radius: 0; }
   dialog .sheet .swap-result { gap: 7px; font-size: 14px; }
 }
+
+/* Keep the schedule and actions together while editing a plan. */
+dialog .sheet #cadence { gap: 12px; }
+dialog .sheet #cadence .sheet-actions { margin-top: 0; }
+dialog .sheet #projection dl { margin: 0 0 10px; }
+dialog .sheet #projection dl > div {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  padding: 6px 0;
+  gap: 8px;
+}
+dialog .sheet #projection dd { text-align: right; }
+dialog .sheet #projection p { color: var(--muted); font-size: 12px; }
+@media (max-width: 560px) {
+  dialog .sheet #cadence .form-grid { grid-template-columns: 1fr 1fr; gap: 10px; }
+  dialog .sheet #cadence .sheet-actions { position: sticky; bottom: -20px; background: var(--panel); padding: 10px 0 16px; }
+}

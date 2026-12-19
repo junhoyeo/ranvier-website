@@ -168,7 +168,7 @@ export function activityRow(event, symbol, title, detail) {
 export function searchWorkspace(show, receipts) {
   const ko = korean();
   const title = ko ? "작업 및 영수증 검색" : "Search actions and receipts";
-  const actions = ["all", "edit", "attack", "sample", "import", "fundedSample", "wallet", "mode-button"]
+  const actions = ["all", "plan", "edit", "attack", "sample", "import", "fundedSample", "wallet", "mode-button"]
     .map($).filter(node => !node.disabled && !node.closest("[hidden]"));
   show(title, `<input id="find" type="search" autocomplete="off" aria-label="${title}"
     placeholder="${ko ? "작업 이름 또는 영수증 번호" : "Action or receipt number"}">

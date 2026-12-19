@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Strict browser boundary for the separate Ranvier Native Market (RVNM) profile.
+import { testMarket } from "./environment.js";
+
 const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 const BYTES32 = /^0x[0-9a-fA-F]{64}$/;
 const ACTIONS = new Set(["Grant", "Revoke"]);
@@ -39,6 +41,10 @@ const epoch = (value, name) => {
 };
 
 export function baseOrigin(base) {
+  if (testMarket) {
+    if (base !== location.origin) fail("Use this test market’s own origin");
+    return location.origin;
+  }
   let url;
   try {
     url = new URL(base);
@@ -183,6 +189,16 @@ function validateState(value) {
     integer(event.time, "event.time");
     object(event.before, "event.before");
     object(event.after, "event.after");
+    if (testMarket && event.localChain != null) {
+      const record = object(event.localChain, "local chain record");
+      address(record.contract, "local contract");
+      bytes32(record.txHash, "local transaction");
+      bytes32(record.blockHash, "local block");
+      integer(record.block, "local block number", 1);
+      if (record.chainId !== 31337 || bytes32(record.moveHash, "recorded Move hash") !== bytes32(event.txHash, "Move hash")
+        || integer(record.usdc, "recorded tUSDC") !== event.after.usdc
+        || integer(record.btc, "recorded tBTC") !== event.after.btc) fail("local ledger does not match the Move receipt");
+    }
     const proof = object(event.proof, "event.proof");
     if (
       proof.kind !== "native" ||
@@ -234,6 +250,7 @@ export class NativeRuntime {
   }
   #accept(value) {
     const state = validateState(value);
+    if (testMarket && state.market.mode !== "local") fail("The hosted market accepts test credits only");
     if (this.current && ["agent", "instance", "vault"].some((key) => this.current[key] !== state[key]))
       fail("market identity changed; reconnect the wallet");
     if (this.owner && state.owner !== this.owner) fail("market owner changed; reconnect the wallet");

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { createVault } from "./demo.js";
+import { testMarket } from "./environment.js";
+import { projectBuys } from "./plan.js";
 import { Runtime, importReceipt, validateChainEvidence } from "./runtime.js";
 import { signIn } from "./sign-in.js";
 import { readRecovery, sendReserveTransaction, verifyReserveSettlement } from "./reserve.js";
@@ -62,14 +64,14 @@ function terms() {
 function label(e) {
   if (!e.ok) return e.type === "swap" ? L("Swap blocked", "스왑 차단") : L("Attack blocked", "공격 차단");
   return {
-    grant: L("Mandate signed", "위임 서명 완료"),
+    grant: local ? L("Mandate signed", "위임 서명 완료") : L("Demo limits set", "데모 한도 설정"),
     revoke: L("Access revoked", "권한 회수"),
     swap: e.automatic ? L("Agent swap", "자동 스왑") : L("Swap executed", "스왑 체결"),
   }[e.type];
 }
 function summary(e) {
   if (e.ok) {
-    if (e.type === "grant") return "EIP-712 · " + fmt((e.policy || e.after).budget) + " tUSDC";
+    if (e.type === "grant") return (local ? "EIP-712" : L("Demo budget", "데모 예산")) + ": " + fmt((e.policy || e.after).budget) + " tUSDC";
     if (e.type === "revoke") return L("Autopilot has stopped.", "자동 운용이 중지되었어요.");
     return fmt(amount(e)) + " tUSDC → " + fmt(e.output / (local ? 1e8 : 1)) + " tBTC";
   }
@@ -108,11 +110,13 @@ function draw() {
   $("mode-button").querySelector("b").textContent = local ? L("Move VM", "Move VM") : L("Demo", "데모");
   $("wallet").textContent = local
     ? short(engine?.owner) || L("Connect wallet", "지갑 연결")
-    : L("Connect wallet", "지갑 연결");
-  $("mode-detail").hidden = !local;
-  $("mode-detail").textContent = unavailable
-    ? L("Engine offline · Agent status unknown", "엔진 연결 끊김 · 자동 운용 상태 확인 불가")
-    : L("Native Move execution · Test assets", "Move VM 실행 · 테스트 자산");
+    : testMarket ? L("Open test market", "테스트 마켓 열기") : L("Connect wallet", "지갑 연결");
+  $("mode-detail").hidden = false;
+  $("mode-detail").textContent = !local
+    ? L("Practice with test balances. Plan a recurring buy or preview one swap.", "테스트 잔액으로 정기 매수를 계획하거나 스왑을 미리 확인하세요.")
+    : unavailable
+      ? L("Engine offline. Agent status unknown.", "엔진 연결 끊김. 운용 상태를 확인할 수 없습니다.")
+      : L("Move execution with test assets only.", "테스트 자산으로만 Move 거래가 실행됩니다.");
   $("reset").innerHTML = icon(walletSession || local ? "arrow-left" : "refresh") + (walletSession
     ? L("Sign out", "로그아웃")
     : local
@@ -155,7 +159,7 @@ function draw() {
                     ? L("Agent running", "자동 운용 중")
                     : s.targetBtc && satoshis(s) >= s.targetBtc
                       ? L("Target reached", "목표 달성")
-                      : L("Authorized", "위임 완료");
+                      : local ? L("Authorized", "위임 완료") : L("Demo", "데모");
   $("live").className = "live" + (protectedNow ? " protected" : !valid ? " off" : "");
   $("live").innerHTML = "<i></i>" + status;
 
@@ -167,6 +171,7 @@ function draw() {
   if (reserve?.pending && !reserve.frozen)
     $("balance-label").textContent = L("Move balance · Awaiting settlement", "Move 잔액 · 정산 대기");
   balancesView({ usdc, btc, price: 80000, simulated: !local });
+  if (!local && status === L("Demo", "데모")) $("mobile-demo").hidden = true;
   $("run").innerHTML =
     icon(funded ? "swap" : "wallet") + (funded ? L("Run swap", "스왑 실행") : L("Sign mandate", "위임 서명"));
   $("attack").innerHTML = icon("shield") + L("Simulate attack", "모의 공격");
@@ -175,12 +180,20 @@ function draw() {
   $("edit").hidden = Boolean(reserve?.frozen || reserve?.pending);
   $("mandate-title").textContent = L("Agent mandate", "에이전트 위임");
   $("activity-title").textContent = L("Recent activity", "최근 실행 기록");
+  $("plan").hidden = !valid || Boolean(locked || atCapacity) || !left || s.automatic;
+  $("plan").innerHTML = icon("clock") + L("Plan recurring buys", "정기 매수 계획");
+  $("plan-status").hidden = !s.automatic && (local || !demo.schedulePausedOnReload || !valid || !left);
+  $("plan-status").textContent = s.automatic
+    ? L("Next buy", "다음 매수") + ": " + (s.nextRun ? timeLabel(s.nextRun) : L("Pending", "대기 중")) +
+      (local ? L(". Runs on the engine after sign-out.", ". 로그아웃 후에도 엔진에서 실행합니다.")
+             : L(". Keep this tab visible. Reloading pauses the plan.", ". 이 탭이 보일 때만 실행하고 새로고침하면 일시 정지합니다."))
+    : L("Your saved plan is paused. Open Plan recurring buys to restart it.", "저장된 계획이 일시 정지되었습니다. 정기 매수 계획에서 다시 시작하세요.");
   $("edit").innerHTML = icon("sliders") + L("Edit mandate", "위임 수정");
   $("all").textContent = L("View all", "전체 보기");
   budgetView(left, s.budget, funded ? L("Budget left", "남은 예산") : L("Proposed budget", "위임 예산"));
   const minutes = Math.max(0, Math.ceil((s.expiresAt - Date.now() / 1000) / 60));
   $("facts").innerHTML = rows([
-    [L("Protocol", "프로토콜"), "FlowX CLMM"],
+    [L("Protocol", "프로토콜"), local ? "FlowX CLMM" : L("Simulation", "시뮬레이션")],
     [L("Per trade", "거래당 한도"), fmt(s.cap) + " tUSDC"],
     [L("Max slippage", "최대 슬리피지"), s.slippageBps / 100 + "%"],
     ...(s.automatic
@@ -508,6 +521,7 @@ function walletDialog() {
       ${needsLocalEngine ? `<a id="engine-guide" class="text-button" href="https://github.com/junhoyeo/ranvier/tree/feat/ranvier-autopilot/tools/autopilot#sign-in-with-a-wallet" target="_blank" rel="noopener noreferrer">${L("Set up a local engine", "로컬 엔진 설정하기")} ↗</a>` : ""}
       <div role="status" aria-live="polite" id="login-status"></div>
       <button type="submit" class="button primary">${icon("wallet")}${L("Sign in with wallet", "지갑으로 로그인")}</button>
+      ${button("close", L("Practice without a wallet", "지갑 없이 연습하기"))}
       ${advanced}
       <button type="button" class="text-button" data-action="recover">${L("Recover a vault without the engine", "엔진 없이 금고 복구")}</button>
     </form>`,
@@ -519,12 +533,17 @@ async function openWorkspace(form) {
   const hint = $("login-status");
   const submitButton = form.querySelector("[type=submit]");
   submitButton.disabled = form.elements.endpoint.readOnly = true;
-  hint.textContent = L(
-    "Confirm the sign-in message in your wallet. Opening a new vault can take a few seconds.",
-    "지갑에서 로그인 메시지를 확인하세요. 새 금고는 여는 데 시간이 조금 걸려요.",
-  );
+  hint.textContent = L("Checking the wallet gateway…", "지갑 게이트웨이를 확인하는 중입니다…");
   try {
-    const session = await signIn(form.elements.endpoint.value.trim());
+    const session = await signIn(form.elements.endpoint.value.trim(), {
+      cancelled: () => !form.isConnected || !$("dialog").open,
+      onReady: () => {
+        hint.textContent = L(
+          "Confirm the sign-in message in your wallet. No trading permission is granted.",
+          "지갑에서 로그인 메시지를 확인하세요. 거래 권한이 부여되지 않습니다.",
+        );
+      },
+    });
     if (!form.isConnected || !$("dialog").open) return session.logout();
     engine = session;
     local = walletSession = true;
@@ -640,7 +659,7 @@ async function review(t, action) {
   const title = revoking
     ? L("Revoke trading access?", "거래 권한을 회수할까요?")
     : signing
-      ? L("Sign mandate", "위임 서명")
+      ? local ? L("Sign mandate", "위임 서명") : L("Review demo limits", "데모 한도 검토")
       : L("Your mandate", "현재 위임");
   const details = [
     [
@@ -663,9 +682,9 @@ async function review(t, action) {
     title,
     `<p>${revoking ? L("Once executed, this stops scheduled trading and invalidates the current permission.", "회수가 실행되면 자동 운용이 중지되고 현재 권한이 만료됩니다.") : local ? L("Your wallet signs a trading permission. The agent can only swap within these limits.", "에이전트는 지정한 조건 안에서만 거래해요. 지갑에서 송금이 아닌 위임 메시지에 서명합니다.") : L("This preview does not send a wallet request.", "지갑 요청이 전송되지 않는 미리보기입니다.")}</p>
  <dl>${rows(details)}</dl>${typed ? `<details><summary>${L("Full signed fields", "전체 서명 내용")}</summary><pre>${escape(JSON.stringify(typed, null, 2))}</pre></details>` : ""}
- <div class="sheet-actions">${signing ? button("sign", revoking ? L("Revoke access", "권한 회수") : local ? L("Sign in wallet", "지갑에서 서명") : L("Sign in demo", "데모 서명하기"), "primary") : button("edit", L("Edit and sign", "수정 후 서명"), "primary")}
+ <div class="sheet-actions">${signing ? button("sign", revoking ? L("Revoke access", "권한 회수") : local ? L("Sign in wallet", "지갑에서 서명") : L("Apply limits", "한도 적용"), "primary") : button("edit", local ? L("Edit and sign", "수정 후 서명") : L("Edit limits", "한도 수정"), "primary")}
  ${signing ? button(revoking ? "close" : "edit", revoking ? L("Cancel", "취소") : L("Back", "뒤로")) : ""}</div>`,
-    local ? "EIP-712 · Move VM" : "EIP-712 · Demo",
+    local ? "EIP-712 · Move VM" : L("Demo", "데모"),
   );
 }
 function complete(event) {
@@ -735,7 +754,7 @@ function attack() {
 let reviewedQuote;
 function swapForm(amount) {
   const s = state();
-  const maximum = Math.min(s.cap, s.budget - s.used, Math.floor(s.usdc / 1e6));
+  const maximum = Math.min(s.cap, s.budget - s.used, Math.floor(balances(s).usdc));
   reviewedQuote = null;
   show(
     L("Choose a swap", "스왑 수량 설정"),
@@ -751,14 +770,14 @@ function swapForm(amount) {
        <div id="quote-status" role="status"></div>
        <div class="sheet-actions"><button class="button primary" type="submit">${icon("swap")}${L("Preview swap", "스왑 미리보기")}</button></div>
      </form>`,
-    "FlowX CLMM · tUSDC → tBTC",
+    local ? "FlowX CLMM · tUSDC → tBTC" : L("Demo swap", "데모 스왑"),
   );
 }
 async function previewSwap(form) {
   const amount = form.elements.amount.valueAsNumber;
   const status = $("quote-status");
   status.textContent = L("Checking this order against your vault…", "금고에서 주문을 확인하는 중입니다…");
-  const quote = await engine.quote(amount);
+  const quote = local ? await engine.quote(amount) : demo.quote(amount);
   if (!form.isConnected || !$("dialog").open) return;
   reviewedQuote = quote;
   show(
@@ -767,26 +786,40 @@ async function previewSwap(form) {
        <dl>${rows([
          [L("Minimum received", "최소 수령량"), fmt(quote.minOutput / 1e8) + " tBTC"],
          [L("Budget after swap", "거래 후 예산"), fmt(quote.budgetLeft) + " tUSDC"],
-         [L("Estimated gas units", "예상 가스 사용량"), fmt(quote.gasUsed)],
+         local
+           ? [L("Estimated gas units", "예상 가스 사용량"), fmt(quote.gasUsed)]
+           : [L("Demo price per tBTC", "tBTC당 데모 가격"), "80,000 tUSDC"],
          [L("Quote expires", "견적 만료 시각"), clock(quote.expiresAt * 1000)],
        ])}</dl>
-       <p>${L("Your agent will submit this swap under the signed mandate. Both tokens stay in your vault.", "서명한 위임에 따라 에이전트가 거래를 실행합니다. 두 토큰 모두 금고에 보관됩니다.")}</p>
+       <p>${local
+         ? L("Your agent will submit this swap under the signed mandate. Both tokens stay in your vault.", "서명한 위임에 따라 에이전트가 거래를 실행합니다. 두 토큰 모두 금고에 보관됩니다.")
+         : L("This changes your demo balances only. No wallet signature or network transaction is needed.", "데모 잔액만 변경됩니다. 지갑 서명이나 네트워크 거래가 필요 없습니다.")}</p>
        <div class="sheet-actions">${button("confirmSwap", L("Confirm swap", "스왑 확정"), "primary")}${button("reviseSwap", L("Change amount", "수량 수정"))}</div>`,
-    "FlowX CLMM · " + L("Move preview", "Move 미리보기"),
+    local ? "FlowX CLMM · " + L("Move preview", "Move 미리보기") : L("Demo preview", "데모 미리보기"),
   );
 }
 async function confirmSwap() {
   const quote = reviewedQuote;
   if (!quote) return;
-  const result = await engine.execute("swap", quote);
   reviewedQuote = null;
-  complete(submitted(result));
+  if (!local) {
+    try {
+      complete(demo.confirm(quote));
+    } catch {
+      show(
+        L("Preview out of date", "미리보기 만료"),
+        `<p>${L("The balance, limit or quote changed. Review a new order before continuing.", "잔액, 한도 또는 견적이 변경됐습니다. 새 주문을 검토하세요.")}</p>
+         ${button("run", L("Review a new order", "새 주문 검토"), "primary")}`,
+      );
+    }
+    return;
+  }
+  complete(submitted(await engine.execute("swap", quote)));
 }
 async function run(type) {
   if (local && !engine.owner) return connect();
   if (local && !state().owner) return edit();
   if (
-    local &&
     type === "swap" &&
     state().enabled &&
     state().expiresAt * 1000 > Date.now() &&
@@ -1259,6 +1292,11 @@ async function archivedReceipt(kind) {
 }
 const sample = () => archivedReceipt("policy");
 const executionSample = () => archivedReceipt("execution");
+function timeLabel(seconds) {
+  return new Date(seconds * 1000).toLocaleString(ko ? "ko-KR" : "en-US", {
+    month: "short", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit",
+  });
+}
 function schedule() {
   if (local && !engine.owner) return connect();
   const s = state();
@@ -1272,11 +1310,11 @@ function schedule() {
         "로그아웃해도 엔진이 서명한 한도 안에서 tBTC를 계속 매수합니다.",
       )
     : L(
-        "Try recurring buys with test balances. This simulation runs only in this tab.",
-        "테스트 잔액으로 정기 매수를 체험하세요. 이 탭에서만 실행되는 시뮬레이션입니다.",
+        "Test buys run while this tab is visible. Reloading keeps your activity and pauses the plan.",
+        "이 탭이 보일 때만 매수합니다. 새로고침하면 기록은 유지되고 계획은 일시 정지됩니다.",
       );
   show(
-    s.automatic ? L("Stop the agent?", "자동 운용을 중지할까요?") : L("Schedule swaps", "자동 스왑 설정"),
+    s.automatic ? L("Stop the agent?", "자동 운용을 중지할까요?") : L("Plan recurring buys", "정기 매수 계획"),
     s.automatic
       ? `<p>${L("Stop future swaps. The mandate stays active until you revoke it or it expires.", "새로운 스왑을 중지합니다. 회수하거나 만료될 때까지 위임은 유효합니다.")}</p>${button("stop", L("Stop agent", "운용 중지"), "primary")}`
       : `<p>${description}</p>
@@ -1284,23 +1322,51 @@ function schedule() {
       <form id="cadence">
         <div class="form-grid">
         ${custom ? `<label>${L("Per order · tUSDC", "주문 금액 · tUSDC")}<input name="order" min="1" max="${maximum}" type="number" required value="${Math.min(s.orderUSDC, maximum)}"></label>` : ""}
-        <label>${L("Interval in seconds", "간격 (초)")}<input name="delay" min="5" max="86400" type="number" required value="${s.intervalSeconds}"></label>
+        <label>${L("Interval in seconds", "간격 (초)")}<input name="delay" min="5" max="86400" list="intervals" type="number" required value="${s.intervalSeconds}"></label>
+        <datalist id="intervals"><option value="10">${L("10 seconds", "10초")}</option><option value="60">${L("Every minute", "1분마다")}</option><option value="3600">${L("Hourly", "매시간")}</option><option value="86400">${L("Daily", "매일")}</option></datalist>
         </div>
         ${
           custom
             ? `<label>${L("Target balance · tBTC (optional)", "목표 보유량 · tBTC (선택)")}<input name="target" inputmode="decimal" autocomplete="off" placeholder="${L("Now: ", "현재: ")}${balance}" value="${s.targetBtc > current ? (s.targetBtc / 1e8).toFixed(8) : ""}"></label>
-        <p class="schedule-note">${L("The agent stops after the first fill that reaches or passes the target, or when the budget or mandate runs out.", "체결 후 목표 보유량에 도달하거나 초과하면 중지합니다. 예산이 소진되거나 위임이 만료돼도 중지합니다.")}</p>`
+        `
             : `<p>${L("Order size", "주문 금액")}: ${fmt(maximum)} tUSDC</p>`
         }
+        <div id="projection" aria-live="polite"></div>
         <div role="alert" class="warning" id="schedule-error"></div>
-        <div class="sheet-actions"><button class="button primary" type="submit">${L("Start agent", "자동 운용 시작")}</button></div></form>`,
+        <div class="sheet-actions"><button class="button primary" type="submit">${L("Start agent", "자동 운용 시작")}</button>
+          <button class="button secondary" type="button" id="export-plan">${L("Download plan CSV", "계획 CSV 저장")}</button></div></form>`,
     local ? "Ranvier · Move VM" : L("Ranvier · Demo", "Ranvier · 데모"),
   );
+  if (s.automatic) return;
+  const form = $("cadence");
+  form.oninput = () => planInputs(new FormData(form));
+  $("export-plan").onclick = () => {
+    const inputs = planInputs(new FormData(form));
+    if (!inputs) return;
+    const { projection, orderUSDC, interval } = inputs;
+    const lines = ["order,planned_time_utc,pay_tUSDC,estimated_tBTC_at_80000,remaining_budget_tUSDC"];
+    let remaining = s.budget - s.used;
+    for (let i = 0; i < projection.count; i++) {
+      const amount = Math.min(remaining, orderUSDC);
+      remaining -= amount;
+      lines.push([i + 1, new Date((projection.first + i * interval) * 1000).toISOString(), amount,
+        (amount / 80000).toFixed(8), remaining].join(","));
+    }
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([lines.join("\r\n")], { type: "text/csv" }));
+    link.download = "ranvier-plan.csv";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+  };
+  planInputs(new FormData(form));
 }
 function satoshis(s) {
   return local ? s.btc : Math.round(s.btc * 1e8);
 }
-function startSchedule(raw) {
+function planInputs(raw) {
+  $("schedule-error").textContent = "";
+  $("projection").textContent = "";
+  $("export-plan").disabled = true;
   const interval = Number(raw.get("delay"));
   const value = raw.get("target")?.trim();
   let targetBtc = null;
@@ -1320,7 +1386,46 @@ function startSchedule(raw) {
       return;
     }
   }
-  const orderUSDC = Number(raw.get("order"));
+  const s = state();
+  const remaining = s.budget - s.used;
+  const orderUSDC = raw.has("order") ? Number(raw.get("order")) : Math.min(s.cap, remaining);
+  if (orderUSDC > s.cap) return;
+  const projection = projectBuys({
+    remaining, held: satoshis(s), order: orderUSDC, interval, target: targetBtc,
+    expiresAt: s.expiresAt, now: Math.floor(Date.now() / 1000),
+  });
+  if (!projection) return;
+  if (!projection.count) {
+    $("schedule-error").textContent = L(
+      "No buy fits before expiry. Shorten the interval or extend the mandate.",
+      "만료 전 매수할 수 없습니다. 간격을 줄이거나 위임 기간을 늘리세요.",
+    );
+    return;
+  }
+  const reason = {
+    target: L("Target reached", "목표 달성"),
+    budget: L("Budget spent", "예산 소진"),
+    expiry: L("Mandate expires", "위임 만료"),
+  }[projection.reason];
+  $("projection").innerHTML = `<dl>${rows([
+    [L("Planned buys", "예정 횟수"), fmt(projection.count)],
+    [L("Total spend", "총 지출"), fmt(projection.spend) + " tUSDC"],
+    [L("Final order", "마지막 주문"), fmt(projection.finalOrder) + " tUSDC"],
+    [L("Projected balance", "예상 보유량"), fmt(projection.balance / 1e8) + " tBTC"],
+    [L("First buy", "첫 매수"), timeLabel(projection.first)],
+    [L("Last buy", "마지막 매수"), timeLabel(projection.last)],
+    [L("Stops when", "종료 조건"), reason],
+  ])}</dl><p>${L("At 80,000 tUSDC per tBTC, assuming uninterrupted fills. Actual execution may differ.",
+    "1 tBTC당 80,000 tUSDC로 중단 없이 체결된다고 가정합니다. 실제 결과는 달라질 수 있습니다.")}</p>`;
+  if (targetBtc && projection.balance < targetBtc)
+    $("schedule-error").textContent = L("This plan stops before reaching your target.", "목표 보유량에 도달하기 전에 계획이 종료됩니다.");
+  $("export-plan").disabled = false;
+  return { orderUSDC, interval, targetBtc, projection };
+}
+function startSchedule(raw) {
+  const inputs = planInputs(raw);
+  if (!inputs) return;
+  const { orderUSDC, interval, targetBtc } = inputs;
   return submit(async () => {
     if (local) await engine.schedule(true, interval, raw.has("order") ? { orderUSDC, targetBtc } : null);
     else demo.schedule(interval, orderUSDC, targetBtc);
@@ -1396,6 +1501,7 @@ document.addEventListener("click", (e) => {
     return;
   }
   if (key === "search") return searchWorkspace(show, state()?.events.map(eventRow).join(""));
+  if (testMarket && ["wallet", "mode-button"].includes(key)) return location.assign("/app/?wallet&native");
   if (key === "mode-button") return chooseMode();
   if (key === "reset") {
     if (local) chooseMode();
@@ -1431,6 +1537,7 @@ document.addEventListener("click", (e) => {
     run: () => run("swap"),
     reviseSwap: () => swapForm(reviewedQuote?.amount),
     confirmSwap,
+    plan: schedule,
     agent: schedule,
     stop: async () => {
       if (local) await engine.schedule(false, state().intervalSeconds);
@@ -1521,8 +1628,8 @@ if (local) {
 }
 draw();
 if (!local && query.has("recover")) recoverDialog();
-else if (!local && query.has("wallet")) walletDialog();
-else if (!local && (query.has("connect") || query.has("runtime"))) chooseMode();
+else if (!local && query.has("wallet") && !testMarket) walletDialog();
+else if (!local && !testMarket && (query.has("connect") || query.has("runtime"))) chooseMode();
 else if (!local && location.hash === "#funded") submit(fundedSample);
 else if (!local && location.hash === "#verify") importDialog();
 else if (!local && location.hash === "#proof") submit(sample);

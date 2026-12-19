@@ -202,7 +202,8 @@ kbd {
 }
 .live i { border-radius: 50%; background: currentColor; width: 6px; height: 6px; }
 .live.protected, .live.off, .denied { color: var(--bad); background: var(--bad-soft); }
-#mode-detail { color: var(--muted); font-size: 13px; margin: -12px 0 20px; }
+#mode-detail { color: var(--muted); font-size: 14px; margin: -12px 0 20px; }
+#plan-status { margin: -8px 0 20px; color: var(--accent); font-size: 14px; }
 #welcome { text-align: center; padding: 72px 28px; }
 #welcome h2 { font-size: 19px; margin: 12px 0 24px; }
 #welcome .icon { width: 28px; height: 28px; color: var(--accent); }

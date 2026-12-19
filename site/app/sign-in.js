@@ -140,11 +140,6 @@ async function request(url, path, body, token = "") {
   return object(json, "API response");
 }
 
-function wallet() {
-  if (!window.ethereum || typeof window.ethereum.request !== "function")
-    fail("an EIP-1193 wallet is required");
-  return window.ethereum;
-}
 async function selected(provider, method = "eth_accounts") {
   const accounts = await provider.request({ method });
   if (!Array.isArray(accounts) || !accounts[0]) fail("wallet has no selected account");
@@ -156,10 +151,42 @@ async function requireChain(provider) {
     fail("wallet must be on Ethereum chain 1; no chain switch was attempted");
 }
 
+// Check a user-selected loopback gateway before requesting any account access.
+// A wallet gateway rejects anonymous state reads; the standalone lab serves a different API.
+async function checkLocalGateway(origin, ko) {
+  let response;
+  try {
+    response = await fetch(origin + "/api/v1/state", {
+      headers: { Accept: "application/json" },
+      credentials: "omit",
+      redirect: "error",
+      cache: "no-store",
+      referrerPolicy: "no-referrer",
+      signal: AbortSignal.timeout(5000),
+    });
+  } catch {
+    throw Error(ko
+      ? "로컬 엔진에 연결할 수 없습니다. 엔진을 실행하고 이 사이트의 로컬 네트워크 접근을 허용하거나 데모를 사용하세요."
+      : "Cannot reach the local engine. Start it and allow local network access for this site, or use the demo.");
+  }
+  if (response.status !== 401 || (await response.json().catch(() => null))?.error !== "Sign in with your wallet")
+    throw Error(ko
+      ? "이 주소는 해당 사이트의 지갑 게이트웨이가 아닙니다. 엔진 주소를 확인하세요."
+      : "This is not the wallet gateway for this site. Check the engine address.");
+}
+
 /** Sign a short-lived, origin-bound EIP-712 challenge and return an authenticated Runtime. */
 export async function signIn(base, options = {}) {
   const audience = baseOrigin(base);
-  const provider = wallet();
+  const ko = document.documentElement.lang === "ko";
+  const provider = window.ethereum;
+  if (!provider || typeof provider.request !== "function")
+    throw Error(ko
+      ? "브라우저 지갑을 찾지 못했습니다. 지갑이 설치된 브라우저에서 열거나 데모를 사용하세요."
+      : "No browser wallet found. Open this page in a wallet-enabled browser, or use the demo.");
+  if (audience.startsWith("http:")) await checkLocalGateway(audience, ko);
+  if (options.cancelled?.()) throw Error("Sign-in cancelled");
+  options.onReady?.();
   const owner = await selected(provider, "eth_requestAccounts");
   await requireChain(provider);
   const typedData = validateChallenge(
@@ -167,6 +194,7 @@ export async function signIn(base, options = {}) {
     owner,
     audience,
   );
+  if (options.cancelled?.()) throw Error("Sign-in cancelled");
   const signature = await provider.request({
     method: "eth_signTypedData_v4",
     params: [owner, JSON.stringify(typedData)],

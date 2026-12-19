@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { NativeRuntime, baseOrigin } from "./native-runtime.js";
+import { testMarket } from "./environment.js";
 import {
   claimFrozenBalance,
   claimWithdrawal,
@@ -52,11 +53,11 @@ function eventName(e) {
   if (!e.ok) return L("Guardrail held", "정책으로 차단");
   return (
     {
-      deposit: L("Test assets deposited", "테스트 자산 입금"),
+      deposit: testMarket ? L("Test credits added", "테스트 크레딧 추가") : L("Test assets deposited", "테스트 자산 입금"),
       grant: L("Mandate signed", "위임 서명 완료"),
       revoke: L("Access revoked", "권한 회수"),
       swap: e.automatic ? L("Agent swap", "자동 스왑") : L("Swap executed", "스왑 체결"),
-      withdraw: L("Withdrawal requested", "출금 요청"),
+      withdraw: testMarket ? L("Credits returned", "크레딧 반납") : L("Withdrawal requested", "출금 요청"),
     }[e.type] || L("Guardrail held", "정책 방어 완료")
   );
 }
@@ -80,13 +81,17 @@ function eventRow(e) {
 function draw() {
   const s = state();
   workspace({ ko, active: Boolean(s), native: true });
-  $("mode-button").querySelector("b").textContent = "Native Market";
+  $("mode-button").querySelector("b").textContent = testMarket ? L("Test market", "테스트 마켓") : "Native Market";
   $("mode-detail").hidden = false;
-  $("mode-detail").textContent = L(
+  $("mode-detail").textContent = testMarket
+    ? L("Move trades with test credits, recorded on local Anvil. No real deposits or gas required.", "테스트 크레딧으로 Move 거래를 실행하고 로컬 Anvil에 기록합니다. 실제 입금이나 가스가 필요 없습니다.")
+    : L(
     "Shared Move market · private test assets · signed mandates",
     "공유 Move 시장 · 비공개 테스트 자산 · 서명 위임",
   );
-  $("notice").textContent = L(
+  $("notice").textContent = testMarket
+    ? L("Test credits only. Move receipts do not represent public-chain settlement.", "테스트 전용 크레딧입니다. Move 영수증은 공개 체인 정산을 의미하지 않습니다.")
+    : L(
     "Native Market · test assets only · signed price reports",
     "Native Market · 테스트 자산 전용 · 서명된 가격 보고서",
   );
@@ -103,7 +108,7 @@ function draw() {
     ? L("Market frozen", "시장 동결")
     : untouched
       ? needsFunds
-        ? L("Deposit to begin", "입금 후 시작")
+        ? testMarket ? L("Get credits to begin", "크레딧을 받아 시작하세요") : L("Deposit to begin", "입금 후 시작")
         : L("Set your mandate", "위임을 설정하세요")
       : !s.enabled
         ? L("Revoked", "권한 회수")
@@ -119,12 +124,20 @@ function draw() {
   $("run").innerHTML =
     icon(needsFunds ? "wallet" : ready ? "swap" : "agent") +
     (needsFunds
-      ? L("Deposit test assets", "테스트 자산 입금")
+      ? testMarket ? L("Get test credits", "테스트 크레딧 받기") : L("Deposit test assets", "테스트 자산 입금")
       : ready
         ? L("Run swap", "스왑 실행")
         : L("Set mandate", "위임 설정"));
   $("attack").innerHTML = icon("shield") + L("Test guardrails", "정책 방어 테스트");
   $("attack").hidden = !ready;
+  $("plan").hidden = !ready || s.automatic || !left || !daily || needsFunds || !s.market.priceValid ||
+    s.market.frozen || s.market.settlementPending;
+  $("plan").innerHTML = icon("clock") + L("Plan recurring buys", "정기 매수 계획");
+  $("plan-status").hidden = !s.automatic;
+  $("plan-status").textContent = s.automatic
+    ? L(`Buying ${fmt(s.orderUSDC)} tUSDC of tBTC every ${s.intervalSeconds}s. Runs after sign-out.`,
+        `${s.intervalSeconds}초마다 ${fmt(s.orderUSDC)} tUSDC만큼 tBTC를 매수합니다. 로그아웃 후에도 계속됩니다.`)
+    : "";
 
   $("mandate-title").textContent = L("Native agent mandate", "네이티브 에이전트 위임");
   $("activity-title").textContent = L("Shared market activity", "공유 시장 기록");
@@ -138,6 +151,7 @@ function draw() {
     [L("Per trade", "거래당 한도"), `${fmt(s.cap)} tUSDC`],
     [L("Daily left", "일일 한도 잔여"), `${fmt(daily)} tUSDC`],
     [L("Slippage", "최대 슬리피지"), `${s.slippageBps / 100}%`],
+    ...(s.automatic && s.targetBtc ? [[L("Target", "목표"), fmt(s.targetBtc / 1e8) + " tBTC"]] : []),
     [L("Market ID", "시장 ID"), short(s.instance)],
   ]);
   $("mandate-actions").innerHTML =
@@ -176,12 +190,14 @@ function draw() {
       ? L("Your next trade will wait for settlement.", "다음 거래는 정산 완료 후 실행됩니다.")
       : funded
         ? L("Escrow ", "보관 계약 ") + short(s.market.escrow) + " · " + s.market.chainId
-        : L("Test credits stay in this local market.", "테스트 잔액은 이 로컬 시장에서만 사용됩니다.");
+        : testMarket
+          ? L("Credits are for this market only. They cannot be cashed out.", "이 마켓에서만 사용하는 크레딧입니다. 현금으로 교환할 수 없습니다.")
+          : L("Test credits stay in this local market.", "테스트 잔액은 이 로컬 시장에서만 사용됩니다.");
   const buttons = [];
   if (!locked) {
     if (!funded || walletWrites)
-      buttons.push(button("deposit", L("Deposit", "입금"), free ? "secondary" : "primary"));
-    if (free) buttons.push(button("withdraw", L("Withdraw", "출금")));
+      buttons.push(button("deposit", testMarket ? L("Get credits", "크레딧 받기") : L("Deposit", "입금"), free ? "secondary" : "primary"));
+    if (free) buttons.push(button("withdraw", testMarket ? L("Return credits", "크레딧 반납") : L("Withdraw", "출금")));
   }
   if (walletWrites) {
     if (claims) buttons.push(button("claim", L("Claim withdrawal", "출금 수령"), "primary"));
@@ -191,7 +207,7 @@ function draw() {
   $("reserve-panel").hidden = false;
   $("reserve-panel").classList.add("native-reserve");
   $("reserve-panel").innerHTML =
-    `${icon("vault")}<div><h3>${funded ? L("Test asset custody", "테스트 자산 보관") : L("Local test balance", "로컬 테스트 잔액")}</h3><p>${escape(statusText)}</p></div><div class="native-funds">${buttons.join("")}</div>`;
+    `${icon("vault")}<div><h3>${funded ? L("Test asset custody", "테스트 자산 보관") : testMarket ? L("Test balance", "테스트 잔액") : L("Local test balance", "로컬 테스트 잔액")}</h3><p>${escape(statusText)}</p></div><div class="native-funds">${buttons.join("")}</div>`;
   for (const el of document.querySelectorAll("button")) el.disabled = busy;
   $("run").disabled =
     busy || (needsFunds && !canFund) || (!needsFunds && ready && (!s.market.priceValid || !daily || !left));
@@ -203,9 +219,22 @@ function draw() {
   }
 }
 async function login() {
+  if (testMarket) {
+    return show(
+      L("Join the test market", "테스트 마켓 참여"),
+      `<p>${L("Use an Ethereum test wallet on chain ID 1 to sign in. This message gives no trading permission. No ETH is sent.", "체인 ID 1의 테스트 지갑으로 로그인합니다. 이 메시지는 거래 권한을 주지 않으며 ETH를 보내지 않습니다.")}</p>
+      <div class="network">${icon("shield")}${L("Get free test credits, set spending limits, then review your first swap.", "무료 테스트 크레딧을 받고 거래 한도를 설정한 뒤 첫 스왑을 검토하세요.")}</div>
+      <form id="wallet-login">
+        <div role="status" id="login-status"></div>
+        <button type="submit" class="button primary">${icon("wallet")}${L("Sign in with wallet", "지갑으로 로그인")}</button>
+        <a class="button secondary" href="/app/">${L("Practice without a wallet", "지갑 없이 연습하기")}</a>
+      </form>`,
+      L("Ranvier test credits", "Ranvier 테스트 크레딧"),
+    );
+  }
   show(
     L("Open Native Market", "Native Market 열기"),
-    `<p>${L("Use your wallet only to sign an origin-bound login. Deposit, mandate, and withdrawal are separate actions.", "지갑은 출처에 묶인 로그인 서명에만 사용합니다. 입금·위임·출금은 각각 별도 작업입니다.")}</p><form id="wallet-login"><label>${L("Native Market gateway", "Native Market 게이트웨이")}<input name="endpoint" type="url" required value="${DEFAULT_GATEWAY}" spellcheck="false"></label><p class="network">${icon("vault")}${L("Loopback engine · test assets only", "로컬 엔진 · 테스트 자산 전용")}</p><div role="status" id="login-status"></div><button class="button primary" type="submit">${icon("wallet")}${L("Sign in with wallet", "지갑으로 로그인")}</button></form>`,
+    `<p>${L("Use your wallet only to sign an origin-bound login. Deposit, mandate, and withdrawal are separate actions.", "지갑은 출처에 묶인 로그인 서명에만 사용합니다. 입금·위임·출금은 각각 별도 작업입니다.")}</p><form id="wallet-login"><label>${L("Native Market gateway", "Native Market 게이트웨이")}<input name="endpoint" type="url" required value="${DEFAULT_GATEWAY}" spellcheck="false"></label><p class="network">${icon("vault")}${L("Loopback engine · test assets only", "로컬 엔진 · 테스트 자산 전용")}</p><div role="status" id="login-status"></div><button class="button primary" type="submit">${icon("wallet")}${L("Sign in with wallet", "지갑으로 로그인")}</button><a class="button secondary" href="/app/">${L("Practice without a wallet", "지갑 없이 연습하기")}</a></form>`,
   );
 }
 function policyForm() {
@@ -247,15 +276,15 @@ async function review(policy, action = "Grant") {
 function depositDialog() {
   const s = state();
   show(
-    L("Deposit test assets", "테스트 자산 입금"),
-    `<p>${s.market.mode === "escrow" ? L("Approve only these exact test-asset amounts, then deposit them into the verified Anvil escrow.", "검증된 Anvil 에스크로에 이 정확한 테스트 자산 수량만 승인하고 입금합니다.") : L("Local mode records test credits only. It never asks your wallet for a transfer.", "로컬 모드는 테스트 크레딧만 기록합니다. 지갑 송금을 요청하지 않습니다.")}</p><form id="deposit"><div class="form-grid"><label>tUSDC<input name="usdc" type="number" min="0" max="20000" step="0.000001" value="1000"></label><label>tBTC<input name="btc" type="number" min="0" max="0.06" step="0.00000001" value="0"></label></div><button class="button primary" type="submit">${s.market.mode === "escrow" ? L("Approve & deposit", "승인 및 입금") : L("Record deposit", "입금 기록")}</button></form>`,
+    testMarket ? L("Get test credits", "테스트 크레딧 받기") : L("Deposit test assets", "테스트 자산 입금"),
+    `<p>${s.market.mode === "escrow" ? L("Approve only these exact test-asset amounts, then deposit them into the verified Anvil escrow.", "검증된 Anvil 에스크로에 이 정확한 테스트 자산 수량만 승인하고 입금합니다.") : testMarket ? L("Add free credits to practice a tUSDC to tBTC swap. This is not a wallet transfer.", "무료 크레딧으로 tUSDC를 tBTC로 교환해 보세요. 실제 지갑에서 송금하지 않습니다.") : L("Local mode records test credits only. It never asks your wallet for a transfer.", "로컬 모드는 테스트 크레딧만 기록합니다. 지갑 송금을 요청하지 않습니다.")}</p><form id="deposit"><div class="form-grid"><label>tUSDC<input name="usdc" type="number" min="0" max="20000" step="0.000001" value="1000"></label><label>tBTC<input name="btc" type="number" min="0" max="0.06" step="0.00000001" value="0"></label></div><button class="button primary" type="submit">${s.market.mode === "escrow" ? L("Approve & deposit", "승인 및 입금") : testMarket ? L("Add test credits", "테스트 크레딧 추가") : L("Record deposit", "입금 기록")}</button></form>`,
   );
 }
 function withdrawalDialog() {
   const s = state();
   show(
-    L("Withdraw to original wallet", "원래 지갑으로 출금"),
-    `<p>${L("Withdrawal requires its own EIP-712 signature and always pays the original owner. It cannot be redirected.", "출금에는 별도 EIP-712 서명이 필요하며 항상 원래 소유자에게 지급됩니다. 수취인을 바꿀 수 없습니다.")}</p><form id="withdraw"><div class="form-grid"><label>tUSDC<input name="usdc" type="number" min="0" max="${s.usdc / 1e6}" step="0.000001" value="${s.usdc / 1e6}"></label><label>tBTC<input name="btc" type="number" min="0" max="${s.btc / 1e8}" step="0.00000001" value="${s.btc / 1e8}"></label></div><button class="button primary" type="submit">${L("Review withdrawal", "출금 검토")}</button></form>`,
+    testMarket ? L("Return test credits", "테스트 크레딧 반납") : L("Withdraw to original wallet", "원래 지갑으로 출금"),
+    `<p>${testMarket ? L("This removes credits from your vault. Your wallet will sign a withdrawal, but no tokens will be sent.", "금고에서 테스트 크레딧을 제거합니다. 지갑에서 출금에 서명하더라도 실제 토큰을 전송하지 않습니다.") : L("Withdrawal requires its own EIP-712 signature and always pays the original owner. It cannot be redirected.", "출금에는 별도 EIP-712 서명이 필요하며 항상 원래 소유자에게 지급됩니다. 수취인을 바꿀 수 없습니다.")}</p><form id="withdraw"><div class="form-grid"><label>tUSDC<input name="usdc" type="number" min="0" max="${s.usdc / 1e6}" step="0.000001" value="${s.usdc / 1e6}"></label><label>tBTC<input name="btc" type="number" min="0" max="${s.btc / 1e8}" step="0.00000001" value="${s.btc / 1e8}"></label></div><button class="button primary" type="submit">${L("Review withdrawal", "출금 검토")}</button></form>`,
   );
 }
 function exportRecoveryCard() {
@@ -305,6 +334,31 @@ function swapForm() {
     )}</dl><p id="quote-status" role="status"></p><button class="button primary" type="submit">${icon("swap")}${L("Preview swap", "스왑 미리보기")}</button></form>`,
   );
 }
+function scheduleForm() {
+  const s = state();
+  const maximum = Math.min(s.cap, s.budget - s.used, s.daily - s.dayUsed, Math.floor(s.usdc / 1e6));
+  if (!active(s) || maximum < 1 || !s.market.priceValid || s.market.frozen || s.market.settlementPending)
+    throw Error(L("Check your balance and remaining limits before starting.", "잔액과 남은 한도를 확인하세요."));
+  show(
+    L("Plan recurring buys", "정기 매수 계획"),
+    `<p>${L("Buy tBTC until a limit or target is reached. The engine continues after sign-out. Stop it here at any time.",
+      "한도 또는 목표에 도달할 때까지 tBTC를 매수합니다. 로그아웃 후에도 실행되며 여기서 중지할 수 있습니다.")}</p>
+    <form id="native-plan">
+      <div class="form-grid">
+        <label>${L("Per buy (tUSDC)", "주문 금액 (tUSDC)")}<input type="number" required min="1" max="${maximum}" name="order" value="${Math.min(s.orderUSDC, maximum)}"></label>
+        <label>${L("Every (seconds)", "간격 (초)")}<input type="number" required min="5" max="86400" name="delay" value="${s.intervalSeconds}"></label>
+      </div>
+      <label>${L("Stop at tBTC balance (optional)", "목표 보유량 (선택, tBTC)")}<input name="target" inputmode="decimal" placeholder="${L("Current", "현재")}: ${fmt(s.btc / 1e8)}"></label>
+      <dl>${rows([
+        [L("Per trade", "주문 한도"), fmt(s.cap) + " tUSDC"],
+        [L("Daily limit left", "일일 한도 잔여"), fmt(s.daily - s.dayUsed) + " tUSDC"],
+        [L("Budget left", "예산 잔여"), fmt(s.budget - s.used) + " tUSDC"],
+        [L("Expires", "만료"), new Date(s.expiresAt * 1000).toLocaleString()],
+      ])}</dl>
+      <button class="button primary" type="submit">${L("Start agent", "자동 운용 시작")}</button>
+    </form>`,
+  );
+}
 function attack() {
   show(
     L("Test the guardrails", "정책 방어 테스트"),
@@ -322,16 +376,70 @@ async function receipt(id) {
   const e = current.events.find((row) => row.id === id);
   if (!e) throw Error("Receipt not found");
   const available = ["proven", "included", "settled"].includes(e.proof.status);
+  const chain = e.localChain;
   show(
     L("Native execution receipt", "네이티브 실행 영수증"),
     `<p>${escape(eventName(e))}</p><dl>${rows([
       [L("Outcome", "결과"), e.code],
-      [L("Proof status", "증명 상태"), proofLabel(e.proof)],
       [L("Move transaction", "Move 거래"), short(e.txHash)],
-      [L("Settlement transaction", "정산 거래"), e.proof.txHash ? short(e.proof.txHash) : "—"],
-      [L("Proof format", "증명 형식"), "RVNM v1 · SP1 Groth16"],
+      [L("tUSDC balance", "tUSDC 잔액"), fmt(e.before.usdc / 1e6) + " → " + fmt(e.after.usdc / 1e6)],
+      [L("tBTC balance", "tBTC 잔액"), fmt(e.before.btc / 1e8) + " → " + fmt(e.after.btc / 1e8)],
+      ...(testMarket ? [
+        [L("Local chain", "로컬 체인"), "Anvil 31337"],
+        [L("Block", "블록"), chain ? "#" + chain.block : L("Pending", "기록 대기")],
+        [L("Record transaction", "기록 거래"), chain ? short(chain.txHash) : "—"],
+        [L("Credit balances", "크레딧 잔액"), chain ? L("Match the Move receipt", "Move 영수증과 일치") : L("Awaiting record", "기록 대기")],
+      ] : [
+        [L("Proof status", "증명 상태"), proofLabel(e.proof)],
+        [L("Settlement transaction", "정산 거래"), e.proof.txHash ? short(e.proof.txHash) : "—"],
+        [L("Proof format", "증명 형식"), "RVNM v1 · SP1 Groth16"],
+      ]),
     ])}</dl>${available ? `<button type="button" class="button primary" id="native-check">${L("Verify execution", "실행 증명 검증")}</button><p class="proof-note" role="status" id="native-check-result"></p>` : ""}<details><summary>${L("Raw receipt", "원본 영수증")}</summary><pre>${escape(JSON.stringify(e, null, 2))}</pre></details>`,
   );
+  if (testMarket && !chain) {
+    const refresh = document.createElement("button");
+    refresh.type = "button";
+    refresh.className = "button secondary";
+    refresh.textContent = L("Refresh chain record", "체인 기록 새로고침");
+    $("sheet").append(refresh);
+    const open = () => refresh.isConnected && $("dialog").open;
+    const update = async () => {
+      if (!open() || refresh.disabled || busy) return;
+      refresh.disabled = true;
+      try {
+        await runtime.state();
+        const next = state().events.find(item => item.id === id);
+        if (open() && next?.localChain && next.txHash === e.txHash) {
+          draw();
+          return receipt(id);
+        }
+      } catch {
+        refresh.textContent = L("Retry chain check", "체인 확인 재시도");
+      } finally {
+        refresh.disabled = false;
+      }
+    };
+    refresh.onclick = update;
+    const timer = setInterval(() => {
+      if (!open()) clearInterval(timer);
+      else if (!document.hidden) update();
+    }, 4000);
+    return;
+  }
+  if (testMarket) {
+    const note = document.createElement("p");
+    note.className = "proof-note";
+    note.textContent = L("The operator records test balances on a private chain. This is not a proof of settlement.",
+      "운영자가 비공개 체인에 테스트 잔액을 기록합니다. 정산 증명은 아닙니다.");
+    $("sheet").append(note);
+    const download = document.createElement("a");
+    download.className = "button secondary";
+    download.textContent = L("Download record", "기록 다운로드");
+    download.download = "ranvier-local-" + e.id + ".json";
+    download.href = URL.createObjectURL(new Blob([JSON.stringify({ instance: current.instance, event: e }, null, 2)], {type:"application/json"}));
+    $("sheet").append(download);
+    $("dialog").addEventListener("close", () => URL.revokeObjectURL(download.href), {once:true});
+  }
   if (!available) return;
   const verify = $("native-check"),
     note = $("native-check-result");
@@ -480,14 +588,38 @@ document.addEventListener("submit", (event) => {
   event.preventDefault();
   submit(async () => {
     if (form.id === "wallet-login") {
-      $("login-status").textContent = L(
-        "Confirm the sign-in message in your wallet…",
-        "지갑에서 로그인 메시지를 확인하세요…",
-      );
-      runtime = await signIn(baseOrigin(form.endpoint.value.trim()), { RuntimeClass: NativeRuntime });
-      await runtime.connect();
+      const hint = $("login-status");
+      hint.textContent = L("Checking the wallet gateway…", "지갑 게이트웨이를 확인하는 중입니다…");
+      const cancelled = () => !form.isConnected || !$("dialog").open;
+      try {
+        const session = await signIn(baseOrigin(testMarket ? location.origin : form.endpoint.value.trim()), {
+          RuntimeClass: NativeRuntime,
+          cancelled,
+          onReady: () => {
+            hint.textContent = L("Confirm the sign-in message in your wallet…", "지갑에서 로그인 메시지를 확인하세요…");
+          },
+        });
+        if (cancelled()) return session.logout();
+        await session.connect();
+        if (cancelled()) return session.logout();
+        runtime = session;
+        close();
+      } catch (error) {
+        hint.textContent = error.message;
+      }
+      return;
+    }
+    if (form.id === "native-plan") {
+      const raw = form.elements.target.value.trim();
+      const targetBtc = raw ? Math.round(Number(raw) * 1e8) : null;
+      if (raw && (!/^(?:\d+\.?\d{0,8}|\.\d{1,8})$/.test(raw) || !Number.isSafeInteger(targetBtc) || targetBtc <= state().btc))
+        throw Error(L("Set a target above your current tBTC balance, up to 8 decimal places.", "현재 잔액보다 큰 목표를 소수점 8자리까지 입력하세요."));
+      const interval = form.elements.delay.valueAsNumber;
+      if (Math.floor(Date.now() / 1000) + interval >= state().expiresAt)
+        throw Error(L("Shorten the interval so a buy fits before expiry.", "만료 전에 매수할 수 있도록 간격을 줄이세요."));
+      await runtime.schedule(true, interval, {orderUSDC: form.elements.order.valueAsNumber, targetBtc});
       close();
-      draw();
+      return;
     }
     if (form.id === "settings") {
       const p = {
@@ -637,12 +769,10 @@ document.addEventListener("click", (event) => {
       last = state().events[0];
       close();
     }
-    if (action === "agent") {
+    if (action === "agent" || action === "plan") {
       const s = state();
-      await runtime.schedule(!s.automatic, s.intervalSeconds, {
-        orderUSDC: s.orderUSDC,
-        targetBtc: s.targetBtc,
-      });
+      if (!s.automatic) return scheduleForm();
+      await runtime.schedule(false, s.intervalSeconds);
     }
     if (action === "attack") return attack();
     if (action === "fire") {
@@ -662,7 +792,7 @@ $("dialog").addEventListener("click", (e) => {
   if (e.target === $("dialog")) close();
 });
 draw();
-if (query.has("recover")) recoveryDialog();
+if (!testMarket && query.has("recover")) recoveryDialog();
 else if (query.has("wallet")) login();
 // Poll only an authenticated, visible workspace. Never overwrite an open review
 // or wallet request: each mutation refreshes and validates its own response.

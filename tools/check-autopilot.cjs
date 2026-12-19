@@ -235,7 +235,29 @@ async function run() {
     }
     await click(".close");
     await click("#run");
+    await page.locator("#swap-order [name=amount]").fill("25");
+    await click("#swap-order [type=submit]");
+    await wait("dialog", "0.0003125 tBTC");
+    await wait("dialog", "875 tUSDC");
+    await wait("#budget", "900");
+    await click('[data-action="reviseSwap"]');
+    await page.locator("#swap-order [name=amount]").fill("100");
+    await click("#swap-order [type=submit]");
+    await click('[data-action="confirmSwap"]');
     await wait("#budget", "800");
+    await page.reload();
+    await wait("#budget", "800");
+    await click("#plan");
+    await page.locator("#cadence [name=order]").fill("25");
+    await page.locator("#cadence [name=delay]").fill("3600");
+    await wait("#projection", "575 tUSDC");
+    const plannedCSV = page.waitForEvent("download");
+    await click("#export-plan");
+    const csv = require("node:fs").readFileSync(await (await plannedCSV).path(), "utf8").trim().split(/\r?\n/);
+    assert.equal(csv.length, 24);
+    assert(csv.at(-1).endsWith(",25,0.00031250,225"));
+    await wait("#budget", "800");
+    await click(".close");
     for (const [type, code] of [
       ["limit", "E_TRADE_CAP"],
       ["slip", "E_SLIPPAGE"],
@@ -274,6 +296,16 @@ async function run() {
     await wait("#budget", "530 / 555");
     await wait("#feed", "Agent swap");
     await wait("#holdings", "0.0628125 tBTC");
+    await page.reload();
+    await wait("#live", "Target reached");
+    await wait("#budget", "530 / 555");
+    await click("#plan");
+    await page.locator("#cadence [name=delay]").fill("3600");
+    await click("#cadence [type=submit]");
+    await wait("#live", "Agent running");
+    await page.reload();
+    await wait("#plan-status", "paused");
+    await wait("#budget", "530 / 555");
     await click("#language");
     await wait("#run", "스왑 실행");
     for (const width of [320, 375, 768, 1024, 1440]) {
