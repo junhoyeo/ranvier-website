@@ -10,7 +10,8 @@ import {
   inspectRecovery,
 } from "./native-escrow.js";
 import { signIn } from "./sign-in.js";
-import "./art.js";
+import { icon } from "./icons.js";
+import { activityRow, balancesView, budgetView, searchWorkspace, workspace } from "./workspace.js";
 
 const $ = (id) => document.getElementById(id);
 const query = new URL(location.href).searchParams;
@@ -25,9 +26,6 @@ let runtime,
 const L = (en, kr) => (ko ? kr : en);
 const fmt = (n) => Number(n).toLocaleString("en-US", { maximumFractionDigits: 8 });
 const short = (x) => (x ? x.slice(0, 6) + "…" + x.slice(-4) : "—");
-// Glass renders match the homepage; names without a glass version keep their original render.
-const glass = new Set(["btc", "lock", "receipt", "swap", "wallet"]);
-const icon = (name) => `<img alt="" src="/assets/3d/${glass.has(name) ? "glass-" + name : name}.webp">`;
 const button = (key, label, style = "secondary") =>
   `<button type="button" class="button ${style}" data-action="${key}">${label}</button>`;
 const escape = (text) =>
@@ -41,7 +39,7 @@ function show(title, html, kicker = "Ranvier · Native Market") {
   $("sheet").innerHTML =
     `<div class="sheet-header"><div><p class="eyebrow">${kicker}</p><h2 id="modal-title">${title}</h2></div><button class="text-button close" data-action="close" aria-label="${L("Close", "닫기")}">×</button></div>${html}`;
   if (!$("dialog").open) $("dialog").showModal();
-  $("dialog").scrollTop = 0;
+  $("sheet").scrollTop = 0;
 }
 const close = () => $("dialog").close();
 function state() {
@@ -75,10 +73,13 @@ function proofLabel(proof) {
   };
   return labels[proof.status] || proof.status;
 }
+function eventRow(e) {
+  const symbol = icon(e.ok ? (e.type === "swap" ? "swap" : "wallet") : "shield");
+  return activityRow(e, symbol, eventName(e), escape(e.code) + " / " + proofLabel(e.proof));
+}
 function draw() {
   const s = state();
-  document.documentElement.lang = ko ? "ko" : "en";
-  $("language").textContent = L("한국어", "EN");
+  workspace({ ko, active: Boolean(s), native: true });
   $("mode-button").querySelector("b").textContent = "Native Market";
   $("mode-detail").hidden = false;
   $("mode-detail").textContent = L(
@@ -91,7 +92,6 @@ function draw() {
   );
   $("reset").textContent = runtime ? L("Sign out", "로그아웃") : L("Open wallet", "지갑 열기");
   $("wallet").textContent = runtime?.owner ? short(runtime.owner) : L("Connect wallet", "지갑 연결");
-  for (const node of document.querySelectorAll(".dashboard,#hero,#result,#reserve-panel")) node.hidden = !s;
   if (!s) return;
   const left = s.budget - s.used,
     daily = Math.max(0, s.daily - s.dayUsed),
@@ -115,13 +115,7 @@ function draw() {
   $("live").innerHTML = `<i></i>${status}`;
   $("live").className = "live" + (s.market.frozen || !ready ? " protected" : "");
   $("balance-label").textContent = L("Your isolated vault", "내 격리 금고");
-  const total = s.usdc / 1e6 + (s.btc / 1e8) * s.market.price;
-  const [major, minor] = total
-    .toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-    .split(".");
-  $("total").innerHTML = "$" + major + `<span>.${minor}</span>`;
-  $("holdings").innerHTML =
-    `<span class="token">${icon("coin")}${fmt(s.usdc / 1e6)} tUSDC</span><span class="token">${icon("btc")}${fmt(s.btc / 1e8)} tBTC</span>`;
+  balancesView({ usdc: s.usdc / 1e6, btc: s.btc / 1e8, price: s.market.price });
   $("run").innerHTML =
     icon(needsFunds ? "wallet" : ready ? "swap" : "agent") +
     (needsFunds
@@ -131,18 +125,12 @@ function draw() {
         : L("Set mandate", "위임 설정"));
   $("attack").innerHTML = icon("shield") + L("Test guardrails", "정책 방어 테스트");
   $("attack").hidden = !ready;
-  $("sample").hidden = true;
-  $("hero").dataset.power = s.automatic ? "on" : "off";
+
   $("mandate-title").textContent = L("Native agent mandate", "네이티브 에이전트 위임");
   $("activity-title").textContent = L("Shared market activity", "공유 시장 기록");
-  $("edit").textContent = L("Edit", "수정");
+  $("edit").innerHTML = icon("sliders") + L("Edit mandate", "위임 수정");
   $("all").textContent = L("View all", "전체 보기");
-  $("budget").innerHTML = fmt(left) + ` <small>/ ${fmt(s.budget)} tUSDC</small>`;
-  $("budget-label").textContent = L("Budget left", "남은 예산");
-  $("meter").innerHTML = Array.from(
-    { length: 40 },
-    (_, i) => `<i style="--fill:${Math.max(0, Math.min(1, (left / s.budget) * 40 - i))}"></i>`,
-  ).join("");
+  budgetView(left, s.budget, L("Budget left", "남은 예산"));
   $("facts").innerHTML = rows([
     [L("Market", "시장"), "Ranvier tUSDC/tBTC 0.05%"],
     [L("Shared depth", "공유 유동성"), `${fmt(s.market.usdc / 1e6)} tUSDC · ${fmt(s.market.btc / 1e8)} tBTC`],
@@ -168,13 +156,7 @@ function draw() {
   $("proof-panel").innerHTML =
     `<span>${icon("receipt")}<span class="proof-caption">RVNM <small>${pending ? L(`${s.market.pending} pending`, `${s.market.pending}건 대기`) : L("native receipts", "네이티브 영수증")}</small></span></span><b>${s.events[0] ? proofLabel(s.events[0].proof) : ""}</b>`;
   $("feed").innerHTML =
-    s.events
-      .slice(0, 3)
-      .map(
-        (e) =>
-          `<button class="event" data-action="receipt:${e.id}"><span class="event-icon">${icon(e.ok ? (e.type === "swap" ? "swap" : "wallet") : "shield")}</span><span class="event-body"><span class="event-line"><b>${eventName(e)}</b><span class="event-time">${new Date(e.time).toLocaleTimeString()}</span></span><small>${escape(e.code)} · ${proofLabel(e.proof)}</small></span></button>`,
-      )
-      .join("") ||
+    s.events.slice(0, 3).map(eventRow).join("") ||
     `<p class="empty">${L("Deposit test assets, then sign a bounded mandate.", "테스트 자산을 입금한 뒤 제한된 위임에 서명하세요.")}</p>`;
   $("audit").innerHTML =
     `<span>${icon("shield")}${escape(s.agentError || (s.market.priceValid ? (s.market.mode === "local" ? L("Open any activity to inspect its Move receipt.", "기록을 선택하면 Move 영수증을 볼 수 있습니다.") : L("Verify completed proofs in your browser.", "완성된 증명은 브라우저에서 검증할 수 있습니다.")) : L("Waiting for a fresh price. Purchases are paused.", "새 가격을 기다리는 동안 매수를 중지합니다.")))}</span>`;
@@ -561,6 +543,8 @@ document.addEventListener("click", (event) => {
   const target = event.target.closest("button");
   if (!target || busy || (target.form && target.type === "submit") || target.id === "native-check") return;
   const [action, arg] = (target.dataset.action || target.id).split(":");
+  if (action === "search") return searchWorkspace(show, state()?.events.map(eventRow).join(""));
+  if (!action || target.hasAttribute("data-target") || ["nav-toggle", "hide-nav", "privacy", "allocation-toggle"].includes(action)) return;
   submit(async () => {
     if (action === "close") return close();
     if (action === "mode-button") return location.assign("/app/");
@@ -670,12 +654,7 @@ document.addEventListener("click", (event) => {
     if (action === "all")
       return show(
         L("All native activity", "전체 네이티브 기록"),
-        `<div class="feed">${state()
-          .events.map(
-            (e) =>
-              `<button class="event" data-action="receipt:${e.id}"><b>${eventName(e)}</b><small>${escape(e.code)} · ${proofLabel(e.proof)}</small></button>`,
-          )
-          .join("")}</div>`,
+        `<div class="feed">${state().events.map(eventRow).join("")}</div>`,
       );
   });
 });

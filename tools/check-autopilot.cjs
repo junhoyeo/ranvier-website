@@ -59,6 +59,23 @@ async function run() {
     await wait("#decision", "Order blocked");
     await click(".nav-end .button");
     await wait("#budget", "900");
+    // Exploring the demo valuation and reading a receipt never triggers an order.
+    await click('.trend-ranges button[value="7"]');
+    await page.locator(".trend-input").press("Home");
+    const start = await page.locator(".trend-input").getAttribute("aria-valuetext");
+    await page.locator(".trend-input").press("End");
+    const end = await page.locator(".trend-input").getAttribute("aria-valuetext");
+    assert.notEqual(start, end);
+    assert(end.endsWith(await page.locator("#total").textContent()));
+    await click("#privacy");
+    assert.notEqual(await page.locator("#total").evaluate((el) => getComputedStyle(el).filter), "none");
+    await click("#privacy");
+    await page.keyboard.press("Control+k");
+    await page.locator("#find").fill("#2");
+    await page.locator("#find").press("Enter");
+    await wait("#sheet", "Demo receipt #2");
+    await click(".close");
+    await wait("#budget", "900");
     await click("#sample");
     await wait("dialog", "0.00124937 tBTC");
     await click(".close");
@@ -264,6 +281,16 @@ async function run() {
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
       assert(overflow <= 0, `app overflows at ${width} by ${overflow}px`);
     }
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.emulateMedia({ colorScheme: "dark" });
+    await click("#nav-toggle");
+    await click('#sidebar a[href="#mandate"]');
+    assert.equal(await page.locator("#nav-toggle").getAttribute("aria-expanded"), "false");
+    await click("#nav-toggle");
+    await click('#sidebar [data-target="all"]');
+    await wait("dialog", "전체 실행 기록");
+    await click(".close");
+    await page.setViewportSize({ width: 1440, height: 860 });
     console.log("Landing, demo, attacks, revocation, regrant, language and responsive app passed");
     if (runtime) {
       assert.match(runtime, /^http:\/\/127\.0\.0\.1:\d{1,5}$/);

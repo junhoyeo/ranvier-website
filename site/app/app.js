@@ -3,7 +3,8 @@ import { createVault } from "./demo.js";
 import { Runtime, importReceipt, validateChainEvidence } from "./runtime.js";
 import { signIn } from "./sign-in.js";
 import { readRecovery, sendReserveTransaction, verifyReserveSettlement } from "./reserve.js";
-import "./art.js";
+import { icon } from "./icons.js";
+import { activityRow, balancesView, budgetView, searchWorkspace, workspace } from "./workspace.js";
 import { example, executionExample, fundedExample, sampleReceipt } from "./sample.js";
 
 const $ = (id) => document.getElementById(id);
@@ -34,10 +35,7 @@ const escape = (value) =>
     /[&<>"']/g,
     (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
   );
-const usd = (n) => Number(n).toLocaleString("en-US", { style: "currency", currency: "USD" });
-// Glass renders match the homepage; names without a glass version keep their original render.
-const glass = new Set(["btc", "lock", "receipt", "swap", "wallet"]);
-const icon = (name) => `<img alt="" src="/assets/3d/${glass.has(name) ? "glass-" + name : name}.webp">`;
+
 const button = (key, label, style = "secondary") =>
   `<button type="button" class="button ${style}" data-action="${key}">${label}</button>`;
 const rows = (list) => list.map(([k, v]) => `<div><dt>${k}</dt><dd>${escape(v)}</dd></div>`).join("");
@@ -95,19 +93,18 @@ function eventIcon(e) {
   return icon(!e.ok ? "shield" : e.type === "swap" ? "swap" : e.type === "grant" ? "wallet" : "lock");
 }
 function eventRow(e) {
-  return `<button class="event" data-action="receipt:${e.id}"><span class="event-icon">${eventIcon(e)}</span><span class="event-body"><span class="event-line"><b>${label(e)}</b><span class="event-time">${clock(e.time)}</span></span><small>${escape(summary(e))}</small></span></button>`;
+  return activityRow(e, eventIcon(e), label(e), escape(summary(e)));
 }
 function show(title, html, kicker = "Ranvier") {
   $("sheet").innerHTML =
     `<div class="sheet-header"><div><p class="eyebrow">${kicker}</p><h2 id="modal-title">${title}</h2></div><button class="text-button close" data-action="close" aria-label="${L("Close", "닫기")}">×</button></div>${html}`;
   if (!$("dialog").open) $("dialog").showModal();
-  $("dialog").scrollTop = 0;
+  $("sheet").scrollTop = 0;
 }
 const close = () => $("dialog").close();
 function draw() {
   const s = state();
-  document.documentElement.lang = ko ? "ko" : "en";
-  $("language").textContent = L("한국어", "EN");
+  workspace({ ko, active: Boolean(s) });
   $("mode-button").querySelector("b").textContent = local ? L("Move VM", "Move VM") : L("Demo", "데모");
   $("wallet").textContent = local
     ? short(engine?.owner) || L("Connect wallet", "지갑 연결")
@@ -116,11 +113,11 @@ function draw() {
   $("mode-detail").textContent = unavailable
     ? L("Engine offline · Agent status unknown", "엔진 연결 끊김 · 자동 운용 상태 확인 불가")
     : L("Native Move execution · Test assets", "Move VM 실행 · 테스트 자산");
-  $("reset").textContent = walletSession
+  $("reset").innerHTML = icon(walletSession || local ? "arrow-left" : "refresh") + (walletSession
     ? L("Sign out", "로그아웃")
     : local
       ? L("Return to demo", "데모로 돌아가기")
-      : L("Reset demo", "초기화");
+      : L("Reset demo", "초기화"));
   $("notice").textContent = local
     ? L(
         "Private lab · Test assets only · Reference price 80,000 tUSDC per tBTC",
@@ -130,7 +127,6 @@ function draw() {
         "Local simulation · No wallet signatures or on-chain funds",
         "로컬 시뮬레이션 · 실제 지갑 서명이나 자금은 사용하지 않아요",
       );
-  for (const el of document.querySelectorAll(".dashboard,#hero,#result,#reserve-panel")) el.hidden = !s;
   if (!s) return;
   const left = s.budget - s.used;
   const funded = !local || Boolean(s.owner);
@@ -162,7 +158,7 @@ function draw() {
                       : L("Authorized", "위임 완료");
   $("live").className = "live" + (protectedNow ? " protected" : !valid ? " off" : "");
   $("live").innerHTML = "<i></i>" + status;
-  $("hero").dataset.power = protectedNow ? "hold" : funded && !valid ? "off" : busy ? "run" : "on";
+
   $("balance-label").textContent = L("Vault balance", "금고 잔액");
   const { usdc, btc } =
     reserve && (!reserve.ownerFunded || reserve.ownerExited)
@@ -170,10 +166,7 @@ function draw() {
       : balances(reserve?.frozen ? reserve.balances : s);
   if (reserve?.pending && !reserve.frozen)
     $("balance-label").textContent = L("Move balance · Awaiting settlement", "Move 잔액 · 정산 대기");
-  const [a, b] = usd(usdc + btc * 80000).split(".");
-  $("total").innerHTML = a + "<span>." + b + "</span>";
-  $("holdings").innerHTML =
-    `<span class="token">${icon("coin")}${fmt(usdc)} tUSDC</span><span class="token">${icon("btc")}${fmt(btc)} tBTC</span>`;
+  balancesView({ usdc, btc, price: 80000, simulated: !local });
   $("run").innerHTML =
     icon(funded ? "swap" : "wallet") + (funded ? L("Run swap", "스왑 실행") : L("Sign mandate", "위임 서명"));
   $("attack").innerHTML = icon("shield") + L("Simulate attack", "모의 공격");
@@ -181,15 +174,10 @@ function draw() {
   $("run").hidden = Boolean(locked);
   $("edit").hidden = Boolean(reserve?.frozen || reserve?.pending);
   $("mandate-title").textContent = L("Agent mandate", "에이전트 위임");
-  $("activity-title").textContent = L("Activity", "실행 기록");
-  $("edit").textContent = L("Edit", "수정");
+  $("activity-title").textContent = L("Recent activity", "최근 실행 기록");
+  $("edit").innerHTML = icon("sliders") + L("Edit mandate", "위임 수정");
   $("all").textContent = L("View all", "전체 보기");
-  $("budget").innerHTML = fmt(left) + " <small>/ " + fmt(s.budget) + " tUSDC</small>";
-  $("budget-label").textContent = funded ? L("Budget left", "남은 예산") : L("Proposed budget", "위임 예산");
-  $("meter").innerHTML = Array.from(
-    { length: 40 },
-    (_, i) => `<i style="--fill:${Math.max(0, Math.min(1, (left / s.budget) * 40 - i))}"></i>`,
-  ).join("");
+  budgetView(left, s.budget, funded ? L("Budget left", "남은 예산") : L("Proposed budget", "위임 예산"));
   const minutes = Math.max(0, Math.ceil((s.expiresAt - Date.now() / 1000) / 60));
   $("facts").innerHTML = rows([
     [L("Protocol", "프로토콜"), "FlowX CLMM"],
@@ -212,9 +200,9 @@ function draw() {
     ],
   ]);
   $("mandate-actions").innerHTML =
-    button("review", L("Review mandate", "위임 조건 보기")) +
+    button("review", L("Review", "위임 검토")) +
     (valid && ((!locked && !atCapacity && left) || s.automatic)
-      ? button("agent", s.automatic ? L("Stop agent", "운용 중지") : L("Start agent", "자동 운용"), "primary")
+      ? button("agent", icon(s.automatic ? "pause" : "play") + (s.automatic ? L("Stop agent", "운용 중지") : L("Start agent", "자동 운용")))
       : "") +
     (s.enabled
       ? button("revoke", L("Revoke", "권한 회수"))
@@ -244,7 +232,6 @@ function draw() {
     proofPanel.dataset.result = delivery.result;
   }
   const events = s.events.slice(0, 3);
-  $("sample").innerHTML = icon("receipt") + L("Explore a proven swap", "증명된 스왑 살펴보기") + " ↗";
   $("feed").innerHTML =
     events.map(eventRow).join("") ||
     `<p class="empty">${L("Sign a mandate to open a vault with test assets.", "위임에 서명하면 테스트 자산이 담긴 금고가 열립니다.")}</p>`;
@@ -1367,7 +1354,6 @@ async function refresh(interactive = false) {
 async function submit(work) {
   if (busy) return;
   busy = true;
-  $("hero").dataset.power = "run";
   $("app").setAttribute("aria-busy", "true");
   try {
     await work();
@@ -1409,6 +1395,7 @@ document.addEventListener("click", (e) => {
     draw();
     return;
   }
+  if (key === "search") return searchWorkspace(show, state()?.events.map(eventRow).join(""));
   if (key === "mode-button") return chooseMode();
   if (key === "reset") {
     if (local) chooseMode();
