@@ -2,7 +2,9 @@
 import { NativeRuntime, baseOrigin } from "./native-runtime.js";
 import { testMarket } from "./environment.js";
 import { attachPlan } from "./native-plan.js";
-import { bindTabs, presentTabs, tab } from "./tabs.js";
+import { bindTabs, presentTabs, tab, visitPool } from "./tabs.js";
+import { poolRoute, showPoolView } from "./pool-view.js";
+import { decimal, samePool, validateLiquidity } from "./liquidity-model.js";
 import { renderClmm, cleanClmm } from "./clmm.js";
 import { lendingAmount, lendingName, lendingReceipt, renderLending, validateLending } from "./lending.js";
 import {
@@ -85,6 +87,95 @@ function eventRow(e) {
 // Product state is scoped to a single in-memory wallet session. A delayed
 // response from an old wallet must never repaint the next wallet's screen.
 let generation = 0, expiryTimer, lending, lendingStatus = "off", lendingRender, fetching, polledAt = 0;
+let liquidity, lpLoading, lpError, lpLastRead = 0, productsLoaded = false;
+function commitLiquidity(session, raw) {
+  if (session !== runtime || session.expired) return;
+  const next = validateLiquidity(raw, session.owner);
+  if (liquidity && !samePool(next, liquidity)) throw Error("Stale liquidity state");
+  liquidity = next;
+  lpLastRead = Date.now();
+  lpError = null;
+}
+
+async function loadLiquidity(session) {
+  if (!session || runtime !== session || lpLoading || !session.liquidityEnabled) return;
+  lpLoading = session;
+  try {
+    commitLiquidity(session, await session.liquidityRequest("/liquidity/state"));
+  } catch (error) {
+    if (session !== runtime) return;
+    if (session.expired) return endSession();
+    if (lpLastRead === 0 || !/stale liquidity/i.test(error.message)) lpError = true;
+  } finally {
+    if (session === lpLoading) {
+      lpLoading = null;
+      draw();
+    }
+  }
+}
+
+function wantsLiquidity() {
+  return tab === "activity" || (tab === "clmm" && poolRoute().selected === "lp");
+}
+
+function poolWorkspace(session, view, setBusy) {
+  const signedIn = Boolean(session?.current);
+  if (!signedIn && !testMarket) return showPoolView(null);
+  if (signedIn && !busy && !document.querySelector("dialog[open]") && !lpError &&
+      wantsLiquidity() && Date.now() - lpLastRead > 10000)
+    loadLiquidity(session);
+  if (view !== "clmm") return showPoolView(null);
+
+  const route = poolRoute();
+  const swap = signedIn && route.swap;
+  $("clmm-swap").hidden = !swap;
+  const routeKey = location.search;
+  const current = () => runtime === session && tab === "clmm" && routeKey === location.search && !session?.expired;
+  showPoolView({
+    ko, route, signedIn, live: testMarket, swap, onSelect: visitPool,
+    market: session?.current?.market, lpAvailable: !!session?.liquidityEnabled,
+    discovering: signedIn && testMarket && !productsLoaded,
+    owner: session?.owner, state: liquidity, loading: !!lpLoading, error: lpError,
+    retry: () => loadLiquidity(session),
+    connect(selected, action) { visitPool(selected, action); login(); },
+    current, busy: setBusy,
+    request: async (...args) => {
+      if (!current()) throw Error("Session changed");
+      try { return await session.liquidityRequest(...args); }
+      finally { if (session === runtime && session.expired) endSession(); }
+    },
+    sign: typed => {
+      if (!current()) throw Error("Session changed");
+      return session.signLiquidity(typed);
+    },
+    commit: next => {
+      if (current()) {
+        commitLiquidity(session, next);
+        draw();
+      }
+    },
+  });
+}
+
+function lpActivity(event) {
+  const labels = {
+    add: event.newPosition ? L("Position opened", "포지션 개설") : L("Liquidity added", "유동성 추가"),
+    remove: L("Liquidity removed", "유동성 회수"),
+    collect: L("Tokens collected", "토큰 수령"),
+    swap: L("LP pool swap", "LP 풀 스왑"),
+  };
+  const swap = event.op === "swap";
+  const amount = token => event[(event.op === "collect" ? "credit" : "principal") + token];
+  const detail = swap ? decimal(event.debitX, 6, true) + " tUSDC → " + decimal(event.creditY, 8, true) + " tBTC"
+    : [BigInt(amount("X")) && decimal(amount("X"), 6, true) + " tUSDC",
+       BigInt(amount("Y")) && decimal(amount("Y"), 8, true) + " tBTC"].filter(Boolean).join(" + ");
+  return {
+    key: ["liquidity", liquidity.instance, liquidity.evmOwner, event.id].join(":"),
+    product: "liquidity", type: event.op, time: event.time, id: event.id,
+    title: labels[event.op], detail, automatic: false, status: "executed",
+  };
+}
+
 function endSession() {
   const previous = runtime;
   generation++;
@@ -93,7 +184,11 @@ function endSession() {
   lendingStatus = "off";
   busy = false;
   close();
-  cleanClmm($("clmm-view"));
+  liquidity = lpLoading = lpError = null;
+  lpLastRead = 0;
+  productsLoaded = false;
+  $("clmm-swap").hidden = true;
+  cleanClmm($("clmm-swap"));
   for (const id of ["sheet", "activity-view", "lending-view", "lending-summary", "strategy", "result",
     "reserve-panel", "feed", "facts", "budget", "mandate-actions", "holdings", "total", "allocation",
     "plan-status", "audit", "proof-panel"]) $(id).replaceChildren();
@@ -112,9 +207,16 @@ async function loadLending(session, check = false) {
   fetching = session;
   if (check) lendingStatus = "loading";
   try {
-    if (check && !(await session.capabilities())?.lending?.enabled) {
-      if (runtime === session) lendingStatus = "off";
-      return;
+    if (check) {
+      const capabilities = await session.capabilities();
+      if (runtime !== session) return;
+      productsLoaded = true;
+      if (session.liquidityEnabled && wantsLiquidity()) loadLiquidity(session);
+      if (!capabilities?.lending?.enabled) {
+        lendingStatus = "off";
+        return;
+      }
+      draw();
     }
     if (session !== runtime) return;
     const raw = await session.lendingRequest("/lending/state");
@@ -126,6 +228,7 @@ async function loadLending(session, check = false) {
   } catch {
     if (runtime !== session) return;
     if (session.expired) return endSession();
+    productsLoaded = true;
     lendingStatus = "error";
   } finally {
     if (fetching === session) {
@@ -177,6 +280,7 @@ function activity(s) {
       status: "executed",
     });
   }
+  if (liquidity) entries.push(...liquidity.events.map(lpActivity));
   return entries;
 }
 
@@ -194,13 +298,15 @@ function draw() {
   };
   const onOpen = entry => {
     if (busy || !current()) return;
+    if (entry.product === "liquidity") return visitPool("lp", "receipt", entry.id);
     if (entry.product !== "lending") return submit(() => receipt(entry.id));
     openLendingReceipt(entry.id);
   };
   presentTabs({ ko, state: s, native: true, eventRow, onOpen, entries: view === "activity" ? activity(s) : [] });
+  poolWorkspace(session, view, setBusy);
   if (!s) return;
-  if (view === "clmm") {
-    renderClmm($("clmm-view"), {
+  if (view === "clmm" && poolRoute().swap) {
+    renderClmm($("clmm-swap"), {
       ko, state: s, current, busy: setBusy,
       quote: async amount => {
         try { return await session.quote(amount); }
@@ -278,7 +384,7 @@ function dashboard(s) {
   $("mode-button").querySelector("b").textContent = testMarket ? L("Test market", "테스트 마켓") : "Native Market";
   $("mode-detail").hidden = false;
   $("mode-detail").textContent = testMarket
-    ? L("Move trades with test credits, recorded on local Anvil. No real deposits or gas required.", "테스트 크레딧으로 Move 거래를 실행하고 로컬 Anvil에 기록합니다. 실제 입금이나 가스가 필요 없습니다.")
+    ? L("The protected trading vault uses test credits. Trades are recorded on local Anvil.", "보호 풀의 거래 금고는 테스트 크레딧을 사용합니다. 거래는 로컬 Anvil에 기록됩니다.")
     : L(
     "Shared Move market · private test assets · signed mandates",
     "공유 Move 시장 · 비공개 테스트 자산 · 서명 위임",
@@ -314,7 +420,7 @@ function dashboard(s) {
             : L("Authorized", "위임 완료");
   $("live").innerHTML = `<i></i>${status}`;
   $("live").className = "live" + (s.market.frozen || !ready ? " protected" : "");
-  $("balance-label").textContent = L("CLMM vault balance", "CLMM 금고 잔액");
+  $("balance-label").textContent = L("Protected vault · 0.05%", "보호 풀 금고 · 0.05%");
   balancesView({ usdc: s.usdc / 1e6, btc: s.btc / 1e8, price: s.market.price });
   $("run").classList.remove("fund-first");
   $("edit").hidden = false;
@@ -882,9 +988,13 @@ document.addEventListener("click", (event) => {
       events.push(activityRow({ ...e, ok: true }, icon("vault"), lendingName(e.op, ko),
         L("Lending", "예치") + " #" + e.id, "lendingReceipt"));
     }
+    for (const e of liquidity?.events ?? []) {
+      events.push(activityRow({ ...e, ok: true }, icon("swap"), lpActivity(e).title, "LP · 0.30% #" + e.id, "lpReceipt"));
+    }
     return searchWorkspace(show, events.join(""));
   }
   if (action === "lendingReceipt") return openLendingReceipt(arg);
+  if (action === "lpReceipt") return visitPool("lp", "receipt", Number(arg));
   if (!action || target.hasAttribute("data-target") || ["nav-toggle", "hide-nav", "privacy", "allocation-toggle"].includes(action)) return;
   submit(async () => {
     if (action === "close") return close();
@@ -1010,7 +1120,7 @@ window.ethereum?.on?.("chainChanged", chain => {
   // Only the legacy local escrow requires a switch between signing and funding.
   if (!testMarket && state()?.market.mode === "escrow" && /^0x(?:0*1|0*7a69)$/i.test(chain)) {
     draft = quote = null;
-    cleanClmm($("clmm-view"));
+    cleanClmm($("clmm-swap"));
     if (!busy && !recovery) close();
     draw();
   } else endSession();
@@ -1021,9 +1131,9 @@ async function poll() {
   const session = runtime;
   try {
     if (session?.expired) return endSession();
-    if (!session || busy || document.hidden || $("dialog").open) return;
+    if (!session || busy || document.hidden || document.querySelector("dialog[open]")) return;
     await session.state();
-    if (runtime !== session || busy || $("dialog").open) return;
+    if (runtime !== session || busy || document.querySelector("dialog[open]")) return;
     draw();
     if (lendingStatus === "ready" && Date.now() - polledAt > 30000 &&
         ["overview", "lending", "activity"].includes(tab)) await loadLending(session);

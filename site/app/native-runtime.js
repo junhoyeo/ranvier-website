@@ -224,9 +224,10 @@ export class NativeRuntime {
   #generation = 0;
   #orderKeys = new WeakMap();
   #discovery = 0;
-  #lendingEnabled = false;
-  #lendingVersion = -1;
-  #lendingInstance = null;
+  #products = {
+    lending: { profile: LENDING_PROFILE, type: "LendingAction", domain: "Ranvier Native Lending", version: -1 },
+    liquidity: { profile: "ranvier-liquidity-v1", type: "LiquidityAction", domain: "Ranvier Liquidity", version: -1 },
+  };
   constructor(base, _key = "", session = "", expiresAt = 0) {
     if (!/^[a-f0-9]{64}$/.test(session) || !Number.isSafeInteger(expiresAt) || expiresAt < 0)
       fail("invalid session");
@@ -249,7 +250,7 @@ export class NativeRuntime {
     this.#session = "";
     this.owner = null;
     this.current = null;
-    this.#lendingEnabled = false;
+    for (const product of Object.values(this.#products)) product.enabled = false;
     this.#generation++;
   }
   #active() {
@@ -369,73 +370,98 @@ export class NativeRuntime {
   async capabilities() {
     if (!testMarket) return null;
     const discovery = ++this.#discovery;
-    this.#lendingEnabled = false;
     const products = await this.#request("/capabilities");
     this.#active();
     if (discovery !== this.#discovery) fail("capability check superseded");
     if (products.profile !== "ranvier-test-market-v1") fail("incompatible test market");
-    this.#lendingEnabled = products.lending?.profile === LENDING_PROFILE && products.lending.enabled === true;
+    for (const [name, product] of Object.entries(this.#products)) {
+      product.enabled = products[name]?.profile === product.profile && products[name].enabled === true;
+    }
+    if (this.liquidityEnabled && (products.liquidity.feePpm !== 3000 ||
+        products.liquidity.tickSpacing !== 60 || products.liquidity.settlement !== "local-test-only"))
+      this.#products.liquidity.enabled = false;
     return products;
   }
-  #requireLending() {
-    this.#active();
-    if (!testMarket || !this.#lendingEnabled || !this.owner)
-      fail("Lending is unavailable on this market");
+  get liquidityEnabled() {
+    return !!(testMarket && this.#products.liquidity.enabled);
   }
-  async lendingRequest(path, body, key) {
-    this.#requireLending();
-    const read = path === "/lending/state" ||
-      (typeof path === "string" && /^\/lending\/receipts\/[1-9][0-9]{0,14}$/.test(path));
+  #requireProduct(name) {
+    this.#active();
+    const product = this.#products[name];
+    if (!testMarket || !product.enabled || !this.owner) fail(name + " is unavailable on this market");
+    return product;
+  }
+  lendingRequest(...args) { return this.#productRequest("lending", ...args); }
+  liquidityRequest(...args) { return this.#productRequest("liquidity", ...args); }
+  async #productRequest(name, path, body, key) {
+    const product = this.#requireProduct(name);
+    const prefix = "/" + name + "/";
+    if (typeof path !== "string" || !path.startsWith(prefix)) fail("unsupported " + name + " route");
+    const route = path.slice(prefix.length);
+    const read = route === "state" || /^receipts\/[1-9][0-9]{0,14}$/.test(route);
     if (read) {
-      if (body !== undefined || key !== undefined) fail("unexpected lending read parameters");
+      if (body !== undefined || key !== undefined) fail("unexpected " + name + " read parameters");
     } else {
-      if (path !== "/lending/prepare" && path !== "/lending/actions") fail("unsupported lending route");
-      body = structuredClone(object(body, "lending request"));
+      if (route !== "prepare" && route !== "actions") fail("unsupported " + name + " route");
+      body = structuredClone(object(body, name + " request"));
       key ??= crypto.randomUUID();
       if (typeof key !== "string" || !/^[A-Za-z0-9._:-]{1,128}$/.test(key))
-        fail("invalid lending request key");
+        fail("invalid " + name + " request key");
       await this.#assertWallet();
-      this.#requireLending();
+      this.#requireProduct(name);
     }
     let result;
     try {
       result = await this.#request(path, read ? "GET" : "POST", body, key);
     } catch (error) {
-      if (path !== "/lending/actions" || !(error instanceof UncertainResponse)) throw error;
-      // Lending stores the exact signed request and result by owner and key.
+      if (route !== "actions" || !(error instanceof UncertainResponse)) throw error;
+      // Resolve an ambiguous execution with exactly the reviewed body and key.
       await this.#assertWallet();
-      this.#requireLending();
+      this.#requireProduct(name);
       result = await this.#request(path, "POST", body, key);
     }
-    this.#requireLending();
-    if (path === "/lending/state" || path === "/lending/actions" || path === "/lending/prepare") {
+    this.#requireProduct(name);
+    if (!route.startsWith("receipts/")) {
       const state = result.state ?? result;
-      const instance = bytes32(state.instance, "lending instance");
-      if (state.profile !== LENDING_PROFILE || address(state.evmOwner, "lending owner") !== this.owner ||
-        (this.#lendingInstance && instance !== this.#lendingInstance))
-        fail("unexpected lending vault");
-      const version = epoch(state.version, "lending version");
-      if (version < this.#lendingVersion) fail("stale lending state");
-      this.#lendingInstance = instance;
-      this.#lendingVersion = version;
+      const instance = bytes32(state.instance, name + " instance");
+      if (state.profile !== product.profile || address(state.evmOwner, name + " owner") !== this.owner ||
+          (product.instance && instance !== product.instance)) fail("unexpected " + name + " market");
+      const version = epoch(state.version, name + " version");
+      if (version < product.version) fail("stale " + name + " state");
+      if (name === "liquidity") {
+        const pool = bytes32(state.pool, "LP pool");
+        if (pool === this.current?.market.pool || (product.pool && product.pool !== pool) ||
+            state.feeRate !== 3000 || state.tickSpacing !== 60) fail("unexpected LP pool");
+        product.pool = pool;
+        product.head = bytes32(state.head, "LP head");
+        product.nonce = epoch(state.nonce, "LP nonce");
+      }
+      product.instance = instance;
+      product.version = version;
     }
     return result;
   }
-  async signLending(typedData) {
-    this.#requireLending();
-    typedData = structuredClone(object(typedData, "lending typed data"));
+  signLending(typedData) { return this.#signProduct("lending", typedData); }
+  signLiquidity(typedData) { return this.#signProduct("liquidity", typedData); }
+  async #signProduct(name, typedData) {
+    const product = this.#requireProduct(name);
+    typedData = structuredClone(object(typedData, name + " typed data"));
     await this.#assertWallet();
-    this.#requireLending();
+    this.#requireProduct(name);
     const { domain, message, primaryType } = typedData;
-    if (primaryType !== "LendingAction" || domain?.name !== "Ranvier Native Lending" ||
-      domain.version !== "1" || domain.chainId !== 1 || message?.origin !== location.origin ||
-      address(message.owner, "lending owner") !== this.owner)
-      fail("invalid lending signature identity");
+    if (primaryType !== product.type || domain?.name !== product.domain ||
+        domain.version !== "1" || domain.chainId !== 1 || message?.origin !== location.origin ||
+        address(message.owner, name + " owner") !== this.owner)
+      fail("invalid " + name + " signature identity");
     const checkFresh = () => {
-      if ((this.#lendingInstance && bytes32(domain.salt, "lending salt") !== this.#lendingInstance) ||
-        epoch(message.version, "lending version") < this.#lendingVersion ||
-        epoch(message.expiresAt, "lending expiry") <= Date.now() / 1000)
-        fail("stale lending signature");
+      const version = epoch(message.version, name + " version");
+      if ((product.instance && bytes32(domain.salt, name + " salt") !== product.instance) ||
+          version < product.version || epoch(message.expiresAt, name + " expiry") <= Date.now() / 1000)
+        fail("stale " + name + " signature");
+      if (name === "liquidity" && (!product.pool || product.pool !== message.pool ||
+          message.instance !== product.instance || message.network !== "local-test-only" ||
+          product.head !== message.head || version !== product.version ||
+          epoch(message.nonce, "LP nonce") !== product.nonce)) fail("stale liquidity signature");
     };
     checkFresh();
     const signature = await this.#wallet().request({
@@ -445,7 +471,7 @@ export class NativeRuntime {
     if (typeof signature !== "string" || !/^0x[0-9a-fA-F]{130}$/.test(signature))
       fail("wallet returned an invalid signature");
     await this.#assertWallet();
-    this.#requireLending();
+    this.#requireProduct(name);
     checkFresh();
     return signature;
   }

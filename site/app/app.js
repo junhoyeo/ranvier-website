@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { bindTabs, marketLink, presentTabs, tab } from "./tabs.js";
+import { bindTabs, marketLink, presentTabs, tab, visitPool } from "./tabs.js";
+import { poolRoute, showPoolView } from "./pool-view.js";
 import { createVault } from "./demo.js";
 import { testMarket } from "./environment.js";
 import { projectBuys } from "./plan.js";
@@ -115,13 +116,26 @@ function draw() {
     status: !e.ok ? "blocked" : !local ? "simulated" : e.proof?.status === "settled" ? "settled" : "executed",
   })) : [];
   presentTabs({ ko, state: s, entries, eventRow, onOpen: entry => submit(() => receipt(entry.id)) });
+  showPoolView(tab === "clmm" ? {
+    ko, route: poolRoute(), live: testMarket,
+    onSelect: visitPool,
+    connect(selected, action) {
+      const url = new URL(marketLink());
+      if (selected) url.searchParams.set("pool", selected);
+      else url.searchParams.delete("pool");
+      if (action) url.searchParams.set("lp", action);
+      else url.searchParams.delete("lp");
+      location.assign(url);
+    },
+  } : null);
 }
 function dashboard(s) {
   workspace({ ko, active: Boolean(s) });
-  $("mode-button").querySelector("b").textContent = local ? L("Move VM", "Move VM") : L("Demo", "데모");
+  const exploring = testMarket && tab === "clmm";
+  $("mode-button").querySelector("b").textContent = local ? "Move VM" : exploring ? L("Test market", "테스트 마켓") : L("Demo", "데모");
   $("wallet").textContent = local
     ? short(engine?.owner) || L("Connect wallet", "지갑 연결")
-    : testMarket ? L("Open test market", "테스트 마켓 열기") : L("Connect wallet", "지갑 연결");
+    : testMarket && !exploring ? L("Open test market", "테스트 마켓 열기") : L("Connect wallet", "지갑 연결");
   $("mode-detail").hidden = false;
   $("mode-detail").textContent = !local
     ? L("Practice with test balances. Plan a recurring buy or preview one swap.", "테스트 잔액으로 정기 매수를 계획하거나 스왑을 미리 확인하세요.")
@@ -1488,7 +1502,7 @@ document.addEventListener("submit", (e) => {
 });
 document.addEventListener("click", (e) => {
   const target = e.target.closest("button");
-  if (!target || (target.form && target.type === "submit") || busy) return;
+  if (!target || target.closest("#clmm-view") || (target.form && target.type === "submit") || busy) return;
   const [key, arg] = (target.dataset.action || target.id).split(":");
   if (key === "close") return close();
   if (key === "language") {

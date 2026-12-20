@@ -9,7 +9,7 @@
 }
 .clmm-heading { margin-bottom: 18px; }
 .clmm-heading h2 { margin-bottom: 4px; font-size: 21px; letter-spacing: -.035em; }
-.clmm-heading p, .clmm-pool > p { color: var(--muted); }
+.clmm-heading p { color: var(--muted); }
 .clmm-live {
   display: inline-flex;
   align-items: center;
@@ -68,43 +68,32 @@
 .clmm-actions .button { width: 100%; min-height: 40px; }
 .clmm-details h2 { margin-bottom: 16px; }
 .clmm-details dl { display: grid; gap: 12px; }
-.clmm-details dd, .clmm-pool-facts dd { font-size: 13px; overflow-wrap: anywhere; }
+.clmm-details dd { font-size: 13px; overflow-wrap: anywhere; }
 .clmm-details dd { text-align: right; }
 .clmm-limits { border-top: 1px solid var(--line); margin-top: 20px; padding-top: 16px; }
 .clmm-limits h3 { font-size: 13px; }
 .clmm-limits > div { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-top: 12px; }
 .clmm-limits b { display: block; font-size: 17px; letter-spacing: -.025em; }
 .clmm-limits span { color: var(--muted); font-size: 12px; }
-.clmm-pool { grid-column: 1 / -1; }
-.clmm-pool .clmm-panel-head { margin-bottom: 6px; }
-.clmm-pool .clmm-panel-head span { padding: 4px 7px; background: var(--subtle); border-radius: 5px; font-size: 12px; }
-.clmm-pool > p { margin-bottom: 20px; }
-.clmm-reserves { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.clmm-reserves > div {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  gap: 9px;
-  align-items: center;
-  padding: 14px;
-  background: var(--rail);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-}
-.clmm-reserves .icon { width: 24px; height: 24px; }
-.clmm-reserves span { color: var(--muted); font-size: 13px; }
-.clmm-reserves strong { font-size: 15px; overflow-wrap: anywhere; }
-.clmm-pool-facts { display: grid; grid-template-columns: 1fr 1fr 2fr 1fr; gap: 15px; border-top: 1px solid var(--line); margin-top: 18px; padding-top: 17px; }
+.clmm-pool.panel { padding: var(--space); }
+.clmm-heading h2 small { font-size: 13px; color: var(--muted); font-weight: 450; }
+.clmm-intro { margin: 0 0 18px; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 20px; color: var(--muted); font-size: 13px; }
+.clmm-intro .button { margin-left: auto; }
+.clmm-intro strong { color: var(--ink); }
+#welcome.pool-connect { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 12px 16px; margin-bottom: 20px; }
+#welcome.pool-connect h2 { font-size: 14px; margin: 0; text-align: left; }
+#welcome.pool-connect .icon { width: 18px; height: 18px; }
+#welcome.pool-connect button { margin-left: auto; }
+.clmm-tabs { flex-wrap: wrap; max-width: 100%; }
 .clmm-disclaimer { display: flex; align-items: flex-start; gap: 7px; color: var(--faint); font-size: 12px; margin-top: 16px; }
 .clmm-disclaimer .icon { width: 16px; }
 @media (max-width: 760px), (min-width: 881px) and (max-width: 950px) {
-  .clmm-grid, .clmm-reserves { grid-template-columns: minmax(0, 1fr); }
-  .clmm-pool-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .clmm-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 425px) {
   .clmm-input { gap: 7px; padding: 8px 10px; }
   .clmm-input input { font-size: 22px; }
   .clmm-input b { font-size: 12px; }
-  .clmm-quote dl, .clmm-pool-facts { grid-template-columns: minmax(0, 1fr); }
-  .clmm-reserves > div { grid-template-columns: auto minmax(0, 1fr); gap: 2px 9px; }
-  .clmm-reserves strong { grid-column: 2; }
+  .clmm-quote dl { grid-template-columns: minmax(0, 1fr); }
+  .clmm-tabs button { padding: 8px 12px; }
 }

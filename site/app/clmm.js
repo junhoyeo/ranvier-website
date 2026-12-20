@@ -6,7 +6,6 @@ const views = new WeakMap();
 const number = (value, digits = 0) => Number(value).toLocaleString("en-US", { maximumFractionDigits: digits });
 const btc = (value) => `${number(value / 1e8, 8)} tBTC`;
 const usdc = (value) => `${number(value / 1e6, 6)} tUSDC`;
-const short = (value) => value ? `${value.slice(0, 6)}…${value.slice(-4)}` : "—";
 const now = () => Date.now() / 1000;
 const active = (s) => s.enabled && s.expiresAt > now();
 const maximum = (s) => Math.max(0, Math.min(s.cap, s.budget - s.used, s.daily - s.dayUsed, Math.floor(s.usdc / 1e6)));
@@ -54,15 +53,11 @@ function mount(v) {
   root.innerHTML = `<div class="clmm-view">
     <header class="clmm-heading">
       <div>
-        <h2>tUSDC / tBTC</h2>
-        <p>${L("Swap from your vault within the limits you signed.", "금고에 있는 자산을 서명한 한도 안에서 스왑하세요.")}</p>
+        <h2>tUSDC / tBTC <small>0.05%</small></h2>
+        <p>${L("Swap within your Autopilot limits.", "자동 운용 위임 한도 안에서 스왑합니다.")}</p>
       </div>
       <span class="clmm-live" role="status"></span>
     </header>
-    <div class="clmm-tabs" role="group" aria-label="${L("Market view", "시장 보기")}">
-      <button type="button" data-clmm="tab-swap">${L("Swap", "스왑")}</button>
-      <button type="button" data-clmm="tab-pool">${L("Pool", "풀")}</button>
-    </div>
     <div class="clmm-message" role="status" hidden>
       <div><b></b><p class="sensitive"></p></div>
       <button type="button" class="text-button" data-clmm="receipt">${icon("receipt")}${L("View receipt", "영수증 보기")}</button>
@@ -114,20 +109,6 @@ function mount(v) {
           </div>
         </div>
       </aside>
-      <section class="panel clmm-pool">
-        <div class="clmm-panel-head"><h2>${L("Shared liquidity", "공유 유동성")}</h2><span>0.05%</span></div>
-        <p>${L("You can view pool reserves here. This market does not offer individual liquidity positions.", "풀 준비금을 조회할 수 있습니다. 이 시장은 개인 유동성 포지션을 제공하지 않습니다.")}</p>
-        <div class="clmm-reserves">
-          <div>${icon("coin")}<span>${L("tUSDC reserve", "tUSDC 준비금")}</span><strong class="sensitive" data-usdc></strong></div>
-          <div>${icon("btc")}<span>${L("tBTC reserve", "tBTC 준비금")}</span><strong class="sensitive" data-btc></strong></div>
-        </div>
-        <dl class="clmm-pool-facts">
-          <div><dt>${L("Pool ID", "풀 ID")}</dt><dd data-pool></dd></div>
-          <div><dt>${L("Market ID", "시장 ID")}</dt><dd data-instance></dd></div>
-          <div><dt>${L("Reference price", "기준 가격")}</dt><dd data-pool-price></dd></div>
-          <div><dt>${L("Latest round", "최근 라운드")}</dt><dd data-pool-round></dd></div>
-        </dl>
-      </section>
     </div>
     <p class="clmm-disclaimer">${icon("shield")}<span></span></p>
   </div>`;
@@ -199,12 +180,6 @@ function draw(v) {
   const live = find(".clmm-live");
   live.className = "clmm-live " + (status.tone || "");
   live.textContent = status.label;
-  for (const tab of ["swap", "pool"]) {
-    find(`[data-clmm="tab-${tab}"]`).setAttribute("aria-pressed", String(v.tab === tab));
-  }
-  find(".clmm-grid").dataset.clmmPanel = v.tab;
-  find(".clmm-order").hidden = find(".clmm-details").hidden = v.tab !== "swap";
-  find(".clmm-pool").hidden = v.tab !== "pool";
 
   const message = find(".clmm-message");
   message.hidden = !result && !errorText;
@@ -226,14 +201,6 @@ function draw(v) {
   find("[data-trade]").textContent = active(s) ? number(s.cap) : "—";
   find("[data-daily]").textContent = active(s) ? number(Math.max(0, s.daily - s.dayUsed)) : "—";
   find("[data-budget]").textContent = active(s) ? number(Math.max(0, s.budget - s.used)) : "—";
-  find("[data-usdc]").textContent = number(s.market.usdc / 1e6, 6);
-  find("[data-btc]").textContent = number(s.market.btc / 1e8, 8);
-  find("[data-pool]").textContent = short(s.market.pool);
-  find("[data-pool]").title = s.market.pool;
-  find("[data-instance]").textContent = short(s.instance);
-  find("[data-instance]").title = s.instance;
-  find("[data-pool-price]").textContent = `${price}${validPrice(s) && source !== "—" ? " · " + source : ""}`;
-  find("[data-pool-round]").textContent = number(s.market.round);
   find(".clmm-disclaimer span").textContent = s.market.mode === "local"
     ? L("Test credits only. Swaps execute in the shared Move pool.", "테스트 크레딧 전용입니다. 스왑은 공유 Move 풀에서 체결됩니다.")
     : L("Test assets only. Your signed mandate limits each swap.", "테스트 자산 전용입니다. 서명한 위임 한도 안에서만 스왑할 수 있습니다.");
@@ -329,10 +296,7 @@ function listen(v) {
     event.stopPropagation();
     if (target.disabled || !current(v)) return;
     const key = target.dataset.clmm;
-    if (key === "tab-swap" || key === "tab-pool") {
-      v.tab = key.slice(4);
-      draw(v);
-    } else if (key === "max") {
+    if (key === "max") {
       edit(v, String(maximum(v.state)));
       v.find("[data-clmm-amount]").focus();
     } else if (key === "confirm") {
@@ -372,7 +336,7 @@ export function renderClmm(root, options) {
     if (!state) return;
   }
   if (!v) {
-    v = { root, tab: "swap", amount: "", confirming: false, abort: new AbortController(), find: selector => root.querySelector(selector) };
+    v = { root, amount: "", confirming: false, abort: new AbortController(), find: selector => root.querySelector(selector) };
     views.set(root, v);
     listen(v);
   }

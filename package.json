@@ -14,6 +14,8 @@
     "check:wallet": "node tools/check-wallet.cjs",
     "check:native": "node tools/check-native-market.cjs",
     "check:defi": "node tools/check-defi.cjs",
+    "check:liquidity": "node tools/check-liquidity.cjs",
+    "check:pools": "node --test tools/check-pool-chart.mjs tools/check-liquidity-model.mjs",
     "check:plans": "node --test tools/check-demo.mjs tools/check-native-plan.mjs tools/check-native-runtime.mjs",
     "check:native:escrow": "node tools/check-native-escrow.cjs",
     "check:native:wallet": "node tools/check-native-wallet.cjs",

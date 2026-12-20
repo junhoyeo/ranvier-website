@@ -25,7 +25,11 @@ export default function WalletPage() {
             </div>
             <Dashboard />
             <section id="market-preview" className="panel" hidden />
-            <div id="clmm-view" hidden />
+            <div id="clmm-view" hidden>
+              <div id="clmm-toolbar" />
+              <div id="clmm-swap" hidden />
+              <div id="pool-explorer" />
+            </div>
             <div id="lending-view" hidden />
             <div id="activity-view" hidden />
             <footer><span id="notice" /></footer>
