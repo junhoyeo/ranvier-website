@@ -2,7 +2,7 @@
 #page-title:focus { outline: none; }
 #mode-button > span:nth-child(2) { min-width: 0; }
 body[data-tab="autopilot"] :is(.balances, #run:not(.fund-first), #attack, #reset, #reserve-panel) { display: none; }
-body[data-tab="autopilot"] #plan { background: var(--primary); color: #fff; }
+body[data-tab="autopilot"] #plan { background: var(--primary); color: var(--primary-ink); }
 #strategy, #lending-summary, .product-unavailable { padding: var(--space); }
 #strategy { margin: 0 0 var(--gap); }
 .strategy-heading, #lending-summary, .product-unavailable {

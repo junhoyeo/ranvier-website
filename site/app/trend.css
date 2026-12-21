@@ -33,7 +33,7 @@
   border-radius: 10px;
   color: var(--muted);
   font-size: 13px;
-  box-shadow: 0 6px 22px #1921491c;
+  box-shadow: 0 6px 22px #060b331c;
 }
 @supports (position-area: bottom) {
   #valuation-info { position-anchor: --trend-help; position-area: bottom span-right; margin: 2px 0; }
@@ -56,7 +56,7 @@
 .trend-ranges [aria-pressed="true"] {
   color: var(--accent);
   background: var(--panel);
-  box-shadow: 0 1px 3px #1825621c;
+  box-shadow: 0 1px 3px #060b331c;
 }
 .trend-plot { position: relative; flex: 1; margin-top: 9px; }
 .trend-graphic, .trend-input {
@@ -96,7 +96,7 @@
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 8px;
-  box-shadow: 0 3px 10px #1825621a;
+  box-shadow: 0 3px 10px #060b331a;
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }

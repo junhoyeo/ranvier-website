@@ -11,11 +11,11 @@ dialog {
 }
 
 dialog::backdrop {
-  background: rgb(10 13 32 / 32%);
+  background: rgb(6 11 51 / 32%);
   backdrop-filter: blur(4px);
 }
 @media (prefers-color-scheme: dark) {
-  dialog::backdrop { background: rgb(4 5 16 / 64%); }
+  dialog::backdrop { background: rgb(3 5 32 / 64%); }
 }
 
 dialog .sheet {
