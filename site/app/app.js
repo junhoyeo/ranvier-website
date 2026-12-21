@@ -9,6 +9,7 @@ import { bindSignIn } from "./sign-in.js";
 import { readRecovery, sendReserveTransaction, verifyReserveSettlement } from "./reserve.js";
 import { icon } from "./icons.js";
 import { activityRow, balancesView, budgetView, searchWorkspace, showSheet as show, swapSummary, workspace } from "./workspace.js";
+import { bindSwapForm, bindSwapReview, swapDone, swapForm as swapFormView, swapPending, swapReview } from "./swap-view.js";
 import { example, executionExample, fundedExample, sampleReceipt } from "./sample.js";
 
 const $ = (id) => document.getElementById(id);
@@ -49,6 +50,9 @@ function state() {
   return { ...s, slippageBps: Math.round(s.slippage * 100), expiresAt: s.expires / 1000, owner: null };
 }
 const price = () => (local ? ENGINE_PRICE : DEMO_PRICE);
+// Rounding to tBTC base units would show 45,000.05 for a demo swap priced at 45,000.
+const swapPrice = (paid, received) =>
+  `1 tBTC = ${fmt(local ? Math.round(paid / received * 100) / 100 : DEMO_PRICE)} tUSDC`;
 function balances(s) {
   return local ? { usdc: s.usdc / 1e6, btc: s.btc / 1e8 } : s;
 }
@@ -702,6 +706,7 @@ function complete(event) {
   last = event;
   close();
   draw();
+  if (event.ok && event.type === "swap") return showSwapDone(event);
   if (!event.ok)
     show(
       label(event),
@@ -757,56 +762,73 @@ function attack() {
 }
 let reviewedQuote;
 function swapForm(amount) {
-  const s = state();
-  const maximum = Math.min(s.cap, s.budget - s.used, Math.floor(balances(s).usdc));
+  const s = state(), held = balances(s);
+  const maximum = Math.min(s.cap, s.budget - s.used, Math.floor(held.usdc));
   reviewedQuote = null;
   show(
-    L("Choose a swap", "스왑 수량 설정"),
-    `<form id="swap-order">
-       <label>${L("You pay (tUSDC)", "지불 금액(tUSDC)")}
-         <input type="number" name="amount" required min="1" max="${maximum}" step="1" value="${Math.min(amount ?? maximum, maximum)}">
-       </label>
-       <dl>${rows([
-         [L("Trade limit", "거래 한도"), fmt(maximum) + " tUSDC"],
-         [L("Maximum slippage", "최대 슬리피지"), s.slippageBps / 100 + "%"],
-         [L("Receive in", "수령 주소"), short(s.vault) || L("Your vault", "내 금고")],
-       ])}</dl>
-       <div id="quote-status" role="status"></div>
-       <div class="sheet-actions"><button class="button primary" type="submit">${icon("swap")}${L("Preview swap", "스왑 미리보기")}</button></div>
-     </form>`,
-    local ? L("FlowX CLMM: tUSDC to tBTC", "FlowX CLMM에서 tUSDC로 tBTC 매수") : L("Demo swap", "데모 스왑"),
+    L("Swap", "스왑"),
+    swapFormView({
+      L, maximum, amount, price: price(), balance: held.usdc, received: held.btc,
+      rows: [
+        [L("Available to swap", "스왑 가능 금액"), fmt(maximum) + " tUSDC"],
+        [L("Max slippage", "최대 슬리피지"), s.slippageBps / 100 + "%"],
+        [L("Receive in", "수령 주소"), short(s.vault) || L("Your vault", "내 금고")],
+      ],
+    }),
+    local ? "FlowX CLMM" : L("Demo balances", "데모 잔액"),
   );
+  bindSwapForm($("swap-order"), { L, maximum, price: price() });
 }
-async function previewSwap(form) {
-  const amount = form.elements.amount.valueAsNumber;
-  const status = $("quote-status");
-  status.textContent = L("Checking this order against your vault...", "금고에서 주문을 확인하는 중입니다...");
+async function previewSwap(amount, form = null) {
+  const cta = $("sheet").querySelector(".swap-cta");
+  if (cta) {
+    cta.disabled = true;
+    cta.textContent = L("Getting a quote...", "견적을 받는 중...");
+  }
   const quote = local ? await engine.quote(amount) : demo.quote(amount);
-  if (!form.isConnected || !$("dialog").open) return;
+  if ((form && !form.isConnected) || !$("dialog").open) return;
   reviewedQuote = quote;
+  const received = quote.output / 1e8;
   show(
     L("Review swap", "스왑 검토"),
-    `<div class="network">${icon("swap")} ${L("Pay", "지불")} ${fmt(quote.amount)} tUSDC, ${L("receive", "수령")} ${fmt(quote.output / 1e8)} tBTC</div>
-       <dl>${rows([
-         [L("Minimum received", "최소 수령량"), fmt(quote.minOutput / 1e8) + " tBTC"],
-         [L("Budget after swap", "거래 후 예산"), fmt(quote.budgetLeft) + " tUSDC"],
-         local
-           ? [L("Estimated gas units", "예상 가스 사용량"), fmt(quote.gasUsed)]
-           : [L("Demo price per tBTC", "tBTC당 데모 가격"), fmt(DEMO_PRICE) + " tUSDC"],
-         [L("Quote expires", "견적 만료 시각"), clock(quote.expiresAt * 1000)],
-       ])}</dl>
-       <p>${local
-         ? L("Your agent will submit this swap under the signed mandate. Both tokens stay in your vault.", "서명한 위임에 따라 에이전트가 거래를 실행합니다. 두 토큰 모두 금고에 보관됩니다.")
-         : L("This changes your demo balances only. No wallet signature or network transaction is needed.", "데모 잔액만 변경됩니다. 지갑 서명이나 네트워크 거래가 필요 없습니다.")}</p>
-       <div class="sheet-actions">${button("confirmSwap", L("Confirm swap", "스왑 확정"), "primary")}${button("reviseSwap", L("Change amount", "수량 수정"))}</div>`,
+    swapReview({
+      L, paid: quote.amount, received, price: price(), expiresAt: quote.expiresAt,
+      rows: [
+        [L("Price", "체결 단가"), swapPrice(quote.amount, received)],
+        [L("Minimum received", "최소 수령량"), fmt(quote.minOutput / 1e8) + " tBTC"],
+        [L("Budget after swap", "거래 후 예산"), fmt(quote.budgetLeft) + " tUSDC"],
+        ...(local ? [[L("Estimated gas units", "예상 가스 사용량"), fmt(quote.gasUsed)]] : []),
+      ],
+      note: local
+        ? L("Your agent submits this swap under the signed mandate. Both tokens stay in your vault.", "서명한 위임에 따라 에이전트가 거래를 실행합니다. 두 토큰 모두 금고에 보관됩니다.")
+        : L("This changes your demo balances only. No wallet signature or network transaction is needed.", "데모 잔액만 변경됩니다. 지갑 서명이나 네트워크 거래가 필요 없습니다."),
+    }),
     local ? L("Move preview for FlowX CLMM", "FlowX CLMM 거래 미리보기(Move)") : L("Demo preview", "데모 미리보기"),
+  );
+  bindSwapReview($("sheet"), L);
+}
+function showSwapDone(e) {
+  const paid = amount(e), received = e.output / (local ? 1e8 : 1);
+  const before = balances(e.before), after = balances(e.after);
+  show(
+    L("Swap complete", "스왑 완료"),
+    swapDone({
+      L, id: e.id, paid, received, again: "run",
+      rows: [
+        [L("Price", "체결 단가"), swapPrice(paid, received)],
+        ["tUSDC", `${fmt(before.usdc)} → ${fmt(after.usdc)}`],
+        ["tBTC", `${fmt(before.btc)} → ${fmt(after.btc)}`],
+        [L("Budget left", "남은 예산"), fmt(state().budget - e.after.used) + " tUSDC"],
+      ],
+    }),
+    local ? L("Executed in Move VM", "Move VM에서 체결") : L("Demo balances only", "데모 잔액만 변경"),
   );
 }
 async function confirmSwap() {
   const quote = reviewedQuote;
   if (!quote) return;
-  reviewedQuote = null;
   if (!local) {
+    reviewedQuote = null;
     try {
       complete(demo.confirm(quote));
     } catch {
@@ -818,6 +840,7 @@ async function confirmSwap() {
     }
     return;
   }
+  swapPending($("sheet"), L);
   complete(submitted(await engine.execute("swap", quote)));
 }
 async function run(type) {
@@ -1477,7 +1500,7 @@ async function submit(work) {
 }
 document.addEventListener("submit", (e) => {
   e.preventDefault();
-  if (e.target.id === "swap-order") return submit(() => previewSwap(e.target));
+  if (e.target.id === "swap-order") return submit(() => previewSwap(e.target.elements.amount.valueAsNumber, e.target));
   if (e.target.id === "recover")
     return submit(async () => {
       const current = await readRecovery(e.target.elements.contract.value.trim(), true);
@@ -1541,6 +1564,7 @@ document.addEventListener("click", (e) => {
     sign,
     run: () => run("swap"),
     reviseSwap: () => swapForm(reviewedQuote?.amount),
+    refreshSwap: () => previewSwap(reviewedQuote?.amount),
     confirmSwap,
     plan: schedule,
     agent: schedule,

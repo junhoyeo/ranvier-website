@@ -241,10 +241,25 @@ async function run() {
     await wait("dialog", "875 tUSDC");
     await wait("#budget", "900");
     await click('[data-action="reviseSwap"]');
-    await page.locator("#swap-order [name=amount]").fill("100");
+    // An order above the mandate cannot be reviewed; the shortcuts stay inside it.
+    await page.locator("#swap-order [name=amount]").fill("101");
+    await wait(".swap-hint", "up to 100 tUSDC");
+    assert(await page.locator("#swap-order [type=submit]").isDisabled());
+    await click('#swap-order [data-share="50"]');
+    await wait("#swap-order [data-estimate]", "0.00111111");
+    await click('#swap-order [data-share="100"]');
+    assert.equal(await page.locator("#swap-order [name=amount]").inputValue(), "100");
     await click("#swap-order [type=submit]");
+    await wait(".swap-clock", "Quote valid for");
     await click('[data-action="confirmSwap"]');
     await wait("#budget", "800");
+    await wait("dialog", "Swap complete");
+    await wait(".swap-hero", "0.00222222 tBTC");
+    await wait(".swap-details", "1 tBTC = 45,000 tUSDC");
+    await wait(".swap-details", "19,900 → 19,800");
+    await click('.swap-done [data-action^="receipt:"]');
+    await wait("dialog", "Paid 100 tUSDC, received 0.00222222 tBTC");
+    await click(".close");
     await page.reload();
     await wait("#budget", "800");
     await click("#plan");
@@ -545,9 +560,11 @@ async function run() {
         return;
       }
       await click("#run");
-      await click("#swap-order button");
+      await click("#swap-order [type=submit]");
       await wait("dialog", "0.00124375 tBTC");
       await click('[data-action="confirmSwap"]');
+      await wait("dialog", "Swap complete");
+      await click(".close");
       await wait("#result", "Swap executed");
       await wait("#budget", "900");
       await wait("#proof-panel", /Policy proof|Move execution proof/);

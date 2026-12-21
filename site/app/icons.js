@@ -17,6 +17,8 @@ const paths = {
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
   x: '<path d="m6 6 12 12M18 6 6 18"/>',
   "arrow-right": '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  "arrow-down": '<path d="M12 5v14M6 13l6 6 6-6"/>',
+  clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
   "arrow-left": '<path d="M19 12H5M11 6l-6 6 6 6"/>',
   "chevron-right": '<path d="m9 5 7 7-7 7"/>',
   "chevron-down": '<path d="m5 9 7 7 7-7"/>',

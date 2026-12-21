@@ -116,11 +116,13 @@ async function main() {
     await Promise.all([a.grant(200), b.grant(500)]);
     await a.click("#run");
     await a.page.locator("#swap-order [name=amount]").fill("37");
-    await a.click("#swap-order button");
+    await a.click("#swap-order [type=submit]");
     await a.wait("dialog", "0.00046019 tBTC");
     await a.wait("dialog", "163 tUSDC");
     assert.match(await a.page.locator("#budget").innerText(), /200 \/ 200/);
     await a.click('[data-action="confirmSwap"]');
+    await a.wait("dialog", "Swap complete");
+    await a.click(".close");
     await a.wait("#budget", "163 / 200");
     await a.click('[data-action="agent"]');
     await a.page.locator("[name=delay]").fill("5");

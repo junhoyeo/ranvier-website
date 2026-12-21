@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
 .clmm-view { font-variant-numeric: tabular-nums; padding-bottom: 20px; }
-.clmm-heading, .clmm-panel-head, .clmm-input-label, .clmm-message {
+.clmm-heading, .clmm-message {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -29,43 +29,16 @@
 .clmm-message { margin-bottom: 16px; padding: 12px 16px; border-radius: 10px; font-size: 13px; overflow-wrap: anywhere; }
 .clmm-message .text-button { color: inherit; }
 .clmm-grid { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(275px, 1fr); gap: var(--gap); }
+.clmm-grid { align-items: start; }
 .clmm-grid > .panel { padding: var(--space); }
-.clmm-panel-head { margin-bottom: 22px; }
-.clmm-route { display: inline-flex; align-items: center; gap: 4px; }
-.clmm-route .icon { width: 23px; height: 23px; }
-.clmm-route .icon-arrow-right { width: 14px; color: var(--faint); }
-.clmm-order { display: flex; flex-direction: column; }
-.clmm-order form { display: flex; flex-direction: column; flex: 1; }
-.clmm-input-label { color: var(--muted); font-size: 12px; margin-bottom: 8px; gap: 4px 12px; }
-.clmm-input-label b { font-weight: 450; }
-.clmm-input {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 14px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--rail);
-}
-.clmm-input:focus-within { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
-.clmm-input:has([aria-invalid="true"]) { border-color: var(--bad); }
-.clmm-input input { min-width: 0; flex: 1; width: 100%; border: 0; outline: 0; background: transparent; font-size: 26px; letter-spacing: -.03em; font-weight: 480; }
-.clmm-input b { font-size: 13px; }
-.clmm-input .text-button { padding-inline: 4px; }
+.clmm-grid > .clmm-order { padding: 20px; }
+.clmm-grid > .panel { border-radius: 22px; }
+.clmm-order h2 { margin: 0 4px 14px; font-size: 18px; letter-spacing: -.028em; }
 .clmm-hint { color: var(--muted); font-size: 12px; margin-top: 7px; }
 .clmm-hint.bad { color: var(--bad); }
-.clmm-quote { display: flex; flex-direction: column; flex: 1; margin-top: 18px; border-top: 1px solid var(--line); padding-top: 16px; }
-.clmm-quote > div:not(.clmm-actions), .clmm-details dl > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
-.clmm-quote [data-minimum] { margin-top: 6px; }
-.clmm-quote span, .clmm-quote p { color: var(--muted); font-size: 12px; }
-.clmm-quote p { margin-top: 6px; }
-.clmm-quote strong { font-size: 22px; letter-spacing: -.035em; overflow-wrap: anywhere; }
-.clmm-quote-empty strong { color: var(--faint); font-size: 19px; }
-.clmm-quote b { font-size: 13px; }
-.clmm-quote dl { display: grid; grid-template-columns: 1.4fr 1fr; gap: 10px; margin-top: 15px; }
-.clmm-quote dd { margin-top: 2px; font-size: 12px; }
-.clmm-actions { margin-top: auto; padding-top: 18px; }
-.clmm-actions .button { width: 100%; min-height: 40px; }
+.clmm-hint { margin-inline: 4px; }
+.clmm-quote-note { margin: 12px 4px 0; color: var(--muted); font-size: 13px; }
+.clmm-details dl > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
 .clmm-details h2 { margin-bottom: 16px; }
 .clmm-details dl { display: grid; gap: 12px; }
 .clmm-details dd { font-size: 13px; overflow-wrap: anywhere; }
@@ -91,9 +64,5 @@
   .clmm-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 425px) {
-  .clmm-input { gap: 7px; padding: 8px 10px; }
-  .clmm-input input { font-size: 22px; }
-  .clmm-input b { font-size: 12px; }
-  .clmm-quote dl { grid-template-columns: minmax(0, 1fr); }
   .clmm-tabs button { padding: 8px 12px; }
 }

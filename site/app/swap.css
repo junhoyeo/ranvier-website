@@ -1,0 +1,136 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* Shared by swap dialogs and the CLMM tab. The :is() list outranks generic dialog form rules. */
+dialog:has(.swap-card) { width: min(100% - 24px, 460px); max-height: none; }
+dialog:has(.swap-card) .sheet { border-radius: 22px; padding: 20px; }
+dialog:has(.swap-card) .sheet-header { border: 0; padding: 0 4px; margin-bottom: 14px; }
+dialog:has(.swap-card) .sheet h2 { font-size: 18px; }
+dialog:has(.swap-card) .sheet .sheet-context { margin-top: 3px; }
+dialog:has(.swap-card)[open] .sheet { animation: swap-in .22s cubic-bezier(.2, .8, .3, 1); }
+
+:is(#sheet, #clmm-swap) .swap-card { display: block; font-variant-numeric: tabular-nums; }
+.swap-stack { position: relative; display: grid; gap: 4px; }
+.swap-field {
+  min-width: 0;
+  padding: 15px 16px 14px;
+  border: 1px solid transparent;
+  border-radius: 16px;
+  background: var(--subtle);
+}
+.swap-field[data-side="btc"] { background: linear-gradient(105deg, var(--subtle) 40%, color-mix(in srgb, #3f63ff 20%, var(--subtle))) border-box; }
+.swap-field:focus-within { border-color: var(--accent); background: var(--panel); }
+.swap-field:has([aria-invalid="true"]) { border-color: var(--bad); }
+.swap-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; color: var(--muted); font-size: 13px; }
+:is(#sheet, #clmm-swap) .swap-row label { display: block; color: inherit; font-size: 13px; font-weight: 400; }
+.swap-main { margin: 7px 0 5px; }
+.swap-sub { min-height: 20px; }
+.swap-aside { display: flex; gap: 4px; }
+.swap-chip { position: relative; padding: 2px 8px; border: 1px solid var(--border); border-radius: 99px; background: var(--panel); color: var(--muted); font-size: 12px; }
+.swap-chip::after { content: ""; position: absolute; inset: -9px -2px; }
+.swap-chip:hover:not(:disabled) { color: var(--ink); border-color: var(--faint); }
+.swap-chip[aria-pressed="true"] { color: var(--accent); background: var(--accent-soft); border-color: transparent; }
+:is(#sheet, #clmm-swap) .swap-main input, .swap-number {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--ink);
+  font-size: 36px;
+  line-height: 1.2;
+  font-weight: 470;
+  letter-spacing: -.045em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  appearance: textfield;
+}
+.swap-number.empty, .swap-main input::placeholder { color: var(--faint); }
+.swap-main input::selection { background: color-mix(in srgb, #3f63ff 30%, transparent); }
+.swap-main input::-webkit-inner-spin-button, .swap-main input::-webkit-outer-spin-button { appearance: none; margin: 0; }
+.swap-token {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 12px 5px 5px;
+  border: 1px solid var(--border);
+  border-radius: 99px;
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 15px;
+}
+.swap-token .icon { width: 26px; height: 26px; }
+.swap-arrow {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 4px solid var(--panel);
+  border-radius: 13px;
+  background: var(--subtle);
+  color: var(--accent);
+  translate: -50% -50%;
+}
+.swap-arrow .icon { width: 16px; height: 16px; }
+:is(#sheet, #clmm-swap) .swap-hint { margin: 9px 4px 0; color: var(--bad); font-size: 13px; }
+.swap-hint:empty { display: none; }
+:is(#sheet, #clmm-swap) .swap-cta { width: 100%; min-height: 50px; margin-top: 12px; border-radius: 16px; font-size: 16px; font-weight: 530; }
+:is(#sheet, #clmm-swap) .swap-details { display: grid; gap: 9px; margin: 16px 4px 0; border: 0; }
+:is(#sheet, #clmm-swap) .swap-details > div { display: flex; justify-content: space-between; gap: 16px; padding: 0; border: 0; }
+:is(#sheet, #clmm-swap) .swap-details dt { flex: none; font-size: 13px; }
+:is(#sheet, #clmm-swap) .swap-details dd { min-width: 0; text-align: right; overflow-wrap: anywhere; font-size: 13px; }
+:is(#sheet, #clmm-swap) .swap-note { margin: 14px 4px 0; color: var(--faint); font-size: 12px; text-wrap: pretty; }
+.swap-clock { margin: 16px 4px 0; color: var(--muted); font-size: 12px; }
+.swap-clock i { display: block; height: 3px; margin-top: 7px; border-radius: 9px; background: linear-gradient(90deg, var(--accent) calc(var(--left, 1) * 100%), var(--selected) 0); }
+#sheet .swap-card .sheet-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
+#sheet .swap-card .sheet-actions .swap-cta { grid-column: 1 / -1; margin: 0; }
+#sheet .swap-card .sheet-actions .secondary { min-height: 42px; border-radius: 14px; }
+#sheet .swap-card .sheet-actions .secondary:nth-child(2):last-child { grid-column: 1 / -1; }
+#sheet .swap-review .text-button { grid-column: 1 / -1; min-height: 32px; color: var(--muted); }
+#sheet:has(.swap-card) > .warning { margin: 12px 4px 0; text-align: center; font-size: 13px; }
+.swap-spinner { width: 16px; height: 16px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: swap-spin .8s linear infinite; }
+
+.swap-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: 28px 20px 26px;
+  border-radius: 18px;
+  background: radial-gradient(ellipse 80% 95% at 88% 0%, #2742c9 0%, transparent 70%), radial-gradient(ellipse 60% 70% at 4% 100%, #f45a1b38 0%, transparent 72%), linear-gradient(130deg, var(--navy-950), var(--navy-800));
+  color: #fff;
+  text-align: center;
+}
+.swap-waves { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; fill: none; stroke: var(--glass); stroke-width: .7; stroke-opacity: .2; }
+.swap-path { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 20px; }
+.swap-path .icon { width: 40px; height: 40px; }
+.swap-path i { width: 30px; height: 2px; border-radius: 2px; background: var(--glass); opacity: .55; transform-origin: left; animation: swap-line .3s .1s both; }
+.swap-path i:last-of-type { animation-delay: .5s; }
+.swap-check { width: 56px; height: 56px; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.swap-check circle { fill: var(--glass); stroke: #ffffff40; stroke-width: 4; transform-origin: center; animation: swap-pop .35s .25s cubic-bezier(.2, 1.4, .4, 1) both; }
+.swap-check path { stroke: var(--navy-950); stroke-width: 4; stroke-dasharray: 32; animation: swap-draw .3s .45s ease-out both; }
+#sheet .swap-hero p { margin: 0; color: var(--glass); font-size: 14px; }
+.swap-hero strong { display: block; margin: 4px 0; font-size: 36px; line-height: 1.2; font-weight: 480; letter-spacing: -.045em; overflow-wrap: anywhere; }
+.swap-hero strong span { font-size: .58em; letter-spacing: -.02em; }
+
+@keyframes swap-in { from { opacity: 0; transform: translateY(10px) scale(.985); } }
+@keyframes swap-spin { to { rotate: 1turn; } }
+@keyframes swap-line { from { transform: scaleX(0); } }
+@keyframes swap-pop { from { transform: scale(0); } }
+@keyframes swap-draw { from { stroke-dashoffset: 32; } }
+@media (prefers-reduced-motion: reduce) {
+  dialog:has(.swap-card) *, dialog:has(.swap-card)[open] .sheet { animation: none; }
+}
+@media (max-width: 560px) {
+  dialog:has(.swap-card) { width: 100%; max-width: none; margin: auto 0 0; }
+  dialog:has(.swap-card) .sheet { padding: 18px 14px max(18px, env(safe-area-inset-bottom)); border-radius: 22px 22px 0 0; border-width: 1px 0 0; }
+  :is(#sheet, #clmm-swap) .swap-main input, .swap-number { font-size: 32px; }
+  .swap-chip { padding-inline: 7px; }
+}
