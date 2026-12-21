@@ -1,8 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
 /* Network homepage. The classic Autopilot page uses src/input.css. */
 @import "tailwindcss" source(none);
-@source "../site/index.html";
-@source "../site/network/network.js";
+@source "./app/(network)/**/*.jsx";
 
 /* Leave room for the dial below the buttons on landscape laptops. */
 @custom-variant short-screen (@media (min-width: 64rem) and (max-height: 58rem));

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
 @import "tailwindcss" source(none);
-@source "../site/classic/index.html";
+@source "./app/(classic)/classic/*.jsx";
 @font-face {
   font-family: Geist;
   src: url(/assets/fonts/Geist.woff2) format("woff2");

@@ -1,0 +1,439 @@
+/* Dialogs and proof sheets. Depends on the app's shared color and button tokens. */
+dialog {
+  width: min(100% - 32px, 552px);
+  max-height: min(92dvh, 760px);
+  margin: auto;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+}
+
+dialog::backdrop {
+  background: rgb(6 11 51 / 32%);
+  backdrop-filter: blur(4px);
+}
+@media (prefers-color-scheme: dark) {
+  dialog::backdrop { background: rgb(0 0 0 / 72%); }
+}
+
+dialog .sheet {
+  max-height: min(92dvh, 760px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 28px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--panel);
+  box-shadow: 0 24px 72px color-mix(in srgb, var(--ink) 20%, transparent);
+}
+
+dialog .sheet-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+  padding-bottom: 20px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid var(--line);
+}
+
+dialog .sheet-header > div { min-width: 0; }
+
+dialog .sheet .sheet-context {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+dialog .sheet h2,
+dialog .sheet h3 {
+  margin: 0;
+  color: var(--ink);
+  font-weight: 560;
+  letter-spacing: -.028em;
+}
+
+dialog .sheet h2 { font-size: 22px; line-height: 1.2; }
+dialog .sheet h3 { font-size: 15px; line-height: 1.35; }
+
+dialog .sheet > p,
+dialog .sheet form > p,
+dialog .sheet details > p {
+  margin: 0 0 18px;
+  color: var(--muted);
+}
+
+dialog .sheet .close {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  margin: -4px -6px 0 0;
+  border-radius: 7px;
+  color: var(--muted);
+  font-size: 22px;
+  line-height: 1;
+}
+
+dialog .sheet .close:hover { color: var(--ink); background: var(--subtle); }
+
+dialog .sheet form,
+dialog .sheet #pair,
+dialog .sheet #wallet-login,
+dialog .sheet #cadence {
+  display: grid;
+  gap: 16px;
+}
+
+dialog .sheet label {
+  display: grid;
+  min-width: 0;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+dialog .sheet input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  padding: 9px 11px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  outline: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+dialog .sheet input::placeholder { color: var(--faint); }
+dialog .sheet input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+dialog .sheet input:disabled { color: var(--muted); opacity: .7; }
+dialog .sheet input[type="file"] { height: auto; padding: 9px; font-size: 12px; }
+
+dialog .sheet .form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+dialog .sheet .options { display: grid; gap: 8px; }
+
+dialog .sheet .option {
+  display: grid;
+  gap: 3px;
+  width: 100%;
+  padding: 13px 14px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--bg);
+  color: var(--ink);
+  text-align: left;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+
+dialog .sheet .option:hover { border-color: color-mix(in srgb, var(--accent) 54%, var(--border)); }
+dialog .sheet .option.active,
+dialog .sheet .option[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+dialog .sheet .option b { font-size: 13px; font-weight: 550; }
+dialog .sheet .option small { color: var(--muted); font-size: 12px; }
+
+dialog .sheet dl {
+  display: grid;
+  gap: 0;
+  margin: 2px 0 20px;
+  border-top: 1px solid var(--line);
+}
+
+dialog .sheet dl > div {
+  display: grid;
+  grid-template-columns: minmax(104px, .8fr) minmax(0, 1.2fr);
+  gap: 18px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+dialog .sheet dt { color: var(--muted); font-size: 12px; }
+dialog .sheet dd {
+  min-width: 0;
+  margin: 0;
+  color: var(--ink);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+
+dialog .sheet code,
+dialog .sheet pre {
+  font-family: var(--mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+dialog .sheet code { color: var(--ink); font-size: .92em; }
+dialog .sheet .recovery-address { display: block; padding: 10px; border-radius: 7px; background: var(--subtle); user-select: all; }
+
+dialog .sheet details { margin-top: 16px; }
+dialog .sheet summary { color: var(--accent); cursor: pointer; font-size: 13px; font-weight: 520; }
+dialog .sheet details > p { margin: 11px 0 8px; font-size: 13px; }
+dialog .sheet pre {
+  max-height: 250px;
+  padding: 12px;
+  margin: 11px 0 0;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+dialog .sheet .sheet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+dialog .sheet .sheet-actions > .button,
+dialog .sheet .sheet-actions > button { flex: 1 1 150px; justify-content: center; }
+
+dialog .sheet .warning,
+dialog .sheet .network,
+dialog .sheet .proof-note,
+dialog .sheet #login-status,
+dialog .sheet #quote-status,
+dialog .sheet #verified,
+dialog .sheet .verify-device p {
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+dialog .sheet .warning { margin: 0; color: var(--bad); }
+dialog .sheet .warning:empty,
+dialog .sheet #login-status:empty,
+dialog .sheet #quote-status:empty,
+dialog .sheet #verified:empty { display: none; }
+
+dialog .sheet .network {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 11px;
+  margin: 0 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--subtle);
+  color: var(--muted);
+}
+
+dialog .sheet .network .icon { color: var(--accent); }
+dialog .sheet .network code { min-width: 0; color: var(--muted); }
+
+dialog .sheet .proof-note { margin: 15px 0 0; color: var(--muted); }
+dialog .sheet #verified,
+dialog .sheet .verify-device[data-status="verified"] p,
+dialog .sheet #native-check-result { color: var(--good); }
+dialog .sheet .verify-device[data-status="invalid"] p { color: var(--bad); }
+
+dialog .sheet .receipt-references,
+dialog .sheet .market-details { display: grid; gap: 8px; }
+dialog .sheet .receipt-references > summary,
+dialog .sheet .market-details > summary { margin-bottom: 2px; }
+
+dialog .sheet .receipt-reference {
+  display: grid;
+  gap: 4px;
+  padding: 10px 11px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--subtle);
+}
+
+dialog .sheet .receipt-reference span { color: var(--muted); font-size: 11px; }
+dialog .sheet .receipt-reference code { color: var(--ink); font-size: 11px; line-height: 1.45; user-select: all; }
+
+dialog .sheet .wallet-profiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--subtle);
+}
+
+dialog .sheet .wallet-profiles button {
+  display: grid;
+  min-width: 0;
+  min-height: 66px;
+  place-items: center;
+  gap: 5px;
+  padding: 7px 5px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.2;
+}
+
+dialog .sheet .wallet-profiles button[aria-pressed="true"] {
+  border-color: var(--border);
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 8%, transparent);
+}
+
+dialog .sheet #profile-detail,
+dialog .sheet #login-status { margin: 0; color: var(--muted); font-size: 12px; }
+dialog .sheet #login-status { color: var(--accent); overflow-wrap: anywhere; font-size: 13px; }
+#wallet-login { grid-template-columns: minmax(0, 1fr); }
+#wallet-login [data-wallet-controls] { display: contents; }
+dialog .sheet:has(#wallet-login) { border-radius: 16px; }
+dialog .sheet:has(#wallet-login) .close:not(:focus-visible) { outline: none; }
+#wallet-login .primary { min-height: 44px; font-size: 14px; }
+#wallet-login :is(.primary, .text-button) { text-align: center; }
+#wallet-login .network { margin: 0; font-size: 13px; }
+#wallet-network {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 15px;
+  background: var(--rail);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  font-size: 14px;
+}
+#wallet-network > svg { flex: none; }
+#wallet-network > div { min-width: 0; }
+#wallet-network small { display: block; margin-bottom: 2px; font-size: 12px; color: var(--muted); }
+#wallet-network strong { overflow-wrap: anywhere; text-wrap: pretty; }
+#wallet-network [data-network-state] { flex: none; margin-left: auto; color: var(--good); font-size: 12px; }
+#wallet-network [data-network-state]:empty { display: none; }
+#wallet-network [data-network-state]::before { content: ""; width: 6px; height: 6px; display: inline-block; background: currentColor; border-radius: 50%; margin: 0 5px 2px 0; }
+#wallet-login #wallet-help { margin: 0; color: var(--muted); }
+#wallet-help summary { font-size: 13px; text-align: center; font-weight: 450; }
+#wallet-help p { padding: 12px; background: var(--rail); border-radius: 8px; }
+:lang(ko) #wallet-login, :lang(ko) .sheet > p { word-break: keep-all; }
+@media (max-width: 380px) {
+  #wallet-network { flex-wrap: wrap; padding: 12px; gap: 10px; }
+  #wallet-network > div { flex: 1 1 120px; }
+  #wallet-network [data-network-state] { display: none; }
+}
+dialog .sheet #pair small { color: var(--muted); font-size: 12px; line-height: 1.5; }
+dialog .sheet #pair .sheet-actions { margin-top: 0; }
+
+dialog .sheet .verify-device { display: grid; gap: 10px; margin-top: 18px; }
+dialog .sheet .verify-device > .button { width: 100%; justify-content: center; }
+dialog .sheet .verify-device p { margin: 0; color: var(--muted); }
+dialog .sheet .verify-reserve label { margin: 0; }
+
+dialog .sheet .swap-result {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 28px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 15px 0;
+  margin: 0 0 18px;
+  border-block: 1px solid var(--line);
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 560;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.025em;
+}
+
+dialog .sheet .swap-result span { display: flex; align-items: center; gap: 7px; min-width: 0; }
+dialog .sheet .swap-result span:last-child { justify-content: flex-end; text-align: right; }
+dialog .sheet .swap-result > .icon { justify-self: center; color: var(--muted); }
+
+dialog .sheet .funded-steps {
+  display: grid;
+  gap: 0;
+  padding: 0;
+  margin: 0 0 18px;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+
+dialog .sheet .funded-steps li {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+dialog .sheet .funded-steps .icon { color: var(--accent); }
+dialog .sheet .funded-steps strong { display: block; color: var(--ink); font-size: 13px; font-weight: 550; }
+dialog .sheet .funded-steps span { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+
+dialog .sheet .sample {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 0;
+  margin-top: 13px;
+  color: var(--accent);
+  font-size: 12px;
+}
+
+dialog .sheet .sample + .sample { margin: 7px 0 0 12px; }
+dialog .sheet .sample + .button { margin-top: 8px; }
+dialog .sheet :is(.network-error, #import-error) { color: var(--bad); }
+dialog .sheet .icon { flex: 0 0 auto; }
+dialog .sheet a.button { text-decoration: none; }
+
+@media (max-width: 560px) {
+  dialog { width: min(100% - 18px, 552px); }
+  dialog .sheet { max-height: 94dvh; padding: 20px; border-radius: 12px; }
+  dialog .sheet-header { gap: 12px; padding-bottom: 16px; margin-bottom: 17px; }
+  dialog .sheet h2 { font-size: 20px; }
+  dialog .sheet .form-grid { grid-template-columns: 1fr; }
+  dialog .sheet input { font-size: 16px; }
+  dialog .sheet .sample + .sample { margin-left: 0; }
+  dialog .sheet dl > div { grid-template-columns: minmax(0, 1fr); gap: 3px; }
+  dialog .sheet dd { text-align: left; }
+  dialog .sheet .wallet-profiles { grid-template-columns: 1fr; }
+  dialog .sheet .wallet-profiles button { grid-template-columns: 20px minmax(0, 1fr); min-height: 38px; justify-items: start; padding-inline: 10px; text-align: left; }
+  dialog .sheet .sheet-actions { display: grid; grid-template-columns: 1fr; }
+  dialog .sheet .sheet-actions > .button,
+  dialog .sheet .sheet-actions > button { width: 100%; }
+}
+
+@media (max-width: 380px) {
+  dialog { width: 100%; }
+  dialog .sheet { padding: 17px; border-radius: 0; }
+  dialog .sheet .swap-result { gap: 7px; font-size: 14px; }
+}
+
+/* Keep the schedule and actions together while editing a plan. */
+dialog .sheet #cadence { gap: 12px; }
+dialog .sheet #cadence .sheet-actions { margin-top: 0; }
+dialog .sheet #projection dl { margin: 0 0 10px; }
+dialog .sheet #projection dl > div {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  padding: 6px 0;
+  gap: 8px;
+}
+dialog .sheet #projection dd { text-align: right; }
+dialog .sheet #projection p { color: var(--muted); font-size: 12px; }
+@media (max-width: 560px) {
+  dialog .sheet #cadence .form-grid { grid-template-columns: 1fr 1fr; gap: 10px; }
+  dialog .sheet #cadence .sheet-actions { position: sticky; bottom: -20px; background: var(--panel); padding: 10px 0 16px; }
+}

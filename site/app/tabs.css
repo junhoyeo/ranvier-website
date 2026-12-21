@@ -1,0 +1,42 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+#page-title:focus { outline: none; }
+#mode-button > span:nth-child(2) { min-width: 0; }
+body[data-tab="autopilot"] :is(.balances, #run:not(.fund-first), #attack, #reset, #reserve-panel) { display: none; }
+body[data-tab="autopilot"] #plan { background: var(--primary); color: var(--primary-ink); }
+#strategy, #lending-summary, .product-unavailable { padding: var(--space); }
+#strategy { margin: 0 0 var(--gap); }
+.strategy-heading, #lending-summary, .product-unavailable {
+  display: flex; align-items: center; gap: 14px;
+}
+.strategy-heading h2, #lending-summary h2, .product-unavailable h2 { font-size: 16px; }
+.strategy-heading p, #lending-summary p, .product-unavailable p {
+  color: var(--muted); margin-top: 3px; font-size: 13px;
+}
+#strategy dl {
+  display: grid; grid-template-columns: 1fr 1fr 1.5fr 1fr; gap: var(--gap);
+  border-top: 1px solid var(--line); margin-top: 20px; padding-top: 20px;
+}
+#strategy dt { font-size: 13px; color: var(--muted); }
+#strategy dd { margin-top: 4px; font-size: 16px; font-variant-numeric: tabular-nums; font-weight: 510; }
+#lending-summary { margin-top: var(--gap); flex-wrap: wrap; }
+#lending-summary > div, .product-unavailable > div { flex: 1; min-width: 130px; }
+#lending-summary .button, .product-unavailable .button { flex: none; }
+.product-unavailable { flex-wrap: wrap; }
+.market-symbol, #market-preview { display: flex; justify-content: center; align-items: center; }
+#market-preview { padding: clamp(36px, 8vw, 92px) 24px; text-align: center; flex-direction: column; }
+#market-preview h2 { font-size: 22px; letter-spacing: -.035em; margin-top: 20px; }
+#market-preview p { color: var(--muted); max-width: 48ch; margin-top: 10px; text-wrap: pretty; }
+#market-preview a { margin-top: 24px; }
+.market-symbol { gap: 12px; color: var(--accent); }
+.market-symbol .icon:not(.icon-arrow-right) { width: 42px; height: 42px; }
+:lang(ko) footer { word-break: keep-all; }
+.masked #plan-status { filter: blur(7px); user-select: none; }
+@media (max-width: 700px) {
+  #strategy dl { grid-template-columns: 1fr 1fr; }
+  #strategy dd { font-size: 14px; }
+  #lending-summary .button { margin-left: auto; }
+}
+@media (max-width: 390px) {
+  .mobile-mark { display: none; }
+  #wallet { font-size: 12px; padding-inline: 10px; }
+}

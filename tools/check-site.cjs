@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Checks the built site in public/ (run `npm run build` first). Serves it with the vercel.json rules and
+// Checks the static Next export in out/ (run `npm run build` first). Serves it with the vercel.json rules and
 // opens it in Google Chrome at several widths. It reports:
 //   - routes: / and /classic/ serve their pages, /network redirects (307) to /, /checkpoint1 redirects (307) to the deck PDF, nothing else is served
 //   - horizontal page overflow, fonts or images that did not load, and console errors
@@ -39,8 +39,15 @@ const FONTS = ['400 16px "Geist"', '600 16px "Geist"', '400 16px "Code"'];
     const legacy = await head(path);
     if (legacy.status !== 307 || legacy.location !== "/") issues.push(`${path} returned ${legacy.status} to ${legacy.location}`);
   }
-  for (const path of ["/network/styles.css", "/network/network.js"])
-    if ((await head(path)).status !== 200) issues.push(`${path} is not served`);
+  if ((await head("/network/styles.css")).status !== 200) issues.push("Network styles are not served");
+  for (const path of ["/", "/classic/", "/app/"]) {
+    const html = await (await fetch(base + path)).text();
+    const chunks = [...html.matchAll(/<script [^>]*src="(\/_next\/static\/chunks\/[^"]+\.js)"/g)];
+    if (!chunks.length) issues.push(`${path} has no Next.js client bundle`);
+    for (const [, src] of chunks) {
+      if ((await head(src)).status !== 200) issues.push(`${path} is missing ${src}`);
+    }
+  }
   const deck = await head("/checkpoint1");
   if (deck.status !== 307 || !/^\/Ranvier_Track1_Deck_draft_v\d+\.pdf$/.test(deck.location || "")) issues.push(`/checkpoint1 returned ${deck.status} to ${deck.location}`);
   else if ((await head(deck.location)).status !== 200) issues.push(`${deck.location} is not served`);
@@ -105,7 +112,7 @@ const FONTS = ['400 16px "Geist"', '600 16px "Geist"', '400 16px "Code"'];
         for (const element of document.querySelectorAll("body *")) {
           // [data-decorative][aria-hidden] marks texture drawn with characters (the /network/ ASCII art); it is
           // not read as text, so contrast does not apply. Both attributes are required.
-          if (element.closest('[hidden], [popover]:not(:popover-open), .sr-only, svg, [data-decorative][aria-hidden="true"]')) continue;
+          if (element.closest('script, style, [hidden], [popover]:not(:popover-open), .sr-only, svg, [data-decorative][aria-hidden="true"]')) continue;
           const own = [...element.childNodes].some((node) => node.nodeType === 3 && node.textContent.trim());
           if (!own) continue;
           const style = getComputedStyle(element);

@@ -2,6 +2,8 @@
 .env*
 /node_modules/
 /public/
+/.next/
+/out/
 /.git/
 /deck.html
 /assets/

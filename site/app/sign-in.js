@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 import { Runtime } from "./runtime.js";
 
 const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
@@ -140,54 +141,151 @@ async function request(url, path, body, token = "") {
   return object(json, "API response");
 }
 
-function wallet() {
-  if (!window.ethereum || typeof window.ethereum.request !== "function")
-    fail("an EIP-1193 wallet is required");
-  return window.ethereum;
-}
 async function selected(provider, method = "eth_accounts") {
   const accounts = await provider.request({ method });
   if (!Array.isArray(accounts) || !accounts[0]) fail("wallet has no selected account");
   return address(accounts[0], "wallet account");
 }
-async function requireChain(provider) {
-  const chain = await provider.request({ method: "eth_chainId" });
-  if (typeof chain !== "string" || !/^0x[0-9a-fA-F]+$/.test(chain) || BigInt(chain) !== 1n)
-    fail("wallet must be on Ethereum chain 1; no chain switch was attempted");
+export async function readNetwork(provider) {
+  const value = await provider.request({ method: "eth_chainId" });
+  if (typeof value !== "string" || !/^0x[\da-f]+$/i.test(value)) fail("invalid network");
+  return BigInt(value);
 }
 
-/** Sign a short-lived, origin-bound EIP-712 challenge and return an authenticated Runtime. */
+const signInProblem = code => Object.assign(Error(code), { code });
+
+// Bound the wait for an injected provider to update its network after a switch.
+// A resolved wallet prompt alone is not a chain check.
+async function ensureEthereum(provider, { allowSwitch, progress }, check) {
+  const current = await readNetwork(provider);
+  check();
+  if (current === 1n) return;
+  if (!allowSwitch) throw signInProblem("switch-required");
+  progress("switching");
+  await provider.request({ method: "wallet_switchEthereumChain", params: [{ chainId: "0x1" }] });
+  for (const delay of [0, 125, 250, 500]) {
+    if (delay) await new Promise(resolve => setTimeout(resolve, delay));
+    check();
+    const id = await readNetwork(provider);
+    check();
+    if (id === 1n) return;
+  }
+  throw signInProblem("switch-unconfirmed");
+}
+
+// Check a user-selected loopback gateway before requesting any account access.
+// A wallet gateway rejects anonymous state reads; the standalone lab serves a different API.
+async function checkLocalGateway(origin, ko) {
+  let response;
+  try {
+    response = await fetch(origin + "/api/v1/state", {
+      headers: { Accept: "application/json" },
+      credentials: "omit",
+      redirect: "error",
+      cache: "no-store",
+      referrerPolicy: "no-referrer",
+      signal: AbortSignal.timeout(5000),
+    });
+  } catch {
+    throw Error(ko
+      ? "로컬 엔진에 연결할 수 없습니다. 엔진을 실행하고 이 사이트의 로컬 네트워크 접근을 허용하거나 데모를 사용하세요."
+      : "Cannot reach the local engine. Start it and allow local network access for this site, or use the demo.");
+  }
+  if (response.status !== 401 || (await response.json().catch(() => null))?.error !== "Sign in with your wallet")
+    throw Error(ko
+      ? "이 주소는 해당 사이트의 지갑 게이트웨이가 아닙니다. 엔진 주소를 확인하세요."
+      : "This is not the wallet gateway for this site. Check the engine address.");
+}
+
+/** Open a session only for the account and chain that reviewed the challenge. */
 export async function signIn(base, options = {}) {
   const audience = baseOrigin(base);
-  const provider = wallet();
+  const ko = document.documentElement.lang === "ko";
+  const provider = window.ethereum;
+  const progress = options.progress ?? (() => {});
+  if (!provider?.request) throw signInProblem("missing-wallet");
+  if (audience.startsWith("http:")) {
+    progress("gateway");
+    try {
+      await checkLocalGateway(audience, ko);
+    } catch (error) {
+      throw Object.assign(error, { code: "local-gateway" });
+    }
+  }
+  let changed = false;
+  function check() {
+    if (options.cancelled?.()) throw signInProblem("closed");
+    if (changed || provider !== window.ethereum) throw signInProblem("wallet-changed");
+  }
+  check();
+  progress("connecting");
   const owner = await selected(provider, "eth_requestAccounts");
-  await requireChain(provider);
-  const typedData = validateChallenge(
-    await request(audience, "/session/challenge", { owner }),
-    owner,
-    audience,
-  );
-  const signature = await provider.request({
-    method: "eth_signTypedData_v4",
-    params: [owner, JSON.stringify(typedData)],
-  });
-  if (typeof signature !== "string" || !/^0x[0-9a-fA-F]{130}$/.test(signature))
-    fail("wallet returned an invalid signature");
-  if ((await selected(provider)) !== owner) fail("wallet account changed while signing");
-  await requireChain(provider);
-  const login = await request(audience, "/session/login", {
-    owner,
-    nonce: typedData.message.nonce,
-    signature,
-  });
-  exactKeys(login, ["token", "owner", "expiresAt"], "login response");
-  if (!TOKEN.test(login.token) || address(login.owner, "session owner") !== owner)
-    fail("login response is invalid");
-  const expiresAt = integer(login.expiresAt, "session expiry");
-  if (expiresAt <= now() || expiresAt - now() > 3600) fail("session lifetime is invalid");
-  const RuntimeClass = options.RuntimeClass || Runtime;
-  const runtime = new RuntimeClass(audience, "", login.token, expiresAt);
-  runtime.owner = owner;
-  await runtime.state();
-  return runtime;
+  check();
+  const accountsChanged = accounts => {
+    if (accounts?.[0]?.toLowerCase() !== owner) changed = true;
+  };
+  const chainChanged = value => {
+    if (typeof value !== "string" || !/^0x0*1$/i.test(value)) changed = true;
+  };
+  const disconnected = () => { changed = true; };
+  async function checkWallet() {
+    check();
+    if (await readNetwork(provider) !== 1n || await selected(provider) !== owner)
+      throw signInProblem("wallet-changed");
+    check();
+  }
+  provider.on?.("accountsChanged", accountsChanged);
+  provider.on?.("disconnect", disconnected);
+  let runtime;
+  try {
+    await ensureEthereum(provider, { allowSwitch: options.allowSwitch, progress }, check);
+    provider.on?.("chainChanged", chainChanged);
+    await checkWallet();
+    progress("challenge");
+    const typedData = validateChallenge(
+      await request(audience, "/session/challenge", { owner }), owner, audience,
+    );
+    await checkWallet();
+    progress("signing");
+    const signature = await provider.request({
+      method: "eth_signTypedData_v4",
+      params: [owner, JSON.stringify(typedData)],
+    });
+    if (typeof signature !== "string" || !/^0x[0-9a-fA-F]{130}$/.test(signature))
+      fail("wallet returned an invalid signature");
+    await checkWallet();
+    progress("opening");
+    const login = await request(audience, "/session/login", { owner, nonce: typedData.message.nonce, signature });
+    exactKeys(login, ["token", "owner", "expiresAt"], "login response");
+    if (!TOKEN.test(login.token) || address(login.owner, "session owner") !== owner)
+      fail("login response is invalid");
+    const expiresAt = integer(login.expiresAt, "session expiry");
+    if (expiresAt <= now() || expiresAt - now() > 3600) fail("session lifetime is invalid");
+    const RuntimeClass = options.RuntimeClass || Runtime;
+    runtime = new RuntimeClass(audience, "", login.token, expiresAt);
+    runtime.owner = owner;
+    check();
+    const state = await runtime.state();
+    if (state.owner && state.owner.toLowerCase() !== owner) throw signInProblem("wallet-changed");
+    await checkWallet();
+    return runtime;
+  } catch (error) {
+    runtime?.logout().catch(() => {});
+    throw error;
+  } finally {
+    provider.removeListener?.("accountsChanged", accountsChanged);
+    provider.removeListener?.("chainChanged", chainChanged);
+    provider.removeListener?.("disconnect", disconnected);
+  }
+}
+
+// Keep session callbacks in the module, never in DOM events or browser storage.
+let presentLogin;
+export function registerSignIn(present) {
+  presentLogin = present;
+  return () => { if (presentLogin === present) presentLogin = null; };
+}
+
+export function bindSignIn(form, options) {
+  presentLogin({ form, ...options });
 }

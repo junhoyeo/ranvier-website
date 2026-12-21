@@ -4,13 +4,19 @@
   "description": "Ranvier website and investor relations (IR) materials, including presentation decks and technical appendices.",
   "license": "AGPL-3.0-or-later",
   "scripts": {
-    "build": "node tools/build-site.mjs",
+    "prebuild": "node tools/build-site.mjs",
+    "build": "next build",
+    "check:wallet-network": "node --test tools/check-wallet-network.cjs",
     "dev": "node tools/dev.mjs",
     "check": "node tools/check-site.cjs",
     "check:gateway": "node --test tools/check-gateway.cjs",
     "check:app": "node tools/check-autopilot.cjs",
     "check:wallet": "node tools/check-wallet.cjs",
     "check:native": "node tools/check-native-market.cjs",
+    "check:defi": "node tools/check-defi.cjs",
+    "check:liquidity": "node tools/check-liquidity.cjs",
+    "check:pools": "node --test tools/check-pool-chart.mjs tools/check-liquidity-model.mjs",
+    "check:plans": "node --test tools/check-demo.mjs tools/check-native-plan.mjs tools/check-native-runtime.mjs",
     "check:native:escrow": "node tools/check-native-escrow.cjs",
     "check:native:wallet": "node tools/check-native-wallet.cjs",
     "check:funded": "node tools/check-funded-wallet.cjs",
@@ -20,5 +26,10 @@
   "devDependencies": {
     "@tailwindcss/cli": "4.3.5",
     "tailwindcss": "4.3.5"
+  },
+  "dependencies": {
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   }
 }

@@ -59,6 +59,23 @@ async function run() {
     await wait("#decision", "Order blocked");
     await click(".nav-end .button");
     await wait("#budget", "900");
+    // Exploring the demo valuation and reading a receipt never triggers an order.
+    await click('.trend-ranges button[value="7"]');
+    await page.locator(".trend-input").press("Home");
+    const start = await page.locator(".trend-input").getAttribute("aria-valuetext");
+    await page.locator(".trend-input").press("End");
+    const end = await page.locator(".trend-input").getAttribute("aria-valuetext");
+    assert.notEqual(start, end);
+    assert(end.endsWith(await page.locator("#total").textContent()));
+    await click("#privacy");
+    assert.notEqual(await page.locator("#total").evaluate((el) => getComputedStyle(el).filter), "none");
+    await click("#privacy");
+    await page.keyboard.press("Control+k");
+    await page.locator("#find").fill("#2");
+    await page.locator("#find").press("Enter");
+    await wait("#sheet", "Demo receipt #2");
+    await click(".close");
+    await wait("#budget", "900");
     await click("#sample");
     await wait("dialog", "0.00124937 tBTC");
     await click(".close");
@@ -169,12 +186,12 @@ async function run() {
       "/app/verified-execution.json",
     );
     await click('[data-action="fundedSample"]');
-    await wait("dialog", "From deposit to withdrawal");
-    await wait(".funded-steps", "500 tUSDC · E_TRADE_CAP");
-    await wait(".funded-steps", "19,900 tUSDC · 0.06124937 tBTC");
+    await wait("dialog", "Vault deposits, trades and withdrawals");
+    await wait(".funded-steps", "500 tUSDC (E_TRADE_CAP)");
+    await wait(".funded-steps", "19,900 tUSDC, 0.06124937 tBTC");
     await click(".market-details summary");
-    await wait(".market-details", "100 tUSDC · 0.29875063 tBTC");
-    await wait(".market-details", "0 tUSDC · 0 tBTC");
+    await wait(".market-details", "100 tUSDC, 0.29875063 tBTC");
+    await wait(".market-details", "0 tUSDC, 0 tBTC");
     await click(".verify-device button");
     await wait(".verify-device[data-status=verified]", "Move execution proof verified");
     assert.equal(await page.locator(".verify-reserve").count(), 0);
@@ -218,7 +235,29 @@ async function run() {
     }
     await click(".close");
     await click("#run");
+    await page.locator("#swap-order [name=amount]").fill("25");
+    await click("#swap-order [type=submit]");
+    await wait("dialog", "0.0003125 tBTC");
+    await wait("dialog", "875 tUSDC");
+    await wait("#budget", "900");
+    await click('[data-action="reviseSwap"]');
+    await page.locator("#swap-order [name=amount]").fill("100");
+    await click("#swap-order [type=submit]");
+    await click('[data-action="confirmSwap"]');
     await wait("#budget", "800");
+    await page.reload();
+    await wait("#budget", "800");
+    await click("#plan");
+    await page.locator("#cadence [name=order]").fill("25");
+    await page.locator("#cadence [name=delay]").fill("3600");
+    await wait("#projection", "575 tUSDC");
+    const plannedCSV = page.waitForEvent("download");
+    await click("#export-plan");
+    const csv = require("node:fs").readFileSync(await (await plannedCSV).path(), "utf8").trim().split(/\r?\n/);
+    assert.equal(csv.length, 24);
+    assert(csv.at(-1).endsWith(",25,0.00031250,225"));
+    await wait("#budget", "800");
+    await click(".close");
     for (const [type, code] of [
       ["limit", "E_TRADE_CAP"],
       ["slip", "E_SLIPPAGE"],
@@ -257,6 +296,16 @@ async function run() {
     await wait("#budget", "530 / 555");
     await wait("#feed", "Agent swap");
     await wait("#holdings", "0.0628125 tBTC");
+    await page.reload();
+    await wait("#live", "Target reached");
+    await wait("#budget", "530 / 555");
+    await click("#plan");
+    await page.locator("#cadence [name=delay]").fill("3600");
+    await click("#cadence [type=submit]");
+    await wait("#live", "Agent running");
+    await page.reload();
+    await wait("#plan-status", "paused");
+    await wait("#budget", "530 / 555");
     await click("#language");
     await wait("#run", "스왑 실행");
     for (const width of [320, 375, 768, 1024, 1440]) {
@@ -264,6 +313,19 @@ async function run() {
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
       assert(overflow <= 0, `app overflows at ${width} by ${overflow}px`);
     }
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.emulateMedia({ colorScheme: "dark" });
+    await click("#nav-toggle");
+    await click('#sidebar a[data-tab="autopilot"]');
+    await wait("#strategy", "정기 매수");
+    assert.equal(await page.locator("#nav-toggle").getAttribute("aria-expanded"), "false");
+    await click("#nav-toggle");
+    await click('#sidebar a[data-tab="activity"]');
+    await wait("#page-title", "실행 기록");
+    await page.locator(".activity-row").first().click();
+    await page.locator("dialog[open]").waitFor();
+    await click(".close");
+    await page.setViewportSize({ width: 1440, height: 860 });
     console.log("Landing, demo, attacks, revocation, regrant, language and responsive app passed");
     if (runtime) {
       assert.match(runtime, /^http:\/\/127\.0\.0\.1:\d{1,5}$/);
@@ -490,7 +552,7 @@ async function run() {
       await wait("#budget", "900");
       await wait("#proof-panel", /Policy proof|Move execution proof/);
       await click("#proof-panel");
-      await wait("dialog", "SP1 ·");
+      await wait("dialog", /SP1: (Move execution|Policy)/);
       const downloading = page.waitForEvent("download");
       await click('[data-action="download"]');
       const download = await downloading;

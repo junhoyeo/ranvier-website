@@ -261,11 +261,11 @@ async function main() {
       assert.equal(await endpoint.inputValue(), "http://127.0.0.1:29816");
       await click(".wallet-profiles button:first-child");
       assert.equal(await endpoint.inputValue(), "http://127.0.0.1:29815");
-      await click(".wallet-profiles button:last-child");
+      await click(".wallet-profiles button:nth-child(2)");
       assert.equal(await endpoint.inputValue(), "http://127.0.0.1:29816");
       await endpoint.fill(api);
       const response = page.waitForResponse(
-        (r) => r.url() === api + "/api/v1/state" && r.request().method() === "GET",
+        (r) => r.url() === api + "/api/v1/state" && r.request().method() === "GET" && r.ok(),
       );
       await click("#wallet-login [type=submit]");
       await waitFor(page, "#wallet", wallet.address.slice(0, 6).toLowerCase());

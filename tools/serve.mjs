@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Static server shared by dev.mjs and check-site.cjs. It applies the redirects and headers in vercel.json
-// the way Vercel does: a matching redirect answers first, and the custom headers go on file responses.
+// Preview the Next static export with the same redirects and headers as Vercel.
 import { createReadStream, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { extname, join, normalize, sep } from "node:path";
@@ -30,11 +29,8 @@ function within(base, pathname) {
   return path;
 }
 
-// live: serve site/ as it is on disk, with styles.css from the Tailwind watcher in public/ and the deck PDF
-// from the repository root, so edits show on reload. Otherwise serve public/, the exact Vercel output.
-export function createSiteServer({ live }) {
-  const site = join(root, "site");
-  const out = join(root, "public");
+export function createSiteServer() {
+  const out = join(root, "out");
   return createServer((request, response) => {
     const config = JSON.parse(readFileSync(join(root, "vercel.json"), "utf8"));
     const url = new URL(request.url, "http://localhost");
@@ -44,13 +40,7 @@ export function createSiteServer({ live }) {
       response.end();
       return;
     }
-    let path;
-    if (!live) path = within(out, url.pathname);
-    else if (url.pathname === "/styles.css" || url.pathname === "/network/styles.css")
-      path = join(out, url.pathname.slice(1));
-    else if (/^\/Ranvier_Track1_Deck_draft_v\d+\.pdf$/.test(url.pathname))
-      path = join(root, url.pathname.slice(1));
-    else path = within(site, url.pathname);
+    let path = within(out, url.pathname);
     try {
       if (!path) throw new Error("outside the served folder");
       if (statSync(path).isDirectory()) path = join(path, "index.html");
