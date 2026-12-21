@@ -68,6 +68,8 @@ async function swap({ page, wallet, signed, click }, quote) {
   assert.equal(event.after.dayUsed, 50);
   assert.equal(result.market.round, quote.round);
   assert.equal(signed.length, 2, "An authorized swap must not request a new signature");
+  await page.locator("dialog .swap-done").waitFor();
+  await click(".swap-done [data-action=close]");
   await page.locator(".clmm-message.good").waitFor();
   return event;
 }

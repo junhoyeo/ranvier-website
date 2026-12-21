@@ -17,6 +17,8 @@ const paths = {
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
   x: '<path d="m6 6 12 12M18 6 6 18"/>',
   "arrow-right": '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  "arrow-down": '<path d="M12 5v14M6 13l6 6 6-6"/>',
+  clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
   "arrow-left": '<path d="M19 12H5M11 6l-6 6 6 6"/>',
   "chevron-right": '<path d="m9 5 7 7-7 7"/>',
   "chevron-down": '<path d="m5 9 7 7 7-7"/>',
@@ -32,14 +34,13 @@ const paths = {
   external: '<path d="M13 5h6v6M19 5l-8 8"/><path d="M17 13v5a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 18V8.5A1.5 1.5 0 0 1 6 7h5"/>',
 };
 
-const tokenPaths = {
-  coin: '<circle cx="12" cy="12" r="10.25" fill="#2775CA" stroke="none"/><path d="M12 5.3v13.4M14.35 7.5c-.7-.55-1.5-.82-2.35-.82-1.65 0-2.85.87-2.85 2.18 0 1.3 1.05 1.9 2.85 2.34 1.8.44 2.85 1.04 2.85 2.35 0 1.3-1.2 2.17-2.85 2.17-.94 0-1.88-.32-2.63-.96" stroke="#fff" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/><path d="M5.65 9.65a6.85 6.85 0 0 0 0 4.7M18.35 9.65a6.85 6.85 0 0 1 0 4.7" stroke="#fff" stroke-width="1.15" stroke-linecap="round"/>',
-  btc: '<circle cx="12" cy="12" r="10.25" fill="#F7931A" stroke="none"/><g transform="rotate(-10 12 12)" stroke="#fff" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5.75v12.5M11 5.75v12.5M8.2 6.75h4.45a2.45 2.45 0 0 1 0 4.9H8.2h4.9a2.65 2.65 0 0 1 0 5.3H8.2"/></g>',
-};
+// The USDC and BTC marks as Jumper shows them. README.md lists their sources.
+const tokens = { coin: "usdc", btc: "btc" };
 
-/** Returns a vetted inline SVG, or an empty string for an unknown icon name. */
+/** Returns a vetted inline SVG or token logo, or an empty string for an unknown icon name. */
 export function icon(name) {
-  if (!Object.hasOwn(paths, name) && !Object.hasOwn(tokenPaths, name)) return "";
-  const path = tokenPaths[name] || paths[name];
-  return `<svg class="icon icon-${name}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" focusable="false">${path}</svg>`;
+  if (Object.hasOwn(tokens, name))
+    return `<img class="icon icon-${name}" src="/assets/logos/${tokens[name]}.webp" width="24" height="24" alt="">`;
+  if (!Object.hasOwn(paths, name)) return "";
+  return `<svg class="icon icon-${name}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" focusable="false">${paths[name]}</svg>`;
 }

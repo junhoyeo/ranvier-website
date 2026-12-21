@@ -237,14 +237,29 @@ async function run() {
     await click("#run");
     await page.locator("#swap-order [name=amount]").fill("25");
     await click("#swap-order [type=submit]");
-    await wait("dialog", "0.0003125 tBTC");
+    await wait("dialog", "0.00055555 tBTC");
     await wait("dialog", "875 tUSDC");
     await wait("#budget", "900");
     await click('[data-action="reviseSwap"]');
-    await page.locator("#swap-order [name=amount]").fill("100");
+    // An order above the mandate cannot be reviewed; the shortcuts stay inside it.
+    await page.locator("#swap-order [name=amount]").fill("101");
+    await wait(".swap-hint", "up to 100 tUSDC");
+    assert(await page.locator("#swap-order [type=submit]").isDisabled());
+    await click('#swap-order [data-share="50"]');
+    await wait("#swap-order [data-estimate]", "0.00111111");
+    await click('#swap-order [data-share="100"]');
+    assert.equal(await page.locator("#swap-order [name=amount]").inputValue(), "100");
     await click("#swap-order [type=submit]");
+    await wait(".swap-clock", "Quote valid for");
     await click('[data-action="confirmSwap"]');
     await wait("#budget", "800");
+    await wait("dialog", "Swap complete");
+    await wait(".swap-hero", "0.00222222 tBTC");
+    await wait(".swap-details", "1 tBTC = 45,000 tUSDC");
+    await wait(".swap-details", "19,900 → 19,800");
+    await click('.swap-done [data-action^="receipt:"]');
+    await wait("dialog", "Paid 100 tUSDC, received 0.00222222 tBTC");
+    await click(".close");
     await page.reload();
     await wait("#budget", "800");
     await click("#plan");
@@ -255,7 +270,7 @@ async function run() {
     await click("#export-plan");
     const csv = require("node:fs").readFileSync(await (await plannedCSV).path(), "utf8").trim().split(/\r?\n/);
     assert.equal(csv.length, 24);
-    assert(csv.at(-1).endsWith(",25,0.00031250,225"));
+    assert(csv.at(-1).endsWith(",25,0.00055555,225"));
     await wait("#budget", "800");
     await click(".close");
     for (const [type, code] of [
@@ -289,13 +304,13 @@ async function run() {
     await page.locator("#cadence [name=target]").fill("0.062500000");
     await click("#cadence button");
     await wait("#schedule-error", "8 decimal places");
-    await page.locator("#cadence [name=target]").fill("0.0628");
+    await page.locator("#cadence [name=target]").fill("0.0648");
     await click("#cadence button");
     await wait("#live", "Agent running");
     await wait("#live", "Target reached");
     await wait("#budget", "530 / 555");
     await wait("#feed", "Agent swap");
-    await wait("#holdings", "0.0628125 tBTC");
+    await wait("#holdings", "0.06499999 tBTC");
     await page.reload();
     await wait("#live", "Target reached");
     await wait("#budget", "530 / 555");
@@ -545,9 +560,11 @@ async function run() {
         return;
       }
       await click("#run");
-      await click("#swap-order button");
+      await click("#swap-order [type=submit]");
       await wait("dialog", "0.00124375 tBTC");
       await click('[data-action="confirmSwap"]');
+      await wait("dialog", "Swap complete");
+      await click(".close");
       await wait("#result", "Swap executed");
       await wait("#budget", "900");
       await wait("#proof-panel", /Policy proof|Move execution proof/);

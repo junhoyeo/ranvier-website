@@ -28,6 +28,7 @@ export default function DashboardLayout({ children }) {
         <link rel="stylesheet" href="/app/trend.css" />
         <link rel="stylesheet" href="/app/tabs.css" />
         <link rel="stylesheet" href="/app/clmm.css" />
+        <link rel="stylesheet" href="/app/swap.css" />
         <link rel="stylesheet" href="/app/pool-insights.css" />
         <link rel="stylesheet" href="/app/liquidity.css" />
         <link rel="stylesheet" href="/app/lending.css" />

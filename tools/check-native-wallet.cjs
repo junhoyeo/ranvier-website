@@ -124,6 +124,8 @@ async function main() {
     await b.wait("dialog", "Review native swap");
     await b.click("[data-action=confirmSwap]");
     await b.wait("#feed", "Swap executed");
+    await b.wait("dialog", "Swap complete");
+    await b.click(".close");
     await a.click("[data-action=confirmSwap]");
     await a.wait("dialog .warning", "stale");
     await a.click(".close");
@@ -134,6 +136,8 @@ async function main() {
     await a.wait("dialog", "Review native swap");
     await a.click("[data-action=confirmSwap]");
     await a.wait("#feed", "Swap executed");
+    await a.wait("dialog", "Swap complete");
+    await a.click(".close");
     // Guardrails are runtime calls; they must be held with no accidental transfer.
     await a.click("#attack");
     await a.click('[data-action="fire:transfer"]');
@@ -157,7 +161,7 @@ async function main() {
     await a.click("[data-action=agent]");
     await a.page.locator("#native-plan [name=order]").fill("25");
     await a.page.locator("#native-plan [name=delay]").fill("10");
-    await a.page.locator("#native-plan [name=target]").fill("0.0007");
+    await a.page.locator("#native-plan [name=target]").fill("0.0012");
     await a.click("#native-plan [type=submit]");
     await a.wait("#live", "Agent running");
     await a.click("#reset");

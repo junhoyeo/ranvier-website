@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createVault } from "../site/app/demo.js";
-import { projectBuys } from "../site/app/plan.js";
+import { DEMO_PRICE, projectBuys } from "../site/app/plan.js";
 
 function memory() {
   const values = new Map();
@@ -25,7 +25,7 @@ test("does not touch storage while creating the in-memory seed", () => {
   const vault = createVault({ storage: store, now: () => 1_800_000_000_000 });
   assert.equal(store.size, 0);
   assert.equal(vault.state.usdc, 19_900);
-  assert.equal(vault.state.btc, 0.06125);
+  assert.equal(vault.state.btc, 0.06222222);
   assert.equal(vault.state.used, 100);
 });
 
@@ -77,11 +77,11 @@ test("quote is mutation-free and confirmation executes exactly the reviewed orde
     "nonce",
     "output",
   ]);
-  assert.equal(quote.output, 31_250);
-  assert.equal(quote.minOutput, 31_094);
+  assert.equal(quote.output, 55_555);
+  assert.equal(quote.minOutput, 55_278);
   const event = vault.confirm(quote);
   assert.equal(event.amount, 25);
-  assert.equal(event.output, 25 / 80_000);
+  assert.equal(event.output, 0.00055555);
   assert.equal(vault.check(event), true);
   assert.throws(() => vault.confirm(quote), /stale/);
 });
@@ -118,7 +118,7 @@ test("the planner matches actual fills, including a smaller final order", () => 
   const store = memory(), time = clock();
   const v = createVault({ storage: store, now: time.now });
   v.grant({ budget: 61, cap: 25, duration: 24, slippage: 0.5 });
-  const plan = projectBuys({ remaining: 61, held: 6125000, order: 25, interval: 3600,
+  const plan = projectBuys({ remaining: 61, held: 6222222, order: 25, interval: 3600, price: DEMO_PRICE,
     target: 8000000, expiresAt: v.state.expires / 1000, now: time.now() / 1000 });
   assert.equal(plan.reason, "budget");
   assert.equal(plan.finalOrder, 11);
@@ -137,7 +137,7 @@ test("the planner matches actual fills, including a smaller final order", () => 
 });
 
 test("planner excludes expiry itself and stops on the first order reaching the target", () => {
-  const plan = { remaining: 900, held: 6125000, order: 25, interval: 60, target: null, now: 100, expiresAt: 280 };
+  const plan = { price: DEMO_PRICE, remaining: 900, held: 6125000, order: 25, interval: 60, target: null, now: 100, expiresAt: 280 };
   assert.equal(projectBuys(plan).count, 2);
   assert.equal(projectBuys({ ...plan, target: 6125001 }).count, 1);
   assert.equal(projectBuys({ ...plan, interval: 180 }).count, 0);

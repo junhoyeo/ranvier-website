@@ -18,6 +18,7 @@ import {
 } from "./native-escrow.js";
 import { bindSignIn } from "./sign-in.js";
 import { icon } from "./icons.js";
+import { bindSwapForm, bindSwapReview, priceGap, quoteError, swapDone, swapFailed, swapForm as swapFormView, swapPending, swapReview } from "./swap-view.js";
 import { activityRow, balancesView, budgetView, searchWorkspace, showSheet as show, swapSummary, workspace } from "./workspace.js";
 
 const $ = (id) => document.getElementById(id);
@@ -317,6 +318,7 @@ function draw() {
         last = result.events.find(e => e.id === result.submittedId);
         if (!last?.ok || last.type !== "swap" || last.automatic)
           throw Error(last?.code || L("Check the order in Activity.", "실행 기록에서 주문을 확인하세요."));
+        showSwapDone(last);
         return last;
       },
     });
@@ -632,18 +634,70 @@ function exportRecoveryCard() {
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
-function swapForm() {
-  const s = state(),
-    max = Math.min(s.cap, s.budget - s.used, Math.max(0, s.daily - s.dayUsed), Math.floor(s.usdc / 1e6));
+const perBtc = (paid, received) => `1 tBTC = ${fmt(Math.round(paid / received * 100) / 100)} tUSDC`;
+function swapForm(amount) {
+  const s = state(), price = s.market.price,
+    maximum = Math.max(0, Math.min(s.cap, s.budget - s.used, s.daily - s.dayUsed, Math.floor(s.usdc / 1e6)));
+  quote = null;
   show(
-    L("Choose a native swap", "네이티브 스왑 수량"),
-    `<form id="swap-order"><label>${L("You pay (tUSDC)", "지불 금액(tUSDC)")}<input name="amount" type="number" min="1" max="${max}" value="${max}"></label><dl>${rows(
-      [
-        [L("Market price", "시장 가격"), `${s.market.price.toLocaleString()} tUSDC / tBTC`],
-        [L("Market round", "시장 라운드"), String(s.market.round)],
-        [L("Daily left", "일일 한도 잔여"), `${Math.max(0, s.daily - s.dayUsed)} tUSDC`],
+    L("Swap", "스왑"),
+    swapFormView({
+      L, maximum, amount, price, balance: s.usdc / 1e6, received: s.btc / 1e8,
+      rows: [
+        [L("Pool fee", "풀 수수료"), "0.05%"],
+        [L("Max slippage", "최대 슬리피지"), s.slippageBps / 100 + "%"],
+        [L("Daily left", "일일 한도 잔여"), `${fmt(Math.max(0, s.daily - s.dayUsed))} tUSDC`],
       ],
-    )}</dl><p id="quote-status" role="status"></p><button class="button primary" type="submit">${icon("swap")}${L("Preview swap", "스왑 미리보기")}</button></form>`,
+      note: L("Review the swap to get an exact quote from the shared pool.", "스왑 검토를 누르면 공유 풀에서 정확한 견적을 받습니다."),
+    }),
+    "Native Market",
+  );
+  bindSwapForm($("swap-order"), { L, maximum, price });
+}
+async function previewSwap(amount) {
+  const cta = $("sheet").querySelector(".swap-cta");
+  cta.disabled = true;
+  cta.textContent = L("Getting a quote...", "견적을 받는 중...");
+  try {
+    quote = await runtime.quote(amount);
+  } catch (error) {
+    if ($("dialog").open && $("swap-order")) swapForm(amount);
+    error.message = quoteError(error.message, L);
+    throw error;
+  }
+  if (!$("dialog").open) return;
+  const received = quote.output / 1e8, price = state().market.price;
+  show(
+    L("Review native swap", "스왑 검토"),
+    swapReview({
+      L, paid: quote.amount, received, price, expiresAt: quote.expiresAt,
+      rows: [
+        [L("Price", "체결 단가"), perBtc(quote.amount, received)],
+        [L("Difference from reference", "기준 가격과의 차이"), priceGap(quote.amount, received, price)],
+        [L("Minimum received", "최소 수령량"), `${fmt(quote.minOutput / 1e8)} tBTC`],
+        [L("Market round", "시장 라운드"), String(quote.round)],
+      ],
+      note: L("Your agent submits this swap under the signed mandate. Both tokens stay in your vault.", "서명한 위임에 따라 에이전트가 거래를 실행합니다. 두 토큰 모두 금고에 보관됩니다."),
+    }),
+    "Ranvier CLMM (0.05%)",
+  );
+  bindSwapReview($("sheet"), L);
+}
+function showSwapDone(e) {
+  const paid = e.amount / 1e6, received = e.output / 1e8;
+  const change = (key, unit) => `${fmt(e.before[key] / unit)} → ${fmt(e.after[key] / unit)}`;
+  show(
+    L("Swap complete", "스왑 완료"),
+    swapDone({
+      L, id: e.id, paid, received, again: tab === "clmm" ? "" : "run",
+      rows: [
+        [L("Price", "체결 단가"), perBtc(paid, received)],
+        ["tUSDC", change("usdc", 1e6)],
+        ["tBTC", change("btc", 1e8)],
+        [L("Proof", "증명"), proofLabel(e.proof)],
+      ],
+    }),
+    L("Executed in Move VM", "Move VM에서 체결"),
   );
 }
 function scheduleForm() {
@@ -898,6 +952,8 @@ async function submit(fn) {
   } catch (error) {
     if (started !== generation) return;
     if (runtime?.expired) return endSession();
+    swapFailed($("sheet"), L);
+    $("sheet").querySelector(":scope > .warning")?.remove();
     if ($("dialog").open)
       $("sheet").insertAdjacentHTML(
         "beforeend",
@@ -964,19 +1020,7 @@ document.addEventListener("submit", (event) => {
       );
       draft = { withdraw: typed, usdc, btc };
     }
-    if (form.id === "swap-order") {
-      quote = await runtime.quote(form.amount.valueAsNumber);
-      show(
-        L("Review native swap", "네이티브 스왑 검토"),
-        `<dl>${rows([
-          [L("You pay", "지불"), `${quote.amount} tUSDC`],
-          [L("Expected output", "예상 수령"), `${fmt(quote.output / 1e8)} tBTC`],
-          [L("Minimum output", "최소 수령"), `${fmt(quote.minOutput / 1e8)} tBTC`],
-          [L("Round", "라운드"), String(quote.round)],
-          [L("Quote expiry", "견적 만료"), new Date(quote.expiresAt * 1000).toLocaleTimeString()],
-        ])}</dl>${button("confirmSwap", L("Confirm swap", "스왑 확정"), "primary")}`,
-      );
-    }
+    if (form.id === "swap-order") await previewSwap(form.elements.amount.valueAsNumber);
   });
 });
 document.addEventListener("click", (event) => {
@@ -1087,10 +1131,14 @@ document.addEventListener("click", (event) => {
       last = state().events[0];
       close();
     }
+    if (action === "reviseSwap") return swapForm(quote?.amount);
+    if (action === "refreshSwap") return previewSwap(quote.amount);
     if (action === "confirmSwap") {
-      await runtime.execute("swap", quote);
-      last = state().events[0];
+      swapPending($("sheet"), L);
+      const result = await runtime.execute("swap", quote);
+      last = result.events.find((e) => e.id === result.submittedId) ?? state().events[0];
       close();
+      if (last.ok && last.type === "swap") showSwapDone(last);
     }
     if (action === "agent" || action === "plan") {
       const s = state();
