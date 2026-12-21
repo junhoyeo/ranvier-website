@@ -3,7 +3,7 @@ import { bindTabs, marketLink, presentTabs, tab, visitPool } from "./tabs.js";
 import { poolRoute, showPoolView } from "./pool-view.js";
 import { createVault } from "./demo.js";
 import { testMarket } from "./environment.js";
-import { projectBuys } from "./plan.js";
+import { btcUnits, DEMO_PRICE, ENGINE_PRICE, projectBuys } from "./plan.js";
 import { Runtime, importReceipt, validateChainEvidence } from "./runtime.js";
 import { bindSignIn } from "./sign-in.js";
 import { readRecovery, sendReserveTransaction, verifyReserveSettlement } from "./reserve.js";
@@ -48,6 +48,7 @@ function state() {
   const s = demo.state;
   return { ...s, slippageBps: Math.round(s.slippage * 100), expiresAt: s.expires / 1000, owner: null };
 }
+const price = () => (local ? ENGINE_PRICE : DEMO_PRICE);
 function balances(s) {
   return local ? { usdc: s.usdc / 1e6, btc: s.btc / 1e8 } : s;
 }
@@ -143,8 +144,8 @@ function dashboard(s) {
       : L("Reset demo", "초기화"));
   $("notice").textContent = local
     ? L(
-        "This private lab uses test assets only. The reference price is 80,000 tUSDC per tBTC.",
-        "로컬 테스트에서는 테스트 자산만 사용합니다. 기준 가격은 1 tBTC당 80,000 tUSDC입니다.",
+        `This private lab uses test assets only. The reference price is ${fmt(ENGINE_PRICE)} tUSDC per tBTC.`,
+        `로컬 테스트에서는 테스트 자산만 사용합니다. 기준 가격은 1 tBTC당 ${fmt(ENGINE_PRICE)} tUSDC입니다.`,
       )
     : L(
         "This simulation runs locally without wallet signatures or on-chain funds.",
@@ -189,7 +190,7 @@ function dashboard(s) {
       : balances(reserve?.frozen ? reserve.balances : s);
   if (reserve?.pending && !reserve.frozen)
     $("balance-label").textContent = L("Move balance (pending settlement)", "Move 잔액(정산 대기)");
-  balancesView({ usdc, btc, price: 80000, simulated: !local });
+  balancesView({ usdc, btc, price: price(), simulated: !local });
   if (!local && status === L("Demo", "데모")) $("mobile-demo").hidden = true;
   $("run").innerHTML =
     icon(funded ? "swap" : "wallet") + (funded ? L("Run swap", "스왑 실행") : L("Sign mandate", "위임 서명"));
@@ -791,7 +792,7 @@ async function previewSwap(form) {
          [L("Budget after swap", "거래 후 예산"), fmt(quote.budgetLeft) + " tUSDC"],
          local
            ? [L("Estimated gas units", "예상 가스 사용량"), fmt(quote.gasUsed)]
-           : [L("Demo price per tBTC", "tBTC당 데모 가격"), "80,000 tUSDC"],
+           : [L("Demo price per tBTC", "tBTC당 데모 가격"), fmt(DEMO_PRICE) + " tUSDC"],
          [L("Quote expires", "견적 만료 시각"), clock(quote.expiresAt * 1000)],
        ])}</dl>
        <p>${local
@@ -1347,13 +1348,13 @@ function schedule() {
     const inputs = planInputs(new FormData(form));
     if (!inputs) return;
     const { projection, orderUSDC, interval } = inputs;
-    const lines = ["order,planned_time_utc,pay_tUSDC,estimated_tBTC_at_80000,remaining_budget_tUSDC"];
+    const lines = [`order,planned_time_utc,pay_tUSDC,estimated_tBTC_at_${price()},remaining_budget_tUSDC`];
     let remaining = s.budget - s.used;
     for (let i = 0; i < projection.count; i++) {
       const amount = Math.min(remaining, orderUSDC);
       remaining -= amount;
       lines.push([i + 1, new Date((projection.first + i * interval) * 1000).toISOString(), amount,
-        (amount / 80000).toFixed(8), remaining].join(","));
+        (btcUnits(amount, price()) / 1e8).toFixed(8), remaining].join(","));
     }
     const link = document.createElement("a");
     link.href = URL.createObjectURL(new Blob([lines.join("\r\n")], { type: "text/csv" }));
@@ -1394,7 +1395,7 @@ function planInputs(raw) {
   const orderUSDC = raw.has("order") ? Number(raw.get("order")) : Math.min(s.cap, remaining);
   if (orderUSDC > s.cap) return;
   const projection = projectBuys({
-    remaining, held: satoshis(s), order: orderUSDC, interval, target: targetBtc,
+    remaining, held: satoshis(s), order: orderUSDC, interval, target: targetBtc, price: price(),
     expiresAt: s.expiresAt, now: Math.floor(Date.now() / 1000),
   });
   if (!projection) return;
@@ -1418,8 +1419,8 @@ function planInputs(raw) {
     [L("First buy", "첫 매수"), timeLabel(projection.first)],
     [L("Last buy", "마지막 매수"), timeLabel(projection.last)],
     [L("Stops when", "종료 조건"), reason],
-  ])}</dl><p>${L("At 80,000 tUSDC per tBTC, assuming uninterrupted fills. Actual execution may differ.",
-    "1 tBTC당 80,000 tUSDC로 중단 없이 체결된다고 가정합니다. 실제 결과는 달라질 수 있습니다.")}</p>`;
+  ])}</dl><p>${L(`At ${fmt(price())} tUSDC per tBTC, assuming uninterrupted fills. Actual execution may differ.`,
+    `1 tBTC당 ${fmt(price())} tUSDC로 중단 없이 체결된다고 가정합니다. 실제 결과는 달라질 수 있습니다.`)}</p>`;
   if (targetBtc && projection.balance < targetBtc)
     $("schedule-error").textContent = L("This plan stops before reaching your target.", "목표 보유량에 도달하기 전에 계획이 종료됩니다.");
   $("export-plan").disabled = false;

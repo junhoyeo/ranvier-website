@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A what-if valuation of the current demo holdings. No wallet or price service is involved.
 import { icon } from "./icons.js";
+import { DEMO_PRICE } from "./plan.js";
 
-const prices = [
+// An invented quarter. Scaled below so that the last day is the demo price.
+const shape = [
   61800, 63100, 64700, 64300, 65400, 65200, 65800, 67800, 67100, 67500,
   67300, 66500, 67200, 69300, 70100, 70000, 71000, 70200, 68700, 68400,
   65900, 66900, 65800, 65200, 65700, 68100, 69200, 69000, 69800, 69700,
@@ -13,6 +15,7 @@ const prices = [
   74800, 76800, 77100, 76700, 77900, 77300, 76400, 76500, 75500, 74800,
   74500, 75000, 77200, 77700, 76900, 77600, 79200, 79600, 80600, 80000,
 ];
+const prices = shape.map((value) => value / shape.at(-1) * DEMO_PRICE);
 const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 const width = 520, height = 134;
 

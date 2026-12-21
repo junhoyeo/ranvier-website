@@ -157,7 +157,7 @@ async function main() {
     await a.click("[data-action=agent]");
     await a.page.locator("#native-plan [name=order]").fill("25");
     await a.page.locator("#native-plan [name=delay]").fill("10");
-    await a.page.locator("#native-plan [name=target]").fill("0.0007");
+    await a.page.locator("#native-plan [name=target]").fill("0.0012");
     await a.click("#native-plan [type=submit]");
     await a.wait("#live", "Agent running");
     await a.click("#reset");

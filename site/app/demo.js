@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Local simulation. It persists only compact, replayable demo receipts in this tab.
+import { btcUnits, DEMO_PRICE } from "./plan.js";
+
 const STORAGE_KEY = "ranvier.demo.v1";
 const MAX_SAVED_BYTES = 96_000;
 const MAX_EVENTS = 240;
@@ -14,7 +16,6 @@ function browserStorage() {
 }
 
 export function createVault({ storage = browserStorage(), now = () => Date.now() } = {}) {
-  const price = 80000;
   const state = { events: [] };
   let serial = 0,
     quoteSerial = 0,
@@ -23,7 +24,7 @@ export function createVault({ storage = browserStorage(), now = () => Date.now()
   let pendingQuote;
   const active = (t = now()) => state.enabled && t < state.expires;
   const snapshot = () => ({ usdc: state.usdc, btc: state.btc, used: state.used, enabled: state.enabled });
-  const value = (a) => a.usdc + a.btc * price;
+  const value = (a) => a.usdc + a.btc * DEMO_PRICE;
   const terms = () => {
     const { budget, cap, slippage, duration, expires, grantId } = state;
     return { budget, cap, slippage, duration, expires, grantId };
@@ -115,7 +116,7 @@ export function createVault({ storage = browserStorage(), now = () => Date.now()
     const before = snapshot(),
       code = evaluate(type, amount, slippage, terms(), before, time),
       ok = code === "OK",
-      output = ok ? amount / price : 0;
+      output = ok ? btcUnits(amount, DEMO_PRICE) / 1e8 : 0;
     if (ok) {
       state.usdc -= amount;
       state.btc = +(state.btc + output).toFixed(8);
@@ -182,7 +183,7 @@ export function createVault({ storage = browserStorage(), now = () => Date.now()
     const before = snapshot();
     if (evaluate("swap", amount, 0, terms(), before, time) !== "OK")
       throw Error("Demo quote rejected by mandate");
-    const output = amount * 1250,
+    const output = btcUnits(amount, DEMO_PRICE),
       minOutput = Math.ceil((output * (10000 - Math.round(state.slippage * 100))) / 10000);
     const nonce = `${revision}:${++quoteSerial}:${Math.floor(time)}`;
     const result = {
@@ -225,7 +226,7 @@ export function createVault({ storage = browserStorage(), now = () => Date.now()
     return (
       type === "swap" &&
       slippage === 0 &&
-      e.output === amount / price &&
+      e.output === btcUnits(amount, DEMO_PRICE) / 1e8 &&
       b.usdc === a.usdc - amount &&
       b.btc === +(a.btc + e.output).toFixed(8) &&
       b.used === a.used + amount

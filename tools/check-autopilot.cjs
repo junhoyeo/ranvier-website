@@ -237,7 +237,7 @@ async function run() {
     await click("#run");
     await page.locator("#swap-order [name=amount]").fill("25");
     await click("#swap-order [type=submit]");
-    await wait("dialog", "0.0003125 tBTC");
+    await wait("dialog", "0.00055555 tBTC");
     await wait("dialog", "875 tUSDC");
     await wait("#budget", "900");
     await click('[data-action="reviseSwap"]');
@@ -255,7 +255,7 @@ async function run() {
     await click("#export-plan");
     const csv = require("node:fs").readFileSync(await (await plannedCSV).path(), "utf8").trim().split(/\r?\n/);
     assert.equal(csv.length, 24);
-    assert(csv.at(-1).endsWith(",25,0.00031250,225"));
+    assert(csv.at(-1).endsWith(",25,0.00055555,225"));
     await wait("#budget", "800");
     await click(".close");
     for (const [type, code] of [
@@ -289,13 +289,13 @@ async function run() {
     await page.locator("#cadence [name=target]").fill("0.062500000");
     await click("#cadence button");
     await wait("#schedule-error", "8 decimal places");
-    await page.locator("#cadence [name=target]").fill("0.0628");
+    await page.locator("#cadence [name=target]").fill("0.0648");
     await click("#cadence button");
     await wait("#live", "Agent running");
     await wait("#live", "Target reached");
     await wait("#budget", "530 / 555");
     await wait("#feed", "Agent swap");
-    await wait("#holdings", "0.0628125 tBTC");
+    await wait("#holdings", "0.06499999 tBTC");
     await page.reload();
     await wait("#live", "Target reached");
     await wait("#budget", "530 / 555");
