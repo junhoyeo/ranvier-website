@@ -137,6 +137,18 @@ export function budgetView(left, total, label) {
   $("meter").style.setProperty("--remaining", remaining + "%");
 }
 
+export function showSheet(title, html, context = "") {
+  $("sheet").innerHTML =
+    `<div class="sheet-header"><div><h2 id="modal-title">${title}</h2>${context ? `<p class="sheet-context">${context}</p>` : ""}</div>
+      <button class="text-button close" data-action="close" aria-label="${korean() ? "닫기" : "Close"}">${icon("x")}</button></div>${html}`;
+  if (!$("dialog").open) $("dialog").showModal();
+  $("sheet").scrollTop = 0;
+}
+
+export function swapSummary(paid, received, ko) {
+  return ko ? `${paid} 지불, ${received} 수령` : `Paid ${paid}, received ${received}`;
+}
+
 export function activityRow(event, symbol, title, detail, action = "receipt") {
   const ko = korean();
   const date = new Date(event.time);

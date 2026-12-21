@@ -18,7 +18,7 @@ const MAX_POSITION = 60000000000000n;
 const MAX_SWAP = 100000000000n;
 const asInput = n => Number(n.toPrecision(9)).toString();
 const rangeText = (r, L) => fullRange(r) ? L("Full range", "전체 범위")
-  : price(priceAt(r.upper)) + " – " + price(priceAt(r.lower));
+  : price(priceAt(r.upper)) + L(" to ", "~") + price(priceAt(r.lower));
 const amountX = x => decimal(x, 6, true) + " tUSDC";
 const amountY = y => decimal(y, 8, true) + " tBTC";
 const both = (x, y) => [BigInt(x) && amountX(x), BigInt(y) && amountY(y)].filter(Boolean).join(" + ") || "0";
@@ -60,12 +60,12 @@ function TokenInput({ id, x, value, balance, change, max, onMax, disabled, error
       <span className="rv-lp-balance">{L("LP balance", "LP 잔액")} <b className="sensitive">{decimal(balance, x ? 6 : 8, true)}</b>
         <button className="text-button" type="button" disabled={disabled || !max}
           onClick={onMax || (() => change(decimal(max, x ? 6 : 8)))}
-          aria-label={L("Use maximum ", "최대 금액 입력 · ") + symbol}>{L("Max", "최대")}</button>
+          aria-label={L(`Use maximum ${symbol}`, `${symbol} 최대 금액 입력`)}>{L("Max", "최대")}</button>
       </span>
     </div>
     <div className="rv-lp-value">
       <input className="sensitive" inputMode="decimal" id={id} value={value} autoComplete="off" maxLength={28}
-        disabled={disabled} placeholder={disabled ? "—" : "0"} aria-invalid={!!error} onChange={event => change(event.target.value)} />
+        disabled={disabled} placeholder={disabled ? "-" : "0"} aria-invalid={!!error} onChange={event => change(event.target.value)} />
       <b><Icon id={x ? "coin" : "btc"} />{symbol}</b>
     </div>
   </div>;
@@ -73,7 +73,7 @@ function TokenInput({ id, x, value, balance, change, max, onMax, disabled, error
 
 function Submit({ disabled, pending, children, L }) {
   return <button className="button primary rv-lp-submit" type="submit" data-lp="review" disabled={disabled || pending}>
-    {pending ? L("Getting quote…", "견적 요청 중…") : children}
+    {pending ? L("Getting quote...", "견적 요청 중...") : children}
   </button>;
 }
 
@@ -119,7 +119,7 @@ function RangeEditor({ state, range, preset, setPreset, bounds, setBounds, posit
       {[5, 10, 25, "full", "custom"].map(option =>
         <button key={option} type="button" data-lp-preset={option} aria-pressed={preset === option}
           onClick={() => setPreset(option)}>
-          {option === "full" ? L("Full range", "전체 범위") : option === "custom" ? L("Custom", "직접 설정") : "±" + option + "%"}
+          {option === "full" ? L("Full range", "전체 범위") : option === "custom" ? L("Custom", "직접 설정") : "+/-" + option + "%"}
         </button>)}
     </div>}
     {range ? <RangeChart state={state} range={range} L={L} /> : <div className="rv-lp-chart rv-lp-invalid">
@@ -174,8 +174,10 @@ function Deposit({ state, position, prepare, pending, L }) {
     error = L("This pool is full. You can still increase an existing position.", "풀의 포지션 한도에 도달했습니다. 기존 포지션에는 추가할 수 있습니다.");
   else if (range && edit.value && !locked) {
     if (!liquidity) error = L("Enter a larger amount with the correct decimal places.", "소수 자릿수를 확인하고 금액을 늘려 주세요.");
-    else if (overX || overY) error = L("Insufficient ", "잔액 부족 · ") + (overX ? "tUSDC" : "tBTC");
-    else if (liquidity > available) error = L("This exceeds the position limit. Reduce the deposit.", "포지션 한도를 초과합니다. 예치 금액을 줄이세요.");
+    else if (overX || overY) {
+      const symbol = overX ? "tUSDC" : "tBTC";
+      error = L(`Insufficient ${symbol} balance.`, `${symbol} 잔액이 부족합니다.`);
+    } else if (liquidity > available) error = L("This exceeds the position limit. Reduce the deposit.", "포지션 한도를 초과합니다. 예치 금액을 줄이세요.");
   }
   function changeRange(option, values) {
     if (option === "custom") setCustom(values || bounds);
@@ -291,7 +293,7 @@ function Swap({ state, prepare, pending, L }) {
       <Row masked={false} label={L("Pool fee", "풀 수수료")}>0.30%</Row>
       <Row masked={false} label={L("You receive", "수령 자산")}><Icon id="btc" /> tBTC</Row>
     </dl>
-    <p className="rv-lp-help">{L("Review the exact output before signing. If the pool changes, you’ll need a new quote.",
+    <p className="rv-lp-help">{L("Review the exact output before signing. If the pool changes, you will need a new quote.",
       "서명하기 전에 정확한 수령량을 확인하세요. 풀 상태가 바뀌면 새 견적이 필요합니다.")}</p>
     {error && <p className="rv-lp-error" role="alert">{error}</p>}
     <Submit L={L} disabled={!amount || !!error} pending={pending}>{L("Review swap", "스왑 검토")}</Submit>
@@ -302,12 +304,12 @@ function Breakdown({ event: p, L }) {
   return <>
     {p.op !== "swap" && <>
       <Row label={L("Position", "포지션")}>#{p.positionId}</Row>
-      <Row label={L("Range · tUSDC / tBTC", "가격 범위 · tUSDC / tBTC")}>{rangeText(p, L)}</Row>
+      <Row label={L("Range (tUSDC / tBTC)", "가격 범위(tUSDC / tBTC)")}>{rangeText(p, L)}</Row>
     </>}
     {(p.op === "add" || p.op === "swap") && <Row label={L("From LP balance", "LP 잔액에서 차감")}>{both(p.debitX, p.debitY)}</Row>}
     {p.op === "swap" && <>
       <Row label={L("Fee included", "포함된 수수료")}>{amountX(p.feeX)}</Row>
-      <Row label={L("Exact output · minimum", "정확한 수령량 · 최솟값")}>{amountY(p.creditY)}</Row>
+      <Row label={L("Exact output (minimum)", "정확한 수령량(최솟값)")}>{amountY(p.creditY)}</Row>
     </>}
     {p.op === "remove" && <>
       <Row label={L("Added to collectable principal", "수령 가능 원금에 추가")}>{both(p.principalX, p.principalY)}</Row>
@@ -319,7 +321,7 @@ function Breakdown({ event: p, L }) {
       <Row label={L("To LP balance", "LP 잔액으로 수령")}>{both(p.creditX, p.creditY)}</Row>
     </>}
     {(p.op === "add" || p.op === "remove") &&
-      <Row label={L("Liquidity change", "유동성 변동")}>{p.op === "add" ? "+" : "−"}{BigInt(p.liquidity).toLocaleString("en-US")}</Row>}
+      <Row label={L("Liquidity change", "유동성 변동")}>{p.op === "add" ? "+" : "-"}{BigInt(p.liquidity).toLocaleString("en-US")}</Row>}
   </>;
 }
 
@@ -336,7 +338,7 @@ function Receipt({ cached, receiptId, request, ko, onAction, state, L }) {
     return () => { active = false; };
   }, [cached, receiptId, request, state]);
   const event = cached ?? saved;
-  if (event === undefined) return <p role="status">{L("Loading receipt…", "영수증 불러오는 중…")}</p>;
+  if (event === undefined) return <p role="status">{L("Loading receipt...", "영수증 불러오는 중...")}</p>;
   if (!event) return <p role="alert" className="rv-lp-error">{L("Receipt not found in this wallet.", "이 지갑에서 영수증을 찾을 수 없습니다.")}</p>;
   return <section className="rv-lp-narrow">
     <div className="rv-lp-line"><Pair /><span className="rv-lp-status active">{L("Confirmed", "체결 완료")}</span></div>
@@ -358,19 +360,19 @@ function Receipt({ cached, receiptId, request, ko, onAction, state, L }) {
 function problem(error, L, submitted) {
   const message = error?.message || "";
   if (error?.code === 4001 || /user (rejected|denied)|signature cancel/i.test(message))
-    return L("Signature cancelled. Nothing was submitted.", "서명을 취소했습니다. 요청이 제출되지 않았습니다.");
+    return L("Signature canceled. Nothing was submitted.", "서명을 취소했습니다. 요청이 제출되지 않았습니다.");
   if (/session|sign in|wallet changed|account changed/i.test(message))
     return L("Sign in again with the same wallet.", "같은 지갑으로 다시 로그인하세요.");
   if (/expired|stale|changed|altered|version|nonce/i.test(message))
     return L("Quote expired or pool changed. Refresh and review again.", "견적이 만료되었거나 풀이 변경되었습니다. 새로고침한 뒤 다시 검토하세요.");
   if (/Move rejected/i.test(message))
-    return L("The pool couldn’t fill this request. Check the amount and available liquidity.", "풀이 요청을 처리하지 못했습니다. 금액과 가용 유동성을 확인하세요.");
+    return L("The pool could not fill this request. Check the amount and available liquidity.", "풀이 요청을 처리하지 못했습니다. 금액과 가용 유동성을 확인하세요.");
   if (/insufficient|balance/i.test(message)) return L("Check your token balances and try a smaller amount.", "잔액을 확인하고 더 작은 금액으로 시도하세요.");
   if (/output|too small|zero/i.test(message)) return L("Too small to return any tokens. Increase the amount.", "수령할 토큰이 없습니다. 금액을 늘려 주세요.");
   if (/limit|capacity|maximum|too many positions/i.test(message))
     return L("Pool or position limit reached. Try a smaller amount or an existing position.", "풀 또는 포지션 한도에 도달했습니다. 금액을 줄이거나 기존 포지션을 이용하세요.");
-  return submitted ? L("Couldn’t confirm the action. Retry this submission or check Activity.", "체결을 확인할 수 없습니다. 같은 요청을 다시 제출하거나 실행 기록을 확인하세요.")
-    : L("Couldn’t verify this quote. Refresh and try again.", "견적을 검증할 수 없습니다. 새로고침한 뒤 다시 시도하세요.");
+  return submitted ? L("We could not confirm the action. Retry this submission or check Activity.", "체결을 확인할 수 없습니다. 같은 요청을 다시 제출하거나 실행 기록을 확인하세요.")
+    : L("We could not verify this quote. Refresh and try again.", "견적을 검증할 수 없습니다. 새로고침한 뒤 다시 시도하세요.");
 }
 
 function Review({ review, dismiss, state, ko, sign, request, current, commit, busy, onAction, L }) {
@@ -437,13 +439,13 @@ function Review({ review, dismiss, state, ko, sign, request, current, commit, bu
     onClick={event => { if (event.target === event.currentTarget) cancel(); }}>
     <section className="sheet">
       <div className="sheet-header">
-        <div><p className="eyebrow">{L("REVIEW", "검토")} · tUSDC / tBTC · 0.30%</p>
-          <h2 id="lp-review-title">{name(preview, L)}</h2></div>
+        <h2 id="lp-review-title">{name(preview, L)}</h2>
         <button className="close" aria-label={L("Close", "닫기")} onClick={cancel} disabled={!!stage}><Icon id="x" /></button>
       </div>
       <dl>
+        <Row label={L("Pool", "풀")} masked={false}>tUSDC / tBTC (0.30%)</Row>
         <Breakdown event={preview} L={L} />
-        <Row label={L("Wallet", "지갑")}>{state.evmOwner.slice(0, 8)}…{state.evmOwner.slice(-6)}</Row>
+        <Row label={L("Wallet", "지갑")}>{state.evmOwner.slice(0, 8)}...{state.evmOwner.slice(-6)}</Row>
         <Row label={L("Valid until", "만료 시각")} masked={false}>{when(expiresAt * 1000, ko)}</Row>
       </dl>
       {preview.op === "remove" && <p>{L("Collect separately to move this principal to your wallet.", "원금을 지갑으로 옮기려면 별도로 수령하세요.")}</p>}
@@ -460,8 +462,8 @@ function Review({ review, dismiss, state, ko, sign, request, current, commit, bu
         <button className="button secondary" data-lp="cancel" onClick={cancel} disabled={!!stage}>{L("Cancel", "취소")}</button>
         <button className="button primary" data-lp="confirm" disabled={!!stage || blocked} onClick={confirm}>
           <Icon id="wallet" />
-          {stage === "signing" ? L("Check your wallet…", "지갑을 확인하세요…")
-            : stage === "submitting" ? L("Submitting…", "제출 중…")
+          {stage === "signing" ? L("Check your wallet...", "지갑을 확인하세요.")
+            : stage === "submitting" ? L("Submitting...", "제출 중...")
             : signed.current ? L("Retry submission", "다시 제출")
             : failure ? L("Retry signature", "다시 서명") : L("Confirm in wallet", "지갑에서 확인")}
         </button>
@@ -514,7 +516,7 @@ export default function Liquidity(props) {
       }
     } catch (error) {
       if (alive()) setMessage(input ? problem(error, L, false)
-        : L("Couldn’t refresh the pool. Try again.", "풀을 새로고침할 수 없습니다. 다시 시도하세요."));
+        : L("We could not refresh the pool. Try again.", "풀을 새로고침할 수 없습니다. 다시 시도하세요."));
     } finally {
       active.current = false;
       setPending("");
@@ -543,8 +545,8 @@ export default function Liquidity(props) {
     <p className="rv-lp-help">{L("This pool uses its own test balances, separate from Autopilot and your Ethereum wallet.",
       "이 풀의 테스트 잔액은 자동 운용 금고 및 이더리움 지갑 잔액과 별개입니다.")}</p>
     {message && <p className="rv-lp-error" role="alert">{message}</p>}
-    {pending && <p role="status" className="rv-lp-help">{pending === "refresh" ? L("Refreshing…", "새로고침 중…") :
-      L("Checking the quote…", "견적 확인 중…")}</p>}
+    {pending && <p role="status" className="rv-lp-help">{pending === "refresh" ? L("Refreshing...", "새로고침 중...") :
+      L("Checking the quote...", "견적 확인 중...")}</p>}
     <fieldset className="rv-lp-body" disabled={!!pending} aria-label={title}>
       {(view === "add" || view === "increase") && <Deposit {...form} />}
       {view === "positions" && <Positions {...form} edit={edit} onAction={onAction} />}

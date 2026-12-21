@@ -6,10 +6,10 @@ import { icon } from "../../../../site/app/icons.js";
 import { liquidityBins, priceBounds } from "../../../../site/app/pool-chart.js";
 
 const windows = { "1D": 1, "1W": 7, "1M": 30, ALL: Infinity };
-const number = (n, digits = 2) => n == null || !Number.isFinite(Number(n)) ? "—"
+const number = (n, digits = 2) => n == null || !Number.isFinite(Number(n)) ? "-"
   : Number(n).toLocaleString("en-US", { maximumFractionDigits: digits });
 const money = n => n > 0 && n < 0.01 ? number(n, 6) : number(n);
-const price = n => !(n > 0) ? "—" : n < 0.0001 || n > 1e10 ? Number(n).toExponential(3)
+const price = n => !(n > 0) ? "-" : n < 0.0001 || n > 1e10 ? Number(n).toExponential(3)
   : number(n, n < 100 ? 6 : 2);
 const axis = n => Math.abs(n) < 1000 ? price(n)
   : n >= 1e10 ? price(n) : Number(n).toLocaleString("en-US", { notation: "compact", maximumFractionDigits: 2 });
@@ -33,10 +33,10 @@ function PoolHeader({ L, selected, onSelect, onAction, lpAvailable, readOnly }) 
       <h2>tUSDC <span>/</span> tBTC</h2>
       <div role="group" aria-label={L("Select pool", "풀 선택")} className="pi-picker">
         <button type="button" data-pool-select="protected" aria-pressed={!lp} onClick={() => onSelect("protected")}>
-          <Icon name="shield" />{L("Protected", "보호 풀")} · 0.05%
+          <Icon name="shield" />{L("Protected", "보호 풀")} (0.05%)
         </button>
         {lpAvailable && <button type="button" data-pool-select="lp" aria-pressed={lp} onClick={() => onSelect("lp")}>
-          LP · 0.30%
+          LP (0.30%)
         </button>}
       </div>
     </div>
@@ -45,7 +45,7 @@ function PoolHeader({ L, selected, onSelect, onAction, lpAvailable, readOnly }) 
         <Icon name="swap" />{L("Swap", "스왑")}
       </button>
       {lpAvailable && <button type="button" className="button primary" data-pool-action="add" onClick={() => onAction("add")}>
-        <span aria-hidden="true">＋</span>{L("Add liquidity", "유동성 추가")}{!lp && " · 0.30%"}
+        <span aria-hidden="true">+</span>{L("Add liquidity", "유동성 추가")}{!lp && " (0.30%)"}
       </button>}
     </div>}
   </header>;
@@ -61,7 +61,7 @@ function Metrics({ pool, L }) {
       ["swaps", L("24h swaps", "24시간 스왑"), number(stats?.swaps, 0)],
     ].map(([id, title, value]) => <div key={id}>
       <dt>{title}</dt>
-      <dd className="sensitive" data-pool-stat={id}>{value}{id !== "swaps" && value !== "—" && <small> tUSDC</small>}</dd>
+      <dd className="sensitive" data-pool-stat={id}>{value}{id !== "swaps" && value !== "-" && <small> tUSDC</small>}</dd>
     </div>)}
   </dl>;
 }
@@ -83,7 +83,7 @@ function CopyId({ value, L }) {
   }
   return <button type="button" className="pi-id" title={value} onClick={copy}
     aria-label={L("Copy ", "복사 ") + value}>
-    <span aria-live="polite">{state || value.slice(0, 6) + "…" + value.slice(-4)}</span>
+    <span aria-live="polite">{state || value.slice(0, 6) + "..." + value.slice(-4)}</span>
     <svg aria-hidden="true" viewBox="0 0 16 16">
       <rect x="5.5" y="5.5" width="8.5" height="8.5" rx="2" />
       <path d="M3.5 10.5A2 2 0 0 1 2 8.5V4a2 2 0 0 1 2-2h4.5a2 2 0 0 1 2 1.5" />
@@ -112,11 +112,11 @@ function Reserves({ pool, lpAvailable, selected, onAction, L }) {
       <div><dt>{L("Current tick", "현재 틱")}</dt><dd>{number(pool.currentTick, 0)}</dd></div>
       <div><dt>{L("Tick spacing", "틱 간격")}</dt><dd>{number(pool.tickSpacing, 0)}</dd></div>
       <div><dt>{L("Active liquidity", "활성 유동성")}</dt><dd className="sensitive">{number(pool.liquidity, 0)}</dd></div>
-      <div><dt>{L("Price ranges", "가격 범위 수")}</dt><dd>{pool.price ? number(ranges.length) : "—"}</dd></div>
+      <div><dt>{L("Price ranges", "가격 범위 수")}</dt><dd>{pool.price ? number(ranges.length) : "-"}</dd></div>
       {pool.pool && <div><dt>{L("Pool ID", "풀 ID")}</dt><dd><CopyId value={pool.pool} L={L} /></dd></div>}
     </dl>
     {lpAvailable && <button type="button" className="pi-positions" data-pool-action="positions" onClick={() => onAction("positions")}>
-      {L("My positions", "내 포지션")}{selected !== "lp" && " · 0.30%"} <Icon name="arrow-right" />
+      {L("My positions", "내 포지션")}{selected !== "lp" && " (0.30%)"} <Icon name="arrow-right" />
     </button>}
   </aside>;
 }
@@ -160,8 +160,8 @@ function usePlotWidth() {
   return [ref, width];
 }
 
-function bandText(point) {
-  return price(point.low) + " – " + price(point.high);
+function bandText(point, L) {
+  return price(point.low) + L(" to ", "~") + price(point.high);
 }
 
 function Plot({ points, metric, width, ko, L }) {
@@ -188,7 +188,7 @@ function Plot({ points, metric, width, ko, L }) {
   const path = line ? points.map((p, i) => (i ? "H" + x(i) + "V" : "M" + x(i) + " ") + y(p.value)).join("") : "";
   const selected = hover != null ? Math.min(last, hover) : depth ? Math.floor(count / 2) : last;
   const point = points[selected];
-  const describe = p => depth ? bandText(p) : stamp(p.time, ko);
+  const describe = p => depth ? bandText(p, L) : stamp(p.time, ko);
   const value = (metric === "price" ? price(point.value) : money(point.value)) + " tUSDC";
   const cursor = x(selected);
   const choose = event => {
@@ -263,7 +263,7 @@ function Plot({ points, metric, width, ko, L }) {
     }}>
       <span>{describe(point)}</span>
       <strong>{value}</strong>
-      {depth && point.btc > 0 && <span>≈ {number(point.btc, 8)} tBTC</span>}
+      {depth && point.btc > 0 && <span>{L("About", "약")} {number(point.btc, 8)} tBTC</span>}
     </div>}
   </>;
 }
@@ -284,7 +284,7 @@ function Chart({ pool, ko, L }) {
     ? limited && !dailyVolume ? L("Volume in chart", "차트 내 거래량") : L("Swap volume", "스왑 거래량")
     : L("Pool price", "풀 가격");
   const headline = metric === "tvl" ? money(tvl(pool)) : metric === "volume"
-    ? dailyVolume ? money(raw(pool.stats24h.volumeX)) : points.length ? money(points.reduce((sum, p) => sum + p.value, 0)) : "—"
+    ? dailyVolume ? money(raw(pool.stats24h.volumeX)) : points.length ? money(points.reduce((sum, p) => sum + p.value, 0)) : "-"
     : price(pool.price);
   return <section className="panel pi-chart">
     <div className="pi-toolbar">
@@ -295,7 +295,7 @@ function Chart({ pool, ko, L }) {
       </div>
       {depth ? <div className="pi-tools" role="group" aria-label={L("Price range", "가격 범위")}>
         {[
-          ["out", "−", L("Zoom out", "축소"), zoom - 1, zoom <= -6],
+          ["out", "-", L("Zoom out", "축소"), zoom - 1, zoom <= -6],
           ["in", "+", L("Zoom in", "확대"), zoom + 1, zoom >= 6],
           ["reset", <Icon key="reset" name="refresh" />, L("Reset zoom", "확대 초기화"), 0, zoom === 0],
         ].map(([id, symbol, label, target, disabled]) => <button type="button" key={id}
@@ -327,9 +327,9 @@ function Chart({ pool, ko, L }) {
           : metric === "volume" ? L("No swaps recorded for this period.", "이 기간에 기록된 스왑이 없습니다.")
           : L("No observations for this period.", "이 기간에 기록된 데이터가 없습니다.")}</p>}
     </div>
-    <p className="pi-caption">{depth ? L("Liquidity in tUSDC at spot · Log price scale", "현재가 기준 유동성(tUSDC) · 로그 가격 축")
+    <p className="pi-caption">{depth ? L("Liquidity at spot (tUSDC), log price scale", "현재가 기준 유동성(tUSDC), 로그 가격 축")
       : limited ? L(`Chart limited to the latest ${pool.history.length} observations`, `차트에는 최근 ${pool.history.length}건만 표시됩니다`)
-      : metric === "volume" ? L("Volume per recorded swap · tUSDC", "스왑별 거래량 · tUSDC")
+      : metric === "volume" ? L("Volume per recorded swap (tUSDC)", "스왑별 거래량(tUSDC)")
       : L("Recorded pool snapshots", "기록된 풀 스냅샷")}</p>
   </section>;
 }
@@ -362,7 +362,7 @@ function Transactions({ pool, ko, L }) {
               {types[tx.op]}</span></td>
             <td className="sensitive">{number(raw(x), 6)}<small> tUSDC</small></td>
             <td className="sensitive">{number(raw(y, 8), 8)}<small> tBTC</small></td>
-            <td>{tx.txHash ? <CopyId value={tx.txHash} L={L} /> : "—"}</td>
+            <td>{tx.txHash ? <CopyId value={tx.txHash} L={L} /> : "-"}</td>
             <td><time dateTime={new Date(tx.time).toISOString()}>{stamp(tx.time, ko)}</time></td>
           </tr>;
         })}</tbody>
@@ -380,7 +380,7 @@ export default function PoolInsights({ ko, pool, selected, onSelect, onAction, l
   return <section className="clmm-pool pi" data-pool={selected} aria-busy={!!loading}>
     <PoolHeader {...{ L, selected, onSelect, onAction, lpAvailable, readOnly }} />
     {error && <div role="alert" className="pi-error">
-      <span>{L("Couldn’t update pool analytics.", "풀 분석 데이터를 갱신하지 못했습니다.")}</span>
+      <span>{L("We could not update the pool data.", "풀 분석 데이터를 갱신하지 못했습니다.")}</span>
       {onRetry && <button type="button" className="text-button" onClick={onRetry} disabled={loading}>{L("Retry", "다시 시도")}</button>}
     </div>}
     {pool ? <>
@@ -390,6 +390,6 @@ export default function PoolInsights({ ko, pool, selected, onSelect, onAction, l
         <Reserves pool={pool} L={L} lpAvailable={lpAvailable && !readOnly} selected={selected} onAction={onAction} />
       </div>
       <Transactions key={"transactions-" + selected} {...{ pool, ko, L }} />
-    </> : !error && <div role="status" className="panel pi-empty">{L("Loading pool…", "풀 불러오는 중…")}</div>}
+    </> : !error && <div role="status" className="panel pi-empty">{L("Loading pool...", "풀 불러오는 중...")}</div>}
   </section>;
 }

@@ -16,7 +16,7 @@ const fail = (message) => {
 const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 const integer = (value, name, min = 0) => {
   if (!Number.isSafeInteger(value) || value < min)
-    fail(`${name} must be a safe integer${min ? ` ≥ ${min}` : ""}`);
+    fail(`${name} must be a safe integer${min ? ` greater than or equal to ${min}` : ""}`);
   return value;
 };
 const string = (value, name) => {

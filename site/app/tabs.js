@@ -83,17 +83,17 @@ function scheduleView(state, ko, eventRow) {
   const fmt = n => Number(n).toLocaleString("en-US", { maximumFractionDigits: 8 });
   const time = t => t ? new Date(t * 1000).toLocaleString(ko ? "ko-KR" : "en-US", {
     month: "short", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit",
-  }) : "—";
+  }) : "-";
   const running = state.automatic;
   const fills = state.events.filter(e => e.automatic);
   const interval = state.intervalSeconds;
   const cadence = interval % 3600 === 0 ? interval / 3600 + L("h", "시간")
     : interval % 60 === 0 ? interval / 60 + L("m", "분") : interval + L("s", "초");
   const cells = [
-    [L("Buy amount", "매수 금액"), running ? fmt(state.orderUSDC ?? state.cap) + " tUSDC" : "—"],
-    [L("Interval", "매수 간격"), running ? cadence : "—"],
+    [L("Buy amount", "매수 금액"), running ? fmt(state.orderUSDC ?? state.cap) + " tUSDC" : "-"],
+    [L("Interval", "매수 간격"), running ? cadence : "-"],
     [L("Next buy", "다음 매수"), running ? time(state.nextRun) : L("Not scheduled", "예약 없음")],
-    [L("Target balance", "목표 보유량"), state.targetBtc ? fmt(state.targetBtc / 1e8) + " tBTC" : "—"],
+    [L("Target balance", "목표 보유량"), state.targetBtc ? fmt(state.targetBtc / 1e8) + " tBTC" : "-"],
   ];
   $("strategy").innerHTML = `<div class="strategy-heading"><span class="event-icon">${icon("agent")}</span>
     <div><h2>${L("Recurring tBTC buys", "tBTC 정기 매수")}</h2><p>${running
@@ -115,7 +115,7 @@ function preview(ko) {
   $("market-preview").innerHTML = `<div class="market-symbol">${icon("vault")}</div>
     <h2>${title}</h2><p>${detail}</p>${testMarket
       ? `<a class="button primary" href="${marketLink()}">${icon("wallet")}${L("Open test market", "테스트 마켓 열기")}</a>`
-      : `<p>${L("Lending requires a test market with an Aave Move reserve. It’s unavailable in this workspace.",
+      : `<p>${L("Lending requires a test market with an Aave Move reserve. It is unavailable in this workspace.",
         "Aave Move 준비금이 설정된 테스트 마켓에서만 예치할 수 있습니다. 이 작업 공간에서는 지원하지 않습니다.")}</p>`}`;
 }
 
@@ -128,7 +128,7 @@ export function presentTabs({ ko, state, native = false, entries, onOpen, eventR
     if (link.dataset.tab === tab) {
       link.setAttribute("aria-current", "page");
       $("page-title").textContent = link.textContent;
-      document.title = link.textContent + " · Ranvier";
+      document.title = link.textContent + " | Ranvier";
     } else link.removeAttribute("aria-current");
   }
   $("other-market").href = marketLink();
@@ -150,7 +150,7 @@ export function presentTabs({ ko, state, native = false, entries, onOpen, eventR
       $("welcome").classList.add("pool-connect");
       $("welcome").querySelector("h2 span").textContent = L("Sign in to manage positions", "포지션을 관리하려면 로그인하세요");
     }
-    if (!native && testMarket) $("notice").textContent = L("Test market · Move execution", "테스트 마켓 · Move 실행");
+    if (!native && testMarket) $("notice").textContent = L("The test market runs on Move.", "테스트 마켓은 Move에서 실행됩니다.");
     if (!native && !testMarket) $("notice").textContent = L("Recorded from a local Move test market", "로컬 Move 테스트 마켓에서 기록된 데이터입니다.");
   } else if (!native && market) {
     $("welcome").hidden = true;

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Only NativeRuntime supplies quotes and executes swaps.
 import { icon } from "./icons.js";
+import { swapSummary } from "./workspace.js";
 
 const views = new WeakMap();
 const number = (value, digits = 0) => Number(value).toLocaleString("en-US", { maximumFractionDigits: digits });
@@ -70,7 +71,7 @@ function mount(v) {
         </div>
         <form data-clmm-form novalidate>
           <div class="clmm-input-label">
-            <label for="clmm-amount">${L("You pay · tUSDC", "지불 금액 · tUSDC")}</label>
+            <label for="clmm-amount">${L("You pay (tUSDC)", "지불 금액(tUSDC)")}</label>
             <span>${L("Balance", "잔액")} <b class="sensitive" data-balance></b></span>
           </div>
           <div class="clmm-input">
@@ -101,7 +102,7 @@ function mount(v) {
           <div><dt>${L("Market round", "시장 라운드")}</dt><dd data-round></dd></div>
         </dl>
         <div class="clmm-limits">
-          <h3>${L("Remaining limits · tUSDC", "잔여 한도 · tUSDC")}</h3>
+          <h3>${L("Remaining limits (tUSDC)", "잔여 한도(tUSDC)")}</h3>
           <div>
             <div><b class="sensitive" data-trade></b><span>${L("Per trade", "거래당")}</span></div>
             <div><b class="sensitive" data-daily></b><span>${L("Today", "오늘")}</span></div>
@@ -134,7 +135,7 @@ function updateOrder(v) {
   const panel = find(".clmm-quote");
   panel.classList.toggle("clmm-quote-empty", !q);
   panel.dataset.quoteState = q ? "ready" : v.request ? "loading" : v.stale ? "stale" : "empty";
-  find("[data-output]").textContent = q ? btc(q.output) : "— tBTC";
+  find("[data-output]").textContent = q ? btc(q.output) : "- tBTC";
   find("[data-minimum]").hidden = !q;
   find(".clmm-quote dl").hidden = !q;
   const note = find(".clmm-quote-note");
@@ -144,9 +145,9 @@ function updateOrder(v) {
     find("[data-quoted-price]").textContent = `${number(q.amount / (q.output / 1e8), 2)} tUSDC / tBTC`;
     find("[data-expires]").textContent = new Date(q.expiresAt * 1000).toLocaleTimeString(v.ko ? "ko-KR" : "en-US");
   } else {
-    note.textContent = v.request ? L("Getting a quote…", "견적을 요청하고 있습니다…")
+    note.textContent = v.request ? L("Getting a quote...", "견적을 요청하고 있습니다...")
       : v.stale ? L("Market changed or quote expired. Request a fresh quote.", "시장이 변경되었거나 견적이 만료되었습니다. 새 견적을 요청하세요.")
-      : L("Review a quote to see how much tBTC you’ll receive.", "견적을 요청하면 예상 tBTC 수령량을 확인할 수 있습니다.");
+      : L("Request a quote to see how much tBTC you can receive.", "견적을 요청하면 예상 tBTC 수령량을 확인할 수 있습니다.");
   }
 
   const actions = find(".clmm-actions");
@@ -165,10 +166,10 @@ function updateOrder(v) {
     button.textContent = status.button;
   } else if (action === "confirm") {
     button.disabled = v.confirming;
-    button.textContent = v.confirming ? L("Confirming…", "스왑 확정 중…") : L("Confirm swap", "스왑 확정");
+    button.textContent = v.confirming ? L("Confirming...", "스왑 확정 중...") : L("Confirm swap", "스왑 확정");
   } else {
     button.disabled = !status.ready || !valid || Boolean(v.request) || v.confirming;
-    button.textContent = v.request ? L("Getting quote…", "견적 요청 중…")
+    button.textContent = v.request ? L("Getting quote...", "견적 요청 중...")
       : v.stale ? L("Get fresh quote", "새 견적 받기") : L("Review quote", "견적 확인");
   }
 }
@@ -187,20 +188,20 @@ function draw(v) {
   find(".clmm-message b").textContent = errorText || (result?.ok
     ? L("Swap executed", "스왑 체결 완료") : L("Swap blocked", "스왑 차단"));
   find(".clmm-message p").textContent = result?.ok
-    ? `${usdc(result.amount)} → ${btc(result.output)}` : result?.code || "";
+    ? swapSummary(usdc(result.amount), btc(result.output), v.ko) : result?.code || "";
   find('[data-clmm="receipt"]').hidden = !result;
 
-  const price = validPrice(s) ? `${number(s.market.price)} tUSDC / tBTC` : "—";
+  const price = validPrice(s) ? `${number(s.market.price)} tUSDC / tBTC` : "-";
   const source = s.market.priceSource === "signed" ? L("Signed report", "서명된 가격 보고서")
-    : s.market.priceSource === "fixture" ? L("Test price", "테스트 가격") : "—";
+    : s.market.priceSource === "fixture" ? L("Test price", "테스트 가격") : "-";
   find("[data-balance]").textContent = usdc(s.usdc);
   find("[data-price]").textContent = price;
-  find("[data-source]").textContent = validPrice(s) ? source : "—";
-  find("[data-slippage]").textContent = active(s) ? `${number(s.slippageBps / 100, 2)}%` : "—";
+  find("[data-source]").textContent = validPrice(s) ? source : "-";
+  find("[data-slippage]").textContent = active(s) ? `${number(s.slippageBps / 100, 2)}%` : "-";
   find("[data-round]").textContent = number(s.market.round);
-  find("[data-trade]").textContent = active(s) ? number(s.cap) : "—";
-  find("[data-daily]").textContent = active(s) ? number(Math.max(0, s.daily - s.dayUsed)) : "—";
-  find("[data-budget]").textContent = active(s) ? number(Math.max(0, s.budget - s.used)) : "—";
+  find("[data-trade]").textContent = active(s) ? number(s.cap) : "-";
+  find("[data-daily]").textContent = active(s) ? number(Math.max(0, s.daily - s.dayUsed)) : "-";
+  find("[data-budget]").textContent = active(s) ? number(Math.max(0, s.budget - s.used)) : "-";
   find(".clmm-disclaimer span").textContent = s.market.mode === "local"
     ? L("Test credits only. Swaps execute in the shared Move pool.", "테스트 크레딧 전용입니다. 스왑은 공유 Move 풀에서 체결됩니다.")
     : L("Test assets only. Your signed mandate limits each swap.", "테스트 자산 전용입니다. 서명한 위임 한도 안에서만 스왑할 수 있습니다.");

@@ -30,7 +30,7 @@ function mount(root, ko) {
       collect: L("Collect tokens", "토큰 수령"),
       fund: L("Fund vault", "금고 충전"),
       supply: L("Supply", "예치"),
-      withdraw: L("Withdraw", "출금 · 회수"),
+      withdraw: L("Withdraw", "출금 및 회수"),
       emergency: L("Emergency exit", "긴급 회수"),
       redeem: L("Return to owner", "소유자 반환"),
       limit: L("Trade limit", "거래 한도"),
@@ -70,7 +70,7 @@ function mount(root, ko) {
         <div class="activity-summary">
           <h2 class="activity-count" aria-live="polite"></h2>
           <button type="button" id="activity-clear" class="text-button" hidden>${icon("x")}${L("Clear filters", "필터 초기화")}</button>
-          <span>${L("Newest first · Local time", "최신순 · 현지 시간")}</span>
+          <span>${L("Newest first (local time)", "최신순(현지 시간)")}</span>
         </div>
         <div class="activity-rows"></div>
         <div class="activity-empty" hidden>${icon("activity")}<h3></h3><p></p></div>
@@ -169,8 +169,8 @@ function mount(root, ko) {
         <span class="event-icon">${icon(symbol)}</span>
         <span class="activity-title"><b></b> <small></small></span>
         <span class="activity-detail sensitive"></span>
-        <span class="activity-product">${labels.product[product]}<small>${labels.mode[method]}</small></span>
-        <time datetime="${stamp.toISOString()}">${date.format(stamp)}<small>${clock.format(stamp)}</small></time>
+        <span class="activity-product">${labels.product[product]} <small>${labels.mode[method]}</small></span>
+        <time datetime="${stamp.toISOString()}">${date.format(stamp)} <small>${clock.format(stamp)}</small></time>
         <span class="activity-status">${labels.status[status]}</span>
         ${icon("chevron-right")}`;
       button.title = L("Open receipt", "영수증 열기");

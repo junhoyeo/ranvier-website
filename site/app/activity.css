@@ -125,13 +125,12 @@
   .activity-row time { grid-area: 3 / 2; justify-self: end; text-align: right; }
   .activity-row :is(time, .activity-product) { color: var(--faint); font-size: 12px; margin-top: 5px; }
   .activity-row small { display: inline; }
-  .activity-row :is(time, .activity-product) small::before { content: " · "; }
+  .activity-row :is(time, .activity-product) small { margin-inline-start: 5px; }
   .activity-note { align-items: start; font-size: 12px; }
 }
 @container activity (max-width: 355px) {
   .activity-tools select { font-size: 12px; padding-inline: 9px 26px; }
   .activity-filter .icon { right: 7px; }
-  .activity-row :is(time, .activity-product) small { display: block; }
-  .activity-row :is(time, .activity-product) small::before { content: none; }
+  .activity-row :is(time, .activity-product) small { display: block; margin-inline-start: 0; }
   .activity-row > time { max-width: 108px; }
 }

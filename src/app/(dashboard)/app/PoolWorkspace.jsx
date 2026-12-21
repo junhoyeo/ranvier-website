@@ -107,16 +107,16 @@ export default function PoolWorkspace(props) {
   return <>
     {createPortal(controls, document.getElementById("clmm-toolbar"))}
     {createPortal(swap ? null : unavailable ? <div className="panel product-unavailable" role="status">
-      <div>{discovering ? L("Checking available pools…", "이용 가능한 풀을 확인하고 있습니다…")
-        : L("This market doesn’t offer LP positions.", "이 마켓에서는 LP 포지션을 지원하지 않습니다.")}</div>
+      <div>{discovering ? L("Checking available pools...", "이용 가능한 풀을 확인하고 있습니다.")
+        : L("This market does not offer LP positions.", "이 마켓에서는 LP 포지션을 지원하지 않습니다.")}</div>
       {!discovering && <button className="button secondary" onClick={() => onSelect("protected")}>
         {L("Open protected pool", "보호 풀 보기")}
       </button>}
     </div> : <>
       {readOnly && <div className="clmm-intro">
         <span><strong>{L("Move market snapshot", "Move 마켓 기록")}</strong>
-          {pool?.asOf && " · " + new Date(pool.asOf).toLocaleString(ko ? "ko-KR" : "en-US")}
-          {" · "}{L("Read only", "조회 전용")}
+          {pool?.asOf && ": " + new Date(pool.asOf).toLocaleString(ko ? "ko-KR" : "en-US")}
+          {L(" (read only)", " (조회 전용)")}
         </span>
         <button type="button" className="button secondary" onClick={() => connect(null)}>
           {L("Open trading gateway", "거래 게이트웨이 열기")}

@@ -77,7 +77,7 @@ export function Topbar() {
       <HomeLink mobile />
       <button id="search" className="search" data-icon="search" aria-keyshortcuts="Meta+k Control+k">
         <span data-ko="검색">Search</span>
-        <kbd>⌘ K</kbd>
+        <kbd>Cmd K</kbd>
       </button>
       <div className="topbar-actions">
         <button id="privacy" className="icon-button" aria-pressed="false" aria-label="Hide balances" data-icon="eye" />

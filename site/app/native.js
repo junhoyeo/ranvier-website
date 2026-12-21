@@ -18,7 +18,7 @@ import {
 } from "./native-escrow.js";
 import { bindSignIn } from "./sign-in.js";
 import { icon } from "./icons.js";
-import { activityRow, balancesView, budgetView, searchWorkspace, workspace } from "./workspace.js";
+import { activityRow, balancesView, budgetView, searchWorkspace, showSheet as show, swapSummary, workspace } from "./workspace.js";
 
 const $ = (id) => document.getElementById(id);
 const query = new URL(location.href).searchParams;
@@ -32,7 +32,7 @@ let runtime,
   last;
 const L = (en, kr) => (ko ? kr : en);
 const fmt = (n) => Number(n).toLocaleString("en-US", { maximumFractionDigits: 8 });
-const short = (x) => (x ? x.slice(0, 6) + "…" + x.slice(-4) : "—");
+const short = (x) => (x ? x.slice(0, 6) + "..." + x.slice(-4) : "-");
 const button = (key, label, style = "secondary") =>
   `<button type="button" class="button ${style}" data-action="${key}">${label}</button>`;
 const escape = (text) =>
@@ -42,12 +42,6 @@ const escape = (text) =>
   );
 const rows = (pairs) =>
   pairs.map(([name, value]) => `<div><dt>${name}</dt><dd>${escape(value)}</dd></div>`).join("");
-function show(title, html, kicker = "Ranvier · Native Market") {
-  $("sheet").innerHTML =
-    `<div class="sheet-header"><div><p class="eyebrow">${kicker}</p><h2 id="modal-title">${title}</h2></div><button class="text-button close" data-action="close" aria-label="${L("Close", "닫기")}">×</button></div>${html}`;
-  if (!$("dialog").open) $("dialog").showModal();
-  $("sheet").scrollTop = 0;
-}
 const close = () => $("dialog").close();
 function state() {
   return runtime?.current;
@@ -73,7 +67,7 @@ function proofLabel(proof) {
     queued: L("Proof queued", "증명 대기"),
     proving: L("Generating proof", "증명 생성 중"),
     proven: L("RVNM proof ready", "RVNM 증명 준비 완료"),
-    included: L("Included · awaiting confirmation", "포함됨 · 확정 대기"),
+    included: L("Included, awaiting confirmation", "블록에 포함됨, 확정 대기 중"),
     settled: L("Settled", "정산 완료"),
     failed: L("Proof failed", "증명 실패"),
     held: L("Proof paused", "증명 일시 중지"),
@@ -166,7 +160,7 @@ function lpActivity(event) {
   };
   const swap = event.op === "swap";
   const amount = token => event[(event.op === "collect" ? "credit" : "principal") + token];
-  const detail = swap ? decimal(event.debitX, 6, true) + " tUSDC → " + decimal(event.creditY, 8, true) + " tBTC"
+  const detail = swap ? swapSummary(decimal(event.debitX, 6, true) + " tUSDC", decimal(event.creditY, 8, true) + " tBTC", ko)
     : [BigInt(amount("X")) && decimal(amount("X"), 6, true) + " tUSDC",
        BigInt(amount("Y")) && decimal(amount("Y"), 8, true) + " tBTC"].filter(Boolean).join(" + ");
   return {
@@ -266,7 +260,7 @@ function activity(s) {
     return {
       key: [product, s.instance, s.owner, e.id].join(":"), product,
       id: e.id, time: e.time, automatic: !!e.automatic, type: e.type, title: eventName(e),
-      detail: changes.join(e.type === "swap" ? " → " : " · ") || e.code,
+      detail: e.type === "swap" && changes.length === 2 ? swapSummary(changes[0], changes[1], ko) : changes.join(", ") || e.code,
       status: !e.ok ? "blocked" : testMarket ? e.localChain ? "recorded" : "pending"
         : e.proof.status === "settled" ? "settled" : "executed",
     };
@@ -344,7 +338,7 @@ function draw() {
     line.className = "sensitive";
     line.textContent = lending.created
       ? lendingAmount(lending.available, lending.decimals, lending.symbol) + L(" available", " 사용 가능") +
-        " · " + lendingAmount(lending.receipts, lending.decimals, "aToken")
+        ", " + lendingAmount(lending.receipts, lending.decimals, "aToken")
       : L("Set individual limits for a separate Aave Move vault.", "별도 Aave Move 금고에서 예치 한도를 설정하세요.");
   }
   if (view !== "lending") return;
@@ -354,8 +348,8 @@ function draw() {
     const loading = lendingStatus === "loading", failed = lendingStatus === "error";
     root.innerHTML = `<section class="panel product-unavailable" role="status">${icon("vault")}
       <div><h2>${L("Aave Move vault", "Aave Move 금고")}</h2><p>${loading
-        ? L("Opening your lending account…", "예치 계좌를 불러오는 중입니다…")
-        : failed ? L("Couldn’t load your lending balance. Try again.", "예치 잔액을 불러오지 못했습니다. 다시 시도하세요.")
+        ? L("Opening your lending account...", "예치 계좌를 불러오는 중입니다...")
+        : failed ? L("Could not load your lending balance. Try again.", "예치 잔액을 불러오지 못했습니다. 다시 시도하세요.")
         : L("This market has no lending reserve. Only trading is available.", "이 마켓에는 예치 준비금이 없어 거래만 가능합니다.")}</p></div>
       ${failed ? `<button class="button secondary">${L("Retry", "다시 시도")}</button>` : ""}</section>`;
     if (failed) root.querySelector("button").onclick = () => {
@@ -386,15 +380,15 @@ function dashboard(s) {
   $("mode-detail").textContent = testMarket
     ? L("The protected trading vault uses test credits. Trades are recorded on local Anvil.", "보호 풀의 거래 금고는 테스트 크레딧을 사용합니다. 거래는 로컬 Anvil에 기록됩니다.")
     : L(
-    "Shared Move market · private test assets · signed mandates",
-    "공유 Move 시장 · 비공개 테스트 자산 · 서명 위임",
-  );
+      "The shared Move market uses private test assets and signed mandates.",
+      "공유 Move 시장에서는 비공개 테스트 자산과 서명한 위임을 사용합니다.",
+    );
   $("notice").textContent = testMarket
     ? L("Test credits only. Move receipts do not represent public-chain settlement.", "테스트 전용 크레딧입니다. Move 영수증은 공개 체인 정산을 의미하지 않습니다.")
     : L(
-    "Native Market · test assets only · signed price reports",
-    "Native Market · 테스트 자산 전용 · 서명된 가격 보고서",
-  );
+      "Native Market uses only test assets and relies on signed price reports.",
+      "Native Market은 테스트 자산 전용이며 서명된 가격 보고서를 사용합니다.",
+    );
   $("reset").textContent = runtime ? L("Sign out", "로그아웃") : L("Open wallet", "지갑 열기");
   $("wallet").disabled = busy;
   $("wallet").textContent = runtime?.owner ? short(runtime.owner) : L("Connect wallet", "지갑 연결");
@@ -420,7 +414,7 @@ function dashboard(s) {
             : L("Authorized", "위임 완료");
   $("live").innerHTML = `<i></i>${status}`;
   $("live").className = "live" + (s.market.frozen || !ready ? " protected" : "");
-  $("balance-label").textContent = L("Protected vault · 0.05%", "보호 풀 금고 · 0.05%");
+  $("balance-label").textContent = L("Protected vault (0.05%)", "보호 풀 금고(0.05%)");
   balancesView({ usdc: s.usdc / 1e6, btc: s.btc / 1e8, price: s.market.price });
   $("run").classList.remove("fund-first");
   $("edit").hidden = false;
@@ -437,7 +431,7 @@ function dashboard(s) {
     s.market.frozen || s.market.settlementPending;
   $("plan").innerHTML = icon("clock") + L("Plan recurring buys", "정기 매수 계획");
   $("plan-status").hidden = !s.automatic;
-  const nextBuy = s.nextRun ? new Date(s.nextRun * 1000).toLocaleString(ko ? "ko-KR" : "en-US") : "—";
+  const nextBuy = s.nextRun ? new Date(s.nextRun * 1000).toLocaleString(ko ? "ko-KR" : "en-US") : "-";
   $("plan-status").textContent = s.automatic
     ? L(`Next buy: ${fmt(s.orderUSDC)} tUSDC at ${nextBuy}. Runs after sign-out.`,
         `다음 매수: ${nextBuy}, ${fmt(s.orderUSDC)} tUSDC. 로그아웃 후에도 계속됩니다.`)
@@ -450,7 +444,7 @@ function dashboard(s) {
   budgetView(left, s.budget, L("Budget left", "남은 예산"));
   $("facts").innerHTML = rows([
     [L("Market", "시장"), "Ranvier tUSDC/tBTC 0.05%"],
-    [L("Shared depth", "공유 유동성"), `${fmt(s.market.usdc / 1e6)} tUSDC · ${fmt(s.market.btc / 1e8)} tBTC`],
+    [L("Shared depth", "공유 유동성"), `${fmt(s.market.usdc / 1e6)} tUSDC, ${fmt(s.market.btc / 1e8)} tBTC`],
     [L("Market round", "시장 라운드"), String(s.market.round)],
     [L("Per trade", "거래당 한도"), `${fmt(s.cap)} tUSDC`],
     [L("Daily left", "일일 한도 잔여"), `${fmt(daily)} tUSDC`],
@@ -482,7 +476,7 @@ function dashboard(s) {
   $("result").hidden = !last;
   if (last)
     $("result").innerHTML =
-      `${icon(last.ok ? "receipt" : "shield")}<div><h3>${eventName(last)}</h3><p>${escape(last.code)} · ${proofLabel(last.proof)}</p></div>${button(`receipt:${last.id}`, L("Receipt", "영수증"))}`;
+      `${icon(last.ok ? "receipt" : "shield")}<div><h3>${eventName(last)}</h3><p>${escape(last.code)}: ${proofLabel(last.proof)}</p></div>${button(`receipt:${last.id}`, L("Receipt", "영수증"))}`;
   const funded = s.market.mode === "escrow";
   const locked = s.market.frozen || s.market.settlementPending;
   const walletWrites = funded && s.market.chainId === 31337;
@@ -493,7 +487,7 @@ function dashboard(s) {
     : s.market.settlementPending
       ? L("Your next trade will wait for settlement.", "다음 거래는 정산 완료 후 실행됩니다.")
       : funded
-        ? L("Escrow ", "보관 계약 ") + short(s.market.escrow) + " · " + s.market.chainId
+        ? L("Escrow ", "보관 계약 ") + short(s.market.escrow) + L(", chain ID: ", ", 체인 ID: ") + s.market.chainId
         : testMarket
           ? L("Credits are for this market only. They cannot be cashed out.", "이 마켓에서만 사용하는 크레딧입니다. 현금으로 교환할 수 없습니다.")
           : L("Test credits stay in this local market.", "테스트 잔액은 이 로컬 시장에서만 사용됩니다.");
@@ -533,10 +527,10 @@ function login() {
     <form id="wallet-login">
       ${testMarket ? "" : `<label>${L("Native Market gateway", "Native Market 게이트웨이")}
         <input name="endpoint" type="url" required value="${DEFAULT_GATEWAY}" spellcheck="false"></label>
-        <p class="network">${icon("vault")}${L("Loopback engine · test assets only", "로컬 엔진 · 테스트 자산 전용")}</p>`}
+        <p class="network">${icon("vault")}${L("Loopback engine: test assets only", "로컬 엔진: 테스트 자산 전용")}</p>`}
       <div data-wallet-controls></div>
       <a class="text-button" href="/app/${ko ? "?lang=ko" : ""}">${L("Practice without a wallet", "지갑 없이 연습하기")}</a>
-    </form>`, testMarket ? L("Ranvier test credits", "Ranvier 테스트 크레딧") : "Ranvier · Native Market");
+    </form>`, testMarket ? L("This market uses Ranvier test credits.", "이 마켓에서는 Ranvier 테스트 크레딧을 사용합니다.") : "");
   const form = $("wallet-login");
   bindSignIn(form, {
     ko, hosted: testMarket, RuntimeClass: NativeRuntime,
@@ -560,8 +554,14 @@ function policyForm() {
     };
   show(
     L("Set native mandate", "네이티브 위임 설정"),
-    `<p>${L("The agent can only buy tBTC in the shared native pool within all signed limits.", "에이전트는 모든 서명 한도 안에서만 공유 네이티브 풀의 tBTC를 매수할 수 있습니다.")}</p><form id="settings"><div class="form-grid"><label>Budget · tUSDC<input name="budget" type="number" min="1" value="${d.budget}"></label><label>Per trade · tUSDC<input name="cap" type="number" min="1" value="${d.cap}"></label><label>Daily · tUSDC<input name="daily" type="number" min="1" value="${d.daily}"></label><label>Max slippage · %<input name="slippage" type="number" min="0" max="5" step="0.01" value="${d.slippageBps / 100}"></label><label>Duration · hours<input name="duration" type="number" min="1" max="168" value="${d.duration}"></label></div><p role="alert" class="warning" id="form-error"></p><button class="button primary" type="submit">${L("Review signature", "서명 내용 검토")}</button></form>`,
-    "EIP-712 · Native Market",
+    `<p>${L("The agent can only buy tBTC in the shared native pool within all signed limits.", "에이전트는 모든 서명 한도 안에서만 공유 네이티브 풀의 tBTC를 매수할 수 있습니다.")}</p><form id="settings"><div class="form-grid">
+      <label>${L("Budget (tUSDC)", "총예산(tUSDC)")}<input name="budget" type="number" min="1" value="${d.budget}"></label>
+      <label>${L("Per trade (tUSDC)", "거래당 한도(tUSDC)")}<input name="cap" type="number" min="1" value="${d.cap}"></label>
+      <label>${L("Daily limit (tUSDC)", "일일 한도(tUSDC)")}<input name="daily" type="number" min="1" value="${d.daily}"></label>
+      <label>${L("Max slippage (%)", "최대 슬리피지(%)")}<input name="slippage" type="number" min="0" max="5" step="0.01" value="${d.slippageBps / 100}"></label>
+      <label>${L("Duration (hours)", "위임 기간(시간)")}<input name="duration" type="number" min="1" max="168" value="${d.duration}"></label>
+    </div><p role="alert" class="warning" id="form-error"></p><button class="button primary" type="submit">${L("Review signature", "서명 내용 검토")}</button></form>`,
+    L("Native Market uses EIP-712 signatures.", "Native Market은 EIP-712 서명을 사용합니다."),
   );
 }
 async function review(policy, action = "Grant") {
@@ -571,7 +571,7 @@ async function review(policy, action = "Grant") {
     action === "Revoke"
       ? L("Revoke trading access?", "거래 권한을 회수할까요?")
       : L("Sign native mandate", "네이티브 위임 서명"),
-    `<p>${L("This is a capability signature, not a token transfer.", "이것은 토큰 전송이 아닌 권한 서명입니다.")}</p><dl>${rows(
+    `<p>${L("You are signing a change to trading permissions. No tokens will move.", "거래 권한 변경에 서명합니다. 토큰은 전송되지 않습니다.")}</p><dl>${rows(
       [
         [L("Owner", "소유자"), short(runtime.owner)],
         [L("Agent", "에이전트"), short(state().agent)],
@@ -637,7 +637,7 @@ function swapForm() {
     max = Math.min(s.cap, s.budget - s.used, Math.max(0, s.daily - s.dayUsed), Math.floor(s.usdc / 1e6));
   show(
     L("Choose a native swap", "네이티브 스왑 수량"),
-    `<form id="swap-order"><label>You pay · tUSDC<input name="amount" type="number" min="1" max="${max}" value="${max}"></label><dl>${rows(
+    `<form id="swap-order"><label>${L("You pay (tUSDC)", "지불 금액(tUSDC)")}<input name="amount" type="number" min="1" max="${max}" value="${max}"></label><dl>${rows(
       [
         [L("Market price", "시장 가격"), `${s.market.price.toLocaleString()} tUSDC / tBTC`],
         [L("Market round", "시장 라운드"), String(s.market.round)],
@@ -690,22 +690,24 @@ async function receipt(id) {
   if (!e) throw Error("Receipt not found");
   const available = ["proven", "included", "settled"].includes(e.proof.status);
   const chain = e.localChain;
+  const balanceChange = (before, after) => ko
+    ? `변경 전 ${fmt(before)}, 변경 후 ${fmt(after)}` : `${fmt(before)} to ${fmt(after)}`;
   show(
     L("Native execution receipt", "네이티브 실행 영수증"),
     `<p>${escape(eventName(e))}</p><dl>${rows([
       [L("Outcome", "결과"), e.code],
       [L("Move transaction", "Move 거래"), short(e.txHash)],
-      [L("tUSDC balance", "tUSDC 잔액"), fmt(e.before.usdc / 1e6) + " → " + fmt(e.after.usdc / 1e6)],
-      [L("tBTC balance", "tBTC 잔액"), fmt(e.before.btc / 1e8) + " → " + fmt(e.after.btc / 1e8)],
+      [L("tUSDC balance", "tUSDC 잔액"), balanceChange(e.before.usdc / 1e6, e.after.usdc / 1e6)],
+      [L("tBTC balance", "tBTC 잔액"), balanceChange(e.before.btc / 1e8, e.after.btc / 1e8)],
       ...(testMarket ? [
         [L("Local chain", "로컬 체인"), "Anvil 31337"],
         [L("Block", "블록"), chain ? "#" + chain.block : L("Pending", "기록 대기")],
-        [L("Record transaction", "기록 거래"), chain ? short(chain.txHash) : "—"],
+        [L("Record transaction", "기록 거래"), chain ? short(chain.txHash) : "-"],
         [L("Credit balances", "크레딧 잔액"), chain ? L("Match the Move receipt", "Move 영수증과 일치") : L("Awaiting record", "기록 대기")],
       ] : [
         [L("Proof status", "증명 상태"), proofLabel(e.proof)],
-        [L("Settlement transaction", "정산 거래"), e.proof.txHash ? short(e.proof.txHash) : "—"],
-        [L("Proof format", "증명 형식"), "RVNM v1 · SP1 Groth16"],
+        [L("Settlement transaction", "정산 거래"), e.proof.txHash ? short(e.proof.txHash) : "-"],
+        [L("Proof format", "증명 형식"), "RVNM v1 (SP1 Groth16)"],
       ]),
     ])}</dl>${available ? `<button type="button" class="button primary" id="native-check">${L("Verify execution", "실행 증명 검증")}</button><p class="proof-note" role="status" id="native-check-result"></p>` : ""}<details><summary>${L("Raw receipt", "원본 영수증")}</summary><pre>${escape(JSON.stringify(e, null, 2))}</pre></details>`,
   );
@@ -768,15 +770,15 @@ async function receipt(id) {
   verify.onclick = async () => {
     verify.disabled = true;
     note.textContent = L(
-      "Checking the signed transaction and proof…",
-      "서명된 거래와 증명을 확인하고 있습니다…",
+      "Checking the signed transaction and proof...",
+      "서명된 거래와 증명을 확인하고 있습니다...",
     );
     try {
       const { verifyNativeProof } = await import("./native-proof.js");
       const bundle = await runtime.proof(id);
       await verifyNativeProof(bundle, e, current.instance, current.owner);
       note.textContent = L(
-        "Verified from the batch’s starting state. Chain settlement is checked separately.",
+        "Verified from the initial state of the batch. Chain settlement is checked separately.",
         "거래 묶음의 시작 상태에서 실행을 검증했습니다. 체인 정산은 별도입니다.",
       );
       const link = document.createElement("a");
@@ -795,7 +797,7 @@ async function receipt(id) {
 }
 async function refreshRecovery() {
   const live = await inspectRecovery(recovery);
-  const amount = (pair) => `${fmt(pair.usdc / 1e6)} tUSDC · ${fmt(pair.btc / 1e8)} tBTC`;
+  const amount = (pair) => `${fmt(pair.usdc / 1e6)} tUSDC, ${fmt(pair.btc / 1e8)} tBTC`;
   recovery.market = { ...recovery.market, ...live };
   const actions = live.claims.map((claim) =>
     button("recoverClaim:" + claim.nonce, L("Claim ", "청구 ") + amount(claim)),
@@ -989,7 +991,7 @@ document.addEventListener("click", (event) => {
         L("Lending", "예치") + " #" + e.id, "lendingReceipt"));
     }
     for (const e of liquidity?.events ?? []) {
-      events.push(activityRow({ ...e, ok: true }, icon("swap"), lpActivity(e).title, "LP · 0.30% #" + e.id, "lpReceipt"));
+      events.push(activityRow({ ...e, ok: true }, icon("swap"), lpActivity(e).title, "LP (0.30%) #" + e.id, "lpReceipt"));
     }
     return searchWorkspace(show, events.join(""));
   }

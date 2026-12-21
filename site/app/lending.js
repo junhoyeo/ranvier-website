@@ -29,7 +29,7 @@ const ACTION_FIELDS = [
 const copy = ko => (en, kr) => ko ? kr : en;
 const escape = value => String(value ?? "").replace(/[&<>"']/g, char =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
-const short = value => `${value.slice(0, 8)}…${value.slice(-6)}`;
+const short = value => `${value.slice(0, 8)}...${value.slice(-6)}`;
 const now = () => Math.floor(Date.now() / 1000);
 const date = (ms, ko) => new Date(ms).toLocaleString(ko ? "ko-KR" : "en-US", { dateStyle: "medium", timeStyle: "medium" });
 const same = (a, b) => typeof a === "string" && typeof b === "string" && a.toLowerCase() === b.toLowerCase();
@@ -190,12 +190,12 @@ function description(op, ko) {
       "에이전트가 예치할 수 있는 누적 한도를 정하세요. 권한은 철회할 수 있지만 갱신하거나 한도를 늘릴 수 없습니다."),
     fund: L("Move test assets into your lending vault. APT pays the fees separately from your principal.",
       "테스트 자산을 예치 금고로 옮깁니다. 수수료는 원금과 별개로 APT에서 지불합니다."),
-    supply: L("Your agent supplies from this vault to Aave. Withdrawals won’t restore the amount used from your cap.",
+    supply: L("Your agent supplies from this vault to Aave. Withdrawals do not restore the amount used from your cap.",
       "에이전트가 이 금고에서 Aave로 예치합니다. 이후 회수해도 사용한 한도는 복원되지 않습니다."),
     withdraw: L("Your agent exchanges aTokens for principal in the same vault. Return funds to the owner separately.",
       "에이전트가 aToken을 원금으로 바꿔 같은 금고로 회수합니다. 소유자에게 반환하려면 별도로 요청하세요."),
     revoke: L("This permanently stops delegated supply and withdrawal. You can still recover funds and return them to the owner.",
-      "에이전트의 예치·회수 권한을 영구히 철회합니다. 소유자는 계속 긴급 회수와 원금 반환을 요청할 수 있습니다."),
+      "에이전트의 예치 및 회수 권한을 영구히 철회합니다. 소유자는 계속 긴급 회수와 원금 반환을 요청할 수 있습니다."),
     emergency: L("As owner, recover principal to the vault without the agent. Add APT if the fee balance is low.",
       "소유자가 에이전트 없이 원금을 금고로 회수합니다. 수수료 잔액이 부족하면 APT를 추가하세요."),
     redeem: L("Return available principal from the vault to your Move account. This does not withdraw funds from Aave.",
@@ -217,16 +217,16 @@ function modalForm(op, state, ko) {
     </div>`;
   const fields = [];
   if (op === "create") {
-    fields.push(field("cap", L("Cumulative cap · base units", "누적 한도 · 기본 단위"), "400"),
-      `<label>${L("Duration · hours", "위임 기간 · 시간")}
+    fields.push(field("cap", L("Cumulative cap (base units)", "누적 한도(기본 단위)"), "400"),
+      `<label>${L("Duration (hours)", "위임 기간(시간)")}
         <input name="duration" type="number" min="1" max="168" step="1" value="24" required></label>`);
   } else if (max !== undefined) {
-    fields.push(field("amount", L(`${asset} · base units`, `${asset} · 기본 단위`),
+    fields.push(field("amount", L(`${asset} (base units)`, `${asset}(기본 단위)`),
       op === "fund" ? min(500n, max) : max, true));
     if (op === "fund" || op === "emergency") {
       const fee = BigInt(state.feePerAction);
       const shortfall = fee - BigInt(state.feeBalance);
-      fields.push(field("feeBuffer", L("Add APT · octas", "APT 추가 · octas"),
+      fields.push(field("feeBuffer", L("Add APT (octas)", "APT 추가(octas)"),
         op === "fund" ? fee * 3n : shortfall > 0n ? shortfall : 0n));
     }
   }
@@ -246,7 +246,7 @@ function bindAmounts(form, op, state) {
       const apt = input.name === "feeBuffer";
       const symbol = ["withdraw", "emergency"].includes(op) ? "aToken" : state.symbol;
       output.textContent = isRaw(input.value)
-        ? lendingAmount(input.value, apt ? 8 : state.decimals, apt ? "APT" : symbol) : "—";
+        ? lendingAmount(input.value, apt ? 8 : state.decimals, apt ? "APT" : symbol) : "-";
     });
   };
   form.addEventListener("input", update);
@@ -262,21 +262,21 @@ function bindAmounts(form, op, state) {
 function preview(op, state, typed, ko) {
   const L = copy(ko);
   const msg = typed.message;
-  const asset = value => `${units(value, ko)} · ${lendingAmount(value, state.decimals, state.symbol)}`;
+  const asset = value => `${units(value, ko)} (${lendingAmount(value, state.decimals, state.symbol)})`;
   const details = [
     [L("Acting as", "실행 권한"), op === "supply" || op === "withdraw" ? L("Delegated agent", "위임 에이전트") : L("Vault owner", "금고 소유자")],
-    [L("Asset", "자산"), `${state.symbol} · ${short(msg.asset)}`],
+    [L("Asset", "자산"), `${state.symbol} (${short(msg.asset)})`],
     [L("Move vault", "Move 금고"), short(msg.vault)],
   ];
   if (op === "create") details.push([L("Cumulative supply cap", "누적 예치 한도"), asset(msg.cap)]);
   if (op !== "create" && op !== "revoke") details.push([L("Principal", "원금"), asset(msg.amount)]);
   if (op === "fund" || op === "emergency") details.push([L("APT added", "추가 APT"), octas(msg.feeBuffer)]);
   if (op === "supply") details.push([L("Capacity after supply", "예치 후 남은 한도"), units(remaining(state) - BigInt(msg.amount), ko)]);
-  if (op === "redeem") details.push([L("Recipient · Move owner", "수취인 · Move 소유자"), msg.moveOwner]);
+  if (op === "redeem") details.push([L("Recipient (Move owner)", "수취인(Move 소유자)"), msg.moveOwner]);
   if (op === "create" || op === "supply" || op === "withdraw")
     details.push([L("Agent authority ends", "위임 만료"), date(msg.vaultExpiresAt * 1000, ko)]);
   details.push([L("Maximum APT fee", "최대 APT 수수료"), octas(msg.feeLimit)],
-    [L("Sign and submit by", "서명·제출 기한"), date(msg.expiresAt * 1000, ko)]);
+    [L("Sign and submit by", "서명 및 제출 기한"), date(msg.expiresAt * 1000, ko)]);
   return `<p>${description(op, ko)}</p><dl>${rows(details)}</dl>
     <p class="network">${icon("lock")}${L("Ethereum signs this action. Only test credits move in the local Move vault.",
       "Ethereum 지갑으로 서명합니다. 로컬 Move 금고의 테스트 크레딧만 이동합니다.")}</p>
@@ -303,16 +303,16 @@ function actionError(error, ko, submitted = false) {
   if (/fee|APT/i.test(message))
     return L("Check the available APT and the fee amount.", "APT 잔액과 수수료를 확인하세요.");
   if (!submitted)
-    return L("Couldn’t verify the request. Refresh your vault and review again.",
+    return L("Could not verify the request. Refresh your vault and review again.",
       "요청을 검증하지 못했습니다. 금고를 새로고침한 후 다시 검토하세요.");
-  return L("Couldn’t confirm this request. Check your activity before trying again.",
+  return L("Could not confirm this request. Check your activity before trying again.",
     "요청을 확인할 수 없습니다. 다시 시도하기 전에 실행 기록을 확인하세요.");
 }
 
 function reviewAction(op, typed, api) {
   const { state, ko, show, sign, request, close, current, busy, commit } = api;
   const L = copy(ko);
-  show(lendingName(op, ko), preview(op, state, typed, ko), L("Lending · Review signature", "예치 · 서명 검토"));
+  show(lendingName(op, ko), preview(op, state, typed, ko), L("Review the vault request before signing.", "서명하기 전에 금고에 요청할 내용을 확인하세요."));
   const confirm = document.querySelector("#sheet [data-lending-confirm]");
   const warning = document.querySelector("#sheet .warning");
   document.querySelector("#sheet [data-lending-close]").onclick = event => {
@@ -363,7 +363,7 @@ function openAction(op, api) {
   const { state, ko, show, request, current, busy } = api;
   const L = copy(ko);
   if (!current() || !enabled(state, op)) return;
-  show(lendingName(op, ko), modalForm(op, state, ko), L("Aave Move · Lending", "Aave Move · 예치"));
+  show(lendingName(op, ko), modalForm(op, state, ko), L("Aave Move vault", "Aave Move 금고"));
   const form = document.querySelector("#sheet .lending-form");
   bindAmounts(form, op, state);
   const submit = form.querySelector('[type="submit"]');
@@ -426,7 +426,7 @@ function balancePanels(state, ko) {
       <p class="lending-caption sensitive">${lendingAmount(state.feeBalance, 8, "APT")}</p>
       <dl>${rows([
         [L("Fees paid", "누적 수수료"), octas(state.feeSpent), true],
-        [L("Per supply or withdrawal", "예치·회수 1회당"), octas(state.feePerAction)],
+        [L("Per supply or withdrawal", "예치 또는 회수 1회당"), octas(state.feePerAction)],
       ])}</dl>
     </article>
   </div>`;
@@ -434,14 +434,14 @@ function balancePanels(state, ko) {
 
 function notice(state, ko) {
   const L = copy(ko);
-  if (!state.created) return L("Create a vault to set a separate lending limit. Your trading permissions don’t apply here.",
+  if (!state.created) return L("Create a vault to set a separate lending limit. Your trading permissions do not apply here.",
     "예치 금고를 만들고 별도 한도를 설정하세요. 기존 거래 위임은 이 금고에 적용되지 않습니다.");
   if (!state.active || expired(state)) return L("Agent access has ended and cannot be renewed. The owner can still recover and return funds.",
     "에이전트 권한이 종료되어 갱신할 수 없습니다. 소유자는 긴급 회수와 원금 반환을 계속 요청할 수 있습니다.");
   if (BigInt(state.feeBalance) < BigInt(state.feePerAction) && (state.available !== "0" || state.receipts !== "0"))
     return L("Insufficient APT. Fund the vault with principal and APT, or add APT during emergency withdrawal.",
       "APT가 부족합니다. 원금과 APT를 함께 충전하거나 긴급 회수 시 APT를 추가하세요.");
-  if (remaining(state) === 0n) return L("You’ve used the entire supply cap. Withdrawing won’t restore it.",
+  if (remaining(state) === 0n) return L("You have used the entire supply cap. Withdrawals do not restore it.",
     "누적 예치 한도를 모두 사용했습니다. 회수해도 한도가 복원되지 않습니다.");
   return L("Withdrawals return principal to this vault without restoring your cumulative supply cap.",
     "회수한 원금은 이 금고로 돌아옵니다. 사용한 누적 예치 한도는 복원되지 않습니다.");
@@ -465,8 +465,8 @@ function controls(state, ko) {
     : enabled(state, "withdraw") ? "withdraw" : active && remaining(state) ? "fund" : "";
   return `<div class="panel-title">
       <div><h2>${L("Aave Move vault", "Aave Move 금고")}</h2>
-        <p>${state.created ? `${L("Delegation ends", "위임 만료")} · ${date(state.expiresAt * 1000, ko)}` :
-          L("Test credits only · Supply and withdrawal", "테스트 크레딧 전용 · 예치 및 회수")}</p>
+        <p>${state.created ? `${L("Delegation ends", "위임 만료")}: ${date(state.expiresAt * 1000, ko)}` :
+          L("You can supply and withdraw test credits only.", "테스트 크레딧만 예치하고 회수할 수 있습니다.")}</p>
       </div><span class="live ${active ? "" : "lending-inactive"}"><i></i>${status}</span>
     </div>
     <ol class="lending-steps">${steps.map(([op, hint], i) => `
@@ -486,7 +486,7 @@ function controls(state, ko) {
     <details class="lending-identities">
       <summary>${L("Asset and vault details", "자산 및 금고 정보")}</summary>
       <dl>${rows([
-        [L("Underlying asset", "기초 자산"), `${state.symbol} · ${L(state.decimals + " decimals", "소수점 " + state.decimals + "자리")}`],
+        [L("Underlying asset", "기초 자산"), `${state.symbol} (${L(state.decimals + " decimals", "소수점 " + state.decimals + "자리")})`],
         [L("Asset address", "자산 주소"), state.asset], [L("Vault", "금고"), state.vault],
         [L("Ethereum owner", "Ethereum 소유자"), state.evmOwner], [L("Move owner", "Move 소유자"), state.owner],
         [L("Delegated agent", "위임 에이전트"), state.agent],
@@ -507,8 +507,8 @@ export function renderLending(root, api) {
       ${state.events.length ? `<div class="lending-event-list">${state.events.slice(0, 5).map(event => `
         <button type="button" class="lending-event" data-lending-receipt="${escape(event.id)}">
           <span>${icon("receipt")}</span>
-          <span><b>${lendingName(event.op, ko)} · #${escape(event.id)}</b>
-            <small>${event.amount === "0" ? "" : `<span class="sensitive">${units(event.amount, ko)} · </span>`}${date(event.time, ko)}</small></span>
+          <span><b>${lendingName(event.op, ko)} #${escape(event.id)}</b>
+            <small>${event.amount === "0" ? "" : `<span class="sensitive">${units(event.amount, ko)}, </span>`}${date(event.time, ko)}</small></span>
           ${icon("chevron-right")}
         </button>`).join("")}</div>` :
         `<p class="empty">${L("Your first receipt will appear here after you create the vault.", "금고를 만들면 첫 영수증이 여기에 표시됩니다.")}</p>`}
@@ -530,7 +530,7 @@ function receiptDetails(event, state, ko) {
   const L = copy(ko);
   const details = [[L("Executed", "실행 일시"), date(event.time, ko)]];
   if (event.amount !== "0") details.push([L("Principal", "원금"),
-    `${units(event.amount, ko)} · ${lendingAmount(event.amount, state.decimals, state.symbol)}`, true]);
+    `${units(event.amount, ko)} (${lendingAmount(event.amount, state.decimals, state.symbol)})`, true]);
   if (event.feeBuffer !== "0") details.push([L("APT added", "추가 APT"), octas(event.feeBuffer), true]);
   if (event.feeCharged != null)
     details.push([L("APT fee paid", "지불한 APT 수수료"), octas(event.feeCharged), true],
@@ -550,7 +550,7 @@ function receiptDetails(event, state, ko) {
     "테스트 크레딧으로 로컬 Move에서 실행했습니다. 공개 체인 정산 증명은 아닙니다.")}</p>
     <dl>${rows(details)}</dl>
     ${event.before && event.after ? `<table class="lending-changes">
-      <caption>${escape(state.symbol)} · ${L("Balances in base units", "기본 단위 기준 잔액")}</caption>
+      <caption>${escape(state.symbol)} ${L("balances (base units)", "잔액(기본 단위)")}</caption>
       <thead><tr><th scope="col">${L("Balance", "항목")}</th><th scope="col">${L("Before", "실행 전")}</th><th scope="col">${L("After", "실행 후")}</th></tr></thead>
       <tbody>${changes.map(([label, key]) => `<tr><th scope="row">${label}</th>
         <td class="sensitive">${value(event.before, key)}</td><td class="sensitive">${value(event.after, key)}</td></tr>`).join("")}</tbody>
@@ -563,14 +563,14 @@ export function lendingReceipt(event, { show, ko, state, request, current = () =
   const L = copy(ko);
   const open = html => show(lendingName(event.op, ko), html, `${L("Lending receipt", "예치 영수증")} #${escape(event.id)}`);
   if (!request) return open(receiptDetails(event, state, ko));
-  open(`<p role="status">${L("Loading Move receipt…", "Move 영수증을 불러오는 중입니다…")}</p>
+  open(`<p role="status">${L("Loading Move receipt...", "Move 영수증을 불러오는 중입니다...")}</p>
     <button class="button secondary" type="button" data-lending-retry hidden>${L("Retry", "다시 시도")}</button>`);
   const retry = document.querySelector("#sheet [data-lending-retry]");
   const status = retry.previousElementSibling;
   async function load() {
     if (!current() || !inSheet(retry)) return;
     retry.hidden = true;
-    status.textContent = L("Loading Move receipt…", "Move 영수증을 불러오는 중입니다…");
+    status.textContent = L("Loading Move receipt...", "Move 영수증을 불러오는 중입니다...");
     try {
       const receipt = validateEvent(await request(`/lending/receipts/${event.id}`));
       if (!current() || !inSheet(retry)) return;
@@ -587,7 +587,7 @@ export function lendingReceipt(event, { show, ko, state, request, current = () =
       }
     } catch {
       if (!current() || !inSheet(retry)) return;
-      status.textContent = L("Couldn’t load this receipt. Try again.", "이 영수증을 불러오지 못했습니다. 다시 시도하세요.");
+      status.textContent = L("Could not load this receipt. Try again.", "이 영수증을 불러오지 못했습니다. 다시 시도하세요.");
       retry.hidden = false;
     }
   }

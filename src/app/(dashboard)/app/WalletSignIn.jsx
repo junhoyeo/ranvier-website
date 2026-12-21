@@ -14,7 +14,7 @@ const networks = new Map([
 function describe(error, stage, L) {
   const code = error?.code;
   if (code === "missing-wallet") return L(
-    "No wallet detected. Open this link in MetaMask’s mobile browser or enable a browser wallet.",
+    "No wallet detected. Open this link in the MetaMask mobile browser or enable a browser wallet.",
     "지갑을 찾지 못했습니다. 메타마스크 앱의 브라우저에서 이 링크를 열거나 브라우저 지갑을 활성화하세요.");
   if (code === "wallet-changed") return L("Your account or network changed. Sign in again.",
     "계정이나 네트워크가 바뀌었습니다. 다시 로그인하세요.");
@@ -22,8 +22,8 @@ function describe(error, stage, L) {
   if (code === "switch-unconfirmed") return L("Your wallet is still on another network. Select Ethereum Mainnet and try again.",
     "아직 다른 네트워크에 연결되어 있습니다. 지갑에서 Ethereum Mainnet을 선택하고 다시 시도하세요.");
   if (code === 4001) return stage === "switching"
-    ? L("Network switch cancelled. You can retry or use the demo.", "네트워크 전환을 취소했습니다. 다시 시도하거나 데모를 이용하세요.")
-    : L("Sign-in cancelled. Try again when you’re ready.", "로그인을 취소했습니다. 준비되면 다시 시도하세요.");
+    ? L("Network switch canceled. You can retry or use the demo.", "네트워크 전환을 취소했습니다. 다시 시도하거나 데모를 이용하세요.")
+    : L("Sign-in canceled. Try again when you are ready.", "로그인을 취소했습니다. 준비되면 다시 시도하세요.");
   if (code === -32002) return L("A request is already pending. Open your wallet and respond to it first.",
     "지갑에 대기 중인 요청이 있습니다. 지갑을 열어 먼저 응답하세요.");
   if (stage === "switching") return L("Select Ethereum Mainnet manually in your wallet, then return here.",
@@ -32,9 +32,9 @@ function describe(error, stage, L) {
   if (code === 4900 || code === 4901) return L("Wallet disconnected. Reconnect and try again.", "지갑 연결이 끊겼습니다. 다시 연결하세요.");
   if (code === 4200 || code === -32601) return L("Use a wallet that supports Ethereum message signing.",
     "이더리움 메시지 서명을 지원하는 지갑을 사용하세요.");
-  if (stage === "opening" || stage === "challenge") return L("Couldn’t open your account. Check the connection and try again.",
+  if (stage === "opening" || stage === "challenge") return L("Could not open your account. Check the connection and try again.",
     "계좌를 열 수 없습니다. 연결 상태를 확인하고 다시 시도하세요.");
-  return L("Couldn’t connect. Unlock your wallet and try again.", "연결하지 못했습니다. 지갑 잠금을 풀고 다시 시도하세요.");
+  return L("Could not connect. Unlock your wallet and try again.", "연결하지 못했습니다. 지갑 잠금을 풀고 다시 시도하세요.");
 }
 
 export default function WalletSignIn({ form, ko, hosted, endpoint, RuntimeClass, onSession }) {
@@ -48,12 +48,12 @@ export default function WalletSignIn({ form, ko, hosted, endpoint, RuntimeClass,
   const name = networks.get(network) ?? L("Network ", "네트워크 ") + network;
   const recheck = issue?.pending || (wrong && issue?.manual);
   const steps = {
-    gateway: L("Checking the local engine…", "로컬 엔진 확인 중…"),
+    gateway: L("Checking the local engine...", "로컬 엔진 확인 중..."),
     connecting: L("Connect your account in the wallet.", "지갑에서 계정 연결을 승인하세요."),
     switching: L("Approve the switch to Ethereum in your wallet.", "지갑에서 이더리움 전환을 승인하세요."),
-    challenge: L("Preparing the sign-in message…", "로그인 메시지 준비 중…"),
+    challenge: L("Preparing the sign-in message...", "로그인 메시지 준비 중..."),
     signing: L("Confirm the sign-in message in your wallet.", "지갑에서 로그인 메시지를 확인하세요."),
-    opening: L("Opening your account…", "계좌를 여는 중입니다…"),
+    opening: L("Opening your account...", "계좌를 여는 중입니다."),
   };
 
   // Read-only network updates. Never start a login in response to a wallet event.
@@ -142,7 +142,7 @@ export default function WalletSignIn({ form, ko, hosted, endpoint, RuntimeClass,
     };
   });
 
-  const label = stage ? L("Waiting for wallet…", "지갑 응답 대기 중…")
+  const label = stage ? L("Waiting for wallet...", "지갑 응답 대기 중...")
     : recheck ? L("Check network", "네트워크 다시 확인")
     : wrong ? L("Switch to Ethereum and sign in", "이더리움으로 전환하고 로그인")
     : issue?.code === "missing-wallet" ? L("Check for wallet", "지갑 다시 확인")
@@ -156,8 +156,8 @@ export default function WalletSignIn({ form, ko, hosted, endpoint, RuntimeClass,
         <path fill="#273880" opacity=".4" d="M16 4v16l7-4Zm0 17.5V28l7-10.5Z" />
       </svg>
       <div>
-        <small>{L("Signing network", "서명 네트워크")}</small>
-        <strong>{wrong ? name + " → Ethereum Mainnet" : "Ethereum Mainnet"}</strong>
+        <small>{wrong ? L(`Connected to ${name}`, `현재 네트워크: ${name}`) : L("Signing network", "서명 네트워크")}</small>
+        <strong>{wrong ? L("Sign on Ethereum Mainnet", "서명 네트워크: Ethereum Mainnet") : "Ethereum Mainnet"}</strong>
       </div>
       {network === 1n && <span data-network-state="ready">{L("Ready", "준비 완료")}</span>}
     </div>
@@ -167,7 +167,7 @@ export default function WalletSignIn({ form, ko, hosted, endpoint, RuntimeClass,
     <button type="submit" className="button primary" disabled={!!stage} aria-describedby="wallet-network login-status">{label}</button>
     {wrong && <details id="wallet-help" open={issue?.manual || undefined}>
       <summary>{L("Switch manually in MetaMask", "메타마스크에서 직접 전환하는 방법")}</summary>
-      <p>{L("Open MetaMask and select this site’s icon at the top right. Choose the current network, then Ethereum Mainnet. Return here to sign in.",
+      <p>{L("Open MetaMask and select the icon for this site at the top right. Choose the current network, then Ethereum Mainnet. Return here to sign in.",
         "메타마스크 오른쪽 위에서 이 사이트 아이콘을 누르세요. 현재 네트워크를 누르고 Ethereum Mainnet을 선택한 뒤 여기서 로그인하세요.")}</p>
     </details>}
   </>, form.querySelector("[data-wallet-controls]"));

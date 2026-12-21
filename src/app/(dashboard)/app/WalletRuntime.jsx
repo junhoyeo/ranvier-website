@@ -41,7 +41,7 @@ export default function WalletRuntime() {
   </>;
   const ko = document.documentElement.lang === "ko";
   return <div className="content" role="alert">
-    <p>{ko ? "앱을 불러오지 못했습니다." : "The app couldn’t load."}</p>
+    <p>{ko ? "앱을 불러오지 못했습니다." : "The app could not load."}</p>
     <button className="button secondary" onClick={() => location.reload()}>{ko ? "다시 시도" : "Reload"}</button>
   </div>;
 }

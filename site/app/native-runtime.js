@@ -47,7 +47,7 @@ const epoch = (value, name) => {
 
 export function baseOrigin(base) {
   if (testMarket) {
-    if (base !== location.origin) fail("Use this test market’s own origin");
+    if (base !== location.origin) fail("Use the same origin as this test market");
     return location.origin;
   }
   let url;

@@ -41,12 +41,11 @@ dialog .sheet-header {
 
 dialog .sheet-header > div { min-width: 0; }
 
-dialog .sheet .eyebrow {
-  margin: 0 0 6px;
+dialog .sheet .sheet-context {
+  margin-top: 6px;
   color: var(--muted);
-  font-size: 11px;
-  font-weight: 520;
-  letter-spacing: .055em;
+  font-size: 13px;
+  overflow-wrap: anywhere;
 }
 
 dialog .sheet h2,

@@ -186,12 +186,12 @@ async function run() {
       "/app/verified-execution.json",
     );
     await click('[data-action="fundedSample"]');
-    await wait("dialog", "From deposit to withdrawal");
-    await wait(".funded-steps", "500 tUSDC · E_TRADE_CAP");
-    await wait(".funded-steps", "19,900 tUSDC · 0.06124937 tBTC");
+    await wait("dialog", "Vault deposits, trades and withdrawals");
+    await wait(".funded-steps", "500 tUSDC (E_TRADE_CAP)");
+    await wait(".funded-steps", "19,900 tUSDC, 0.06124937 tBTC");
     await click(".market-details summary");
-    await wait(".market-details", "100 tUSDC · 0.29875063 tBTC");
-    await wait(".market-details", "0 tUSDC · 0 tBTC");
+    await wait(".market-details", "100 tUSDC, 0.29875063 tBTC");
+    await wait(".market-details", "0 tUSDC, 0 tBTC");
     await click(".verify-device button");
     await wait(".verify-device[data-status=verified]", "Move execution proof verified");
     assert.equal(await page.locator(".verify-reserve").count(), 0);
@@ -552,7 +552,7 @@ async function run() {
       await wait("#budget", "900");
       await wait("#proof-panel", /Policy proof|Move execution proof/);
       await click("#proof-panel");
-      await wait("dialog", "SP1 ·");
+      await wait("dialog", /SP1: (Move execution|Policy)/);
       const downloading = page.waitForEvent("download");
       await click('[data-action="download"]');
       const download = await downloading;
