@@ -832,8 +832,8 @@ async function receipt(id) {
       const bundle = await runtime.proof(id);
       await verifyNativeProof(bundle, e, current.instance, current.owner);
       note.textContent = L(
-        "Verified from the initial state of the batch. Chain settlement is checked separately.",
-        "거래 묶음의 시작 상태에서 실행을 검증했습니다. 체인 정산은 별도입니다.",
+        "Verified from the initial state of the batch.",
+        "거래 묶음의 시작 상태에서 실행을 검증했습니다.",
       );
       const link = document.createElement("a");
       link.href = URL.createObjectURL(
