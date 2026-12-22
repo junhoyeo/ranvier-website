@@ -8,7 +8,9 @@
 }
 .lending-page .panel { padding: var(--space); }
 .lending-page .panel-title { margin-bottom: 16px; }
-.lending-page .panel-title > span:not(.live), .lending-caption { color: var(--muted); font-size: 12px; }
+.lending-page .panel-title > span:not(.live) { color: var(--muted); font-size: 12px; }
+.lending-asset { display: flex; align-items: center; gap: 6px; }
+.lending-asset .icon { width: 18px; height: 18px; }
 .lending-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); }
 .lending-grid .panel { display: flex; flex-direction: column; }
 .lending-grid h2 { font-size: 14px; }
@@ -19,7 +21,6 @@
   letter-spacing: -.04em;
   line-height: 1.2;
 }
-.lending-caption { margin: 5px 0 16px; }
 .lending-meter { height: 7px; margin: 11px 0 21px; overflow: hidden; border-radius: 99px; background: var(--subtle); }
 .lending-meter i { display: block; width: var(--used); height: 100%; border-radius: inherit; background: var(--primary); }
 .lending-page dl { margin-top: auto; }
@@ -101,7 +102,6 @@ dialog .sheet .lending-form .form-grid { align-items: start; }
 .lending-field > div { position: relative; margin: 7px 0 4px; }
 dialog .sheet .lending-field input:has(+ button) { padding-right: 58px; }
 .lending-field .text-button { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); padding: 8px; }
-.lending-field output { display: block; overflow-wrap: anywhere; color: var(--muted); font-size: 12px; }
 dialog .sheet .lending-form > p, dialog .sheet .lending-form .sheet-actions { margin: 0; }
 dialog .sheet .lending-hint { font-size: 12px; }
 dialog .sheet .lending-changes { width: 100%; border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums; font-size: 12px; }
