@@ -37,8 +37,9 @@ const isRaw = value => typeof value === "string" && INTEGER.test(value) && BigIn
 const isUint = value => isRaw(value) || (Number.isSafeInteger(value) && value >= 0);
 const isAddress = value => typeof value === "string" && ADDRESS.test(value);
 const group = value => BigInt(value).toLocaleString("en-US");
-const octas = value => `${group(value)} ${BigInt(value) === 1n ? "octa" : "octas"}`;
-const units = (value, ko) => `${group(value)} ${ko ? "기본 단위" : BigInt(value) === 1n ? "base unit" : "base units"}`;
+const APT_DECIMALS = 8;
+const apt = value => lendingAmount(value, APT_DECIMALS, "APT");
+const held = (value, state) => lendingAmount(value, state.decimals, state.symbol);
 const remaining = state => BigInt(state.cap) - BigInt(state.supplied);
 const min = (a, b) => a < b ? a : b;
 const charged = op => ["supply", "withdraw", "emergency"].includes(op);
@@ -53,7 +54,14 @@ export function lendingName(op, ko) {
 export function lendingAmount(raw, decimals, symbol) {
   const digits = BigInt(raw).toString().padStart(decimals + 1, "0");
   const fraction = decimals ? digits.slice(-decimals).replace(/0+$/, "") : "";
-  return `${group(decimals ? digits.slice(0, -decimals) : digits)}${fraction ? "." + fraction : ""} ${symbol}`;
+  return `${group(decimals ? digits.slice(0, -decimals) : digits)}${fraction ? "." + fraction : ""} ${symbol}`.trimEnd();
+}
+
+/** The signed message carries raw units. Returns them for a typed token amount, or null if it is not one. */
+export function lendingRaw(text, decimals) {
+  const [, whole, fraction = ""] = /^([0-9]{1,20})(?:\.([0-9]+))?$/.exec(String(text ?? "").trim()) ?? [];
+  if (!whole || fraction.length > decimals) return null;
+  return BigInt(whole + fraction.padEnd(decimals, "0")).toString();
 }
 
 function assert(condition, message) {
@@ -158,24 +166,25 @@ function validateInput(form, state, op, ko) {
   const L = copy(ko);
   const data = new FormData(form);
   const input = {
-    amount: op === "revoke" || op === "create" ? "0" : data.get("amount"),
-    feeBuffer: op === "fund" || op === "emergency" ? data.get("feeBuffer") : "0",
-    cap: op === "create" ? data.get("cap") : "0",
+    amount: op === "revoke" || op === "create" ? "0" : lendingRaw(data.get("amount"), state.decimals),
+    feeBuffer: op === "fund" || op === "emergency" ? lendingRaw(data.get("feeBuffer"), APT_DECIMALS) : "0",
+    cap: op === "create" ? lendingRaw(data.get("cap"), state.decimals) : "0",
     duration: op === "create" ? Number(data.get("duration")) : 0,
   };
   assert(enabled(state, op), L("This action is no longer available. Close the review and refresh your vault.",
     "지금은 이 작업을 할 수 없습니다. 검토 창을 닫고 금고를 새로고침하세요."));
   for (const key of ["amount", "feeBuffer", "cap"]) {
+    const places = key === "feeBuffer" ? APT_DECIMALS : state.decimals;
     assert(isRaw(input[key]) && BigInt(input[key]) <= BigInt(Number.MAX_SAFE_INTEGER),
-      L("Enter a whole number between 0 and 9,007,199,254,740,991.", "0에서 9,007,199,254,740,991 사이의 정수를 입력하세요."));
+      L(`Enter an amount with up to ${places} decimal places.`, `소수점 ${places}자리까지의 수량을 입력하세요.`));
   }
   if (op === "create") {
     assert(input.cap !== "0" && Number.isInteger(input.duration) && input.duration >= 1 && input.duration <= 168,
-      L("Set a positive cap and a duration of 1 to 168 hours.", "한도는 1 이상, 위임 기간은 1~168시간으로 설정하세요."));
+      L("Set a cap above zero and a duration of 1 to 168 hours.", "한도는 0보다 크게, 위임 기간은 1~168시간으로 설정하세요."));
   } else if (op !== "revoke") {
     const max = maxAmount(state, op);
     assert(input.amount !== "0" && BigInt(input.amount) <= max,
-      L(`Enter between 1 and ${group(max)} base units.`, `기본 단위로 1~${group(max)} 사이의 수량을 입력하세요.`));
+      L(`Enter an amount up to ${held(max, state)}.`, `${held(max, state)} 이하의 수량을 입력하세요.`));
   }
   if (op === "emergency")
     assert(BigInt(input.feeBuffer) + BigInt(state.feeBalance) >= BigInt(state.feePerAction),
@@ -210,72 +219,59 @@ function modalForm(op, state, ko) {
   const field = (key, label, value, withMax = false) => `
     <div class="lending-field">
       <label for="lending-${key}">${escape(label)}</label>
-      <div><input id="lending-${key}" name="${key}" inputmode="numeric" pattern="[0-9]+" maxlength="20"
+      <div><input id="lending-${key}" name="${key}" inputmode="decimal" pattern="[0-9]+([.][0-9]+)?" maxlength="28"
         autocomplete="off" value="${escape(value)}" required>
       ${withMax ? `<button type="button" class="text-button" data-lending-max>${L("Max", "최대")}</button>` : ""}</div>
-      <output for="lending-${key}"></output>
     </div>`;
+  const typed = value => lendingAmount(value, state.decimals, "").replaceAll(",", "");
   const fields = [];
   if (op === "create") {
-    fields.push(field("cap", L("Cumulative cap (base units)", "누적 한도(기본 단위)"), "400"),
+    fields.push(field("cap", L(`Cumulative cap (${state.symbol})`, `누적 한도(${state.symbol})`), "400"),
       `<label>${L("Duration (hours)", "위임 기간(시간)")}
         <input name="duration" type="number" min="1" max="168" step="1" value="24" required></label>`);
   } else if (max !== undefined) {
-    fields.push(field("amount", L(`${asset} (base units)`, `${asset}(기본 단위)`),
-      op === "fund" ? min(500n, max) : max, true));
+    fields.push(field("amount", L(`Amount (${asset})`, `수량(${asset})`),
+      typed(op === "fund" ? min(BigInt(lendingRaw("500", state.decimals)), max) : max), true));
     if (op === "fund" || op === "emergency") {
       const fee = BigInt(state.feePerAction);
       const shortfall = fee - BigInt(state.feeBalance);
-      fields.push(field("feeBuffer", L("Add APT (octas)", "APT 추가(octas)"),
-        op === "fund" ? fee * 3n : shortfall > 0n ? shortfall : 0n));
+      fields.push(field("feeBuffer", L("Add APT for fees", "수수료용 APT 추가"),
+        lendingAmount(op === "fund" ? fee * 3n : shortfall > 0n ? shortfall : 0n, APT_DECIMALS, "").replaceAll(",", "")));
     }
   }
   return `<p>${description(op, ko)}</p>
     <form class="lending-form" data-lending-form="${op}">
       ${fields.length ? `<div class="form-grid">${fields.join("")}</div>` : ""}
-      ${max === undefined ? "" : `<p class="lending-hint sensitive">${L("Maximum", "최대 수량")}: ${units(max, ko)}</p>`}
+      ${max === undefined ? "" : `<p class="lending-hint sensitive">${L("Maximum", "최대 수량")}: ${lendingAmount(max, state.decimals, asset)}</p>`}
       <p class="warning" role="alert"></p>
       <div class="sheet-actions"><button type="submit" class="button primary">${icon("shield")}${L("Review signature", "서명 검토")}</button></div>
     </form>`;
 }
 
-function bindAmounts(form, op, state) {
-  const update = () => {
-    form.querySelectorAll("output").forEach(output => {
-      const input = document.getElementById(output.htmlFor[0]);
-      const apt = input.name === "feeBuffer";
-      const symbol = ["withdraw", "emergency"].includes(op) ? "aToken" : state.symbol;
-      output.textContent = isRaw(input.value)
-        ? lendingAmount(input.value, apt ? 8 : state.decimals, apt ? "APT" : symbol) : "-";
-    });
-  };
-  form.addEventListener("input", update);
+function bindMax(form, op, state) {
   form.querySelector("[data-lending-max]")?.addEventListener("click", event => {
     event.stopPropagation();
-    form.elements.amount.value = maxAmount(state, op).toString();
-    update();
+    form.elements.amount.value = lendingAmount(maxAmount(state, op), state.decimals, "").replaceAll(",", "");
     form.elements.amount.focus();
   });
-  update();
 }
 
 function preview(op, state, typed, ko) {
   const L = copy(ko);
   const msg = typed.message;
-  const asset = value => `${units(value, ko)} (${lendingAmount(value, state.decimals, state.symbol)})`;
   const details = [
     [L("Acting as", "실행 권한"), op === "supply" || op === "withdraw" ? L("Delegated agent", "위임 에이전트") : L("Vault owner", "금고 소유자")],
     [L("Asset", "자산"), `${state.symbol} (${short(msg.asset)})`],
     [L("Move vault", "Move 금고"), short(msg.vault)],
   ];
-  if (op === "create") details.push([L("Cumulative supply cap", "누적 예치 한도"), asset(msg.cap)]);
-  if (op !== "create" && op !== "revoke") details.push([L("Principal", "원금"), asset(msg.amount)]);
-  if (op === "fund" || op === "emergency") details.push([L("APT added", "추가 APT"), octas(msg.feeBuffer)]);
-  if (op === "supply") details.push([L("Capacity after supply", "예치 후 남은 한도"), units(remaining(state) - BigInt(msg.amount), ko)]);
+  if (op === "create") details.push([L("Cumulative supply cap", "누적 예치 한도"), held(msg.cap, state)]);
+  if (op !== "create" && op !== "revoke") details.push([L("Principal", "원금"), held(msg.amount, state)]);
+  if (op === "fund" || op === "emergency") details.push([L("APT added", "추가 APT"), apt(msg.feeBuffer)]);
+  if (op === "supply") details.push([L("Capacity after supply", "예치 후 남은 한도"), held(remaining(state) - BigInt(msg.amount), state)]);
   if (op === "redeem") details.push([L("Recipient (Move owner)", "수취인(Move 소유자)"), msg.moveOwner]);
   if (op === "create" || op === "supply" || op === "withdraw")
     details.push([L("Agent authority ends", "위임 만료"), date(msg.vaultExpiresAt * 1000, ko)]);
-  details.push([L("Maximum APT fee", "최대 APT 수수료"), octas(msg.feeLimit)],
+  details.push([L("Maximum APT fee", "최대 APT 수수료"), apt(msg.feeLimit)],
     [L("Sign and submit by", "서명 및 제출 기한"), date(msg.expiresAt * 1000, ko)]);
   return `<p>${description(op, ko)}</p><dl>${rows(details)}</dl>
     <p class="network">${icon("lock")}${L("Ethereum signs this action. Only test credits move in the local Move vault.",
@@ -365,7 +361,7 @@ function openAction(op, api) {
   if (!current() || !enabled(state, op)) return;
   show(lendingName(op, ko), modalForm(op, state, ko), L("Aave Move vault", "Aave Move 금고"));
   const form = document.querySelector("#sheet .lending-form");
-  bindAmounts(form, op, state);
+  bindMax(form, op, state);
   const submit = form.querySelector('[type="submit"]');
   const warning = form.querySelector(".warning");
   form.onsubmit = async event => {
@@ -402,31 +398,29 @@ function balancePanels(state, ko) {
   const percent = state.cap === "0" ? 0 : Number(BigInt(state.supplied) * 100n / BigInt(state.cap));
   return `<div class="lending-grid">
     <article class="panel">
-      <div class="panel-title"><h2>${L("Available principal", "가용 원금")}</h2><span>${escape(state.symbol)}</span></div>
-      <p class="lending-amount sensitive">${escape(lendingAmount(state.available, state.decimals, state.symbol))}</p>
-      <p class="lending-caption sensitive">${units(state.available, ko)}</p>
+      <div class="panel-title"><h2>${L("Available principal", "가용 원금")}</h2><span class="lending-asset">${state.symbol === "tUSDC" ? icon("coin") : ""}${escape(state.symbol)}</span></div>
+      <p class="lending-amount sensitive">${escape(held(state.available, state))}</p>
       <dl>${rows([
-        [L("Owner balance", "소유자 잔액"), units(state.ownerBalance, ko), true],
-        [L("Aave aToken balance", "Aave aToken 잔액"), units(state.receipts, ko), true],
+        [L("Owner balance", "소유자 잔액"), held(state.ownerBalance, state), true],
+        [L("Aave aToken balance", "Aave aToken 잔액"), lendingAmount(state.receipts, state.decimals, "aToken"), true],
       ])}</dl>
     </article>
     <article class="panel">
       <div class="panel-title"><h2>${L("Supply capacity", "남은 예치 한도")}</h2><span class="sensitive">${percent}% ${L("used", "사용")}</span></div>
-      <p class="lending-amount sensitive">${units(remaining(state), ko)}</p>
+      <p class="lending-amount sensitive">${escape(held(remaining(state), state))}</p>
       <div class="lending-meter sensitive" role="progressbar" aria-label="${L("Cumulative supply used", "누적 예치 한도 사용률")}"
         aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}"><i style="--used:${percent}%"></i></div>
       <dl>${rows([
-        [L("Supplied to date", "누적 예치량"), units(state.supplied, ko), true],
-        [L("Cumulative cap", "누적 한도"), units(state.cap, ko), true],
+        [L("Supplied to date", "누적 예치량"), held(state.supplied, state), true],
+        [L("Cumulative cap", "누적 한도"), held(state.cap, state), true],
       ])}</dl>
     </article>
     <article class="panel">
       <div class="panel-title"><h2>${L("Fee balance", "수수료 잔액")}</h2><span>APT</span></div>
-      <p class="lending-amount sensitive">${octas(state.feeBalance)}</p>
-      <p class="lending-caption sensitive">${lendingAmount(state.feeBalance, 8, "APT")}</p>
+      <p class="lending-amount sensitive">${apt(state.feeBalance)}</p>
       <dl>${rows([
-        [L("Fees paid", "누적 수수료"), octas(state.feeSpent), true],
-        [L("Per supply or withdrawal", "예치 또는 회수 1회당"), octas(state.feePerAction)],
+        [L("Fees paid", "누적 수수료"), apt(state.feeSpent), true],
+        [L("Per supply or withdrawal", "예치 또는 회수 1회당"), apt(state.feePerAction)],
       ])}</dl>
     </article>
   </div>`;
@@ -508,7 +502,7 @@ export function renderLending(root, api) {
         <button type="button" class="lending-event" data-lending-receipt="${escape(event.id)}">
           <span>${icon("receipt")}</span>
           <span><b>${lendingName(event.op, ko)} #${escape(event.id)}</b>
-            <small>${event.amount === "0" ? "" : `<span class="sensitive">${units(event.amount, ko)}, </span>`}${date(event.time, ko)}</small></span>
+            <small>${event.amount === "0" ? "" : `<span class="sensitive">${escape(held(event.amount, state))}, </span>`}${date(event.time, ko)}</small></span>
           ${icon("chevron-right")}
         </button>`).join("")}</div>` :
         `<p class="empty">${L("Your first receipt will appear here after you create the vault.", "금고를 만들면 첫 영수증이 여기에 표시됩니다.")}</p>`}
@@ -530,11 +524,11 @@ function receiptDetails(event, state, ko) {
   const L = copy(ko);
   const details = [[L("Executed", "실행 일시"), date(event.time, ko)]];
   if (event.amount !== "0") details.push([L("Principal", "원금"),
-    `${units(event.amount, ko)} (${lendingAmount(event.amount, state.decimals, state.symbol)})`, true]);
-  if (event.feeBuffer !== "0") details.push([L("APT added", "추가 APT"), octas(event.feeBuffer), true]);
+    held(event.amount, state), true]);
+  if (event.feeBuffer !== "0") details.push([L("APT added", "추가 APT"), apt(event.feeBuffer), true]);
   if (event.feeCharged != null)
-    details.push([L("APT fee paid", "지불한 APT 수수료"), octas(event.feeCharged), true],
-      [L("Signed fee limit", "서명한 수수료 상한"), octas(event.feeLimit), true]);
+    details.push([L("APT fee paid", "지불한 APT 수수료"), apt(event.feeCharged), true],
+      [L("Signed fee limit", "서명한 수수료 상한"), apt(event.feeLimit), true]);
   const changes = [
     [L("Owner balance", "소유자 잔액"), "ownerBalance"],
     [L("Available principal", "가용 원금"), "available"],
@@ -544,13 +538,13 @@ function receiptDetails(event, state, ko) {
     [L("APT fee balance", "APT 수수료 잔액"), "feeBalance"],
     [L("APT fees paid", "누적 APT 수수료"), "feeSpent"],
   ];
-  const value = (snapshot, key) => key.startsWith("fee") ? octas(snapshot[key])
-    : group(key === "remaining" ? remaining(snapshot) : snapshot[key]);
+  const value = (snapshot, key) => key.startsWith("fee") ? apt(snapshot[key])
+    : lendingAmount(key === "remaining" ? remaining(snapshot) : snapshot[key], state.decimals, "");
   return `<p>${L("Executed on local Move with test credits. This receipt does not prove public settlement.",
     "테스트 크레딧으로 로컬 Move에서 실행했습니다. 공개 체인 정산 증명은 아닙니다.")}</p>
     <dl>${rows(details)}</dl>
     ${event.before && event.after ? `<table class="lending-changes">
-      <caption>${escape(state.symbol)} ${L("balances (base units)", "잔액(기본 단위)")}</caption>
+      <caption>${escape(state.symbol)} ${L("balances", "잔액")}</caption>
       <thead><tr><th scope="col">${L("Balance", "항목")}</th><th scope="col">${L("Before", "실행 전")}</th><th scope="col">${L("After", "실행 후")}</th></tr></thead>
       <tbody>${changes.map(([label, key]) => `<tr><th scope="row">${label}</th>
         <td class="sensitive">${value(event.before, key)}</td><td class="sensitive">${value(event.after, key)}</td></tr>`).join("")}</tbody>

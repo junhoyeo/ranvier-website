@@ -99,6 +99,7 @@ async function lend({ page, wallet, signed, click, fill }, op, input = {}) {
   await click(`[data-lending-action="${op}"]`);
   const form = `#sheet [data-lending-form="${op}"]`;
   for (const [name, value] of Object.entries(input)) await fill(`${form} [name="${name}"]`, value);
+  const raw = (name) => String(Math.round((input[name] || 0) * (name === "feeBuffer" ? 1e8 : 1e6)));
   const review = await apiResult(page, "lending/prepare", () => click(form + " [type=submit]"));
   const { message, domain } = review.typedData;
   assert.equal(message.operation, op);
@@ -106,8 +107,8 @@ async function lend({ page, wallet, signed, click, fill }, op, input = {}) {
   assert.equal(message.owner, wallet.address.toLowerCase());
   assert.equal(message.instance, domain.salt);
   assert.notEqual(domain.salt, signed[1].domain.salt);
-  assert.equal(Number(message.feeLimit), ["supply", "withdraw", "emergency"].includes(op) ? 3 : 0);
-  for (const name of ["amount", "feeBuffer", "cap"]) assert.equal(String(message[name]), String(input[name] || 0));
+  assert.equal(Number(message.feeLimit), ["supply", "withdraw", "emergency"].includes(op) ? 100_000 : 0);
+  for (const name of ["amount", "feeBuffer", "cap"]) assert.equal(String(message[name]), raw(name));
   assert.equal(signed.length, count, "Preview must not request a signature");
   const confirm = () => click("#sheet [data-lending-confirm]");
   if (op === "create") {
@@ -133,16 +134,19 @@ async function lend({ page, wallet, signed, click, fill }, op, input = {}) {
   assert.equal(state.owner, message.moveOwner);
   const event = state.events[0];
   assert.equal(event.op, op);
-  assert.equal(event.amount, String(input.amount || 0));
+  assert.equal(event.amount, raw("amount"));
   assert.match(event.txHash, /^0x[a-f0-9]{64}$/i);
   return state;
 }
 
+// Token amounts in tUSDC, fees in thousandths of an APT.
 function balances(state, available, receipts, supplied, feeBalance) {
+  assert.deepEqual([state.symbol, state.decimals], ["tUSDC", 6]);
   assert.deepEqual(
-    [state.available, state.receipts, state.supplied, state.feeBalance, state.feePerAction, state.cap],
-    [available, receipts, supplied, feeBalance, 3, 400].map(String),
+    [state.available, state.receipts, state.supplied, state.cap].map((value) => Number(value) / 1e6),
+    [available, receipts, supplied, 400],
   );
+  assert.deepEqual([state.feeBalance, state.feePerAction].map((value) => Number(value) / 1e5), [feeBalance, 1]);
 }
 
 async function lifecycle(user) {
@@ -150,13 +154,13 @@ async function lifecycle(user) {
   await tab("lending");
   const created = await lend(user, "create", { cap: 400, duration: 24 });
   assert(created.created && created.active);
-  const funded = await lend(user, "fund", { amount: 500, feeBuffer: 9 });
-  balances(funded, 500, 0, 0, 9);
-  assert.equal(BigInt(created.ownerBalance) - BigInt(funded.ownerBalance), 500n);
+  const funded = await lend(user, "fund", { amount: 500, feeBuffer: 0.003 });
+  balances(funded, 500, 0, 0, 3);
+  assert.equal(BigInt(created.ownerBalance) - BigInt(funded.ownerBalance), 500_000_000n);
   const supplied = await lend(user, "supply", { amount: 400 });
-  balances(supplied, 100, 400, 400, 6);
+  balances(supplied, 100, 400, 400, 2);
   const partial = await lend(user, "withdraw", { amount: 250 });
-  balances(partial, 350, 150, 400, 3);
+  balances(partial, 350, 150, 400, 1);
   assert(await page.locator("[data-lending-action=supply]").isDisabled(), "Withdrawal must not restore capacity");
   assert.equal(await page.locator(".lending-meter").getAttribute("aria-valuenow"), "100");
   const revoked = await lend(user, "revoke");
