@@ -149,7 +149,7 @@ The audit reports text outside a slide, overlap with the footer or source line, 
 
 ## Writing rules
 
-The deck follows the rules of the FunNow Korea and WARA decks, in formal American English.
+The deck is written in formal American English and follows these rules.
 
 - No middle dot, em dash, or en dash. Kickers use a colon ("A5 Proof cost: Guest execution"); ranges use "to".
 - A headline is one full sentence that states the point of the slide.
@@ -161,3 +161,7 @@ The deck follows the rules of the FunNow Korea and WARA decks, in formal America
 
 - `assets/fonts/`: static instances of Google Sans and Google Sans Code, cut to Latin text and symbols by `tools/make_fonts.py` from the variable fonts in [google/fonts](https://github.com/google/fonts) (`ofl/googlesans`, `ofl/googlesanscode`). SIL Open Font License 1.1; see `OFL-GoogleSans.txt` and `OFL-GoogleSansCode.txt`.
 - `assets/logos/`: avatars of the projects' GitHub organizations (`opentensor`, `aptos-foundation`, `move-language`, `succinctlabs`, `sqlite`, `ethereum`, `aave`) and the X profile image of FlowX (`@FlowX_finance`). These are trademarks of their owners. The dashboard shows `site/assets/logos/usdc.webp` and `btc.webp` for tUSDC and tBTC. They are the images [Jumper](https://jumper.xyz/) displays for USDC and BTC, from [Trust Wallet assets](https://github.com/trustwallet/assets) and [CoinGecko](https://www.coingecko.com/en/coins/bitcoin), resized to 128 pixels.
+
+## License
+
+Copyright (C) 2026 Junho Yeo. The code is licensed under AGPL-3.0-or-later; see [LICENSE](LICENSE). The fonts keep the SIL Open Font License 1.1 ([Google Sans](site/assets/fonts/OFL-GoogleSans.txt), [Google Sans Code](site/assets/fonts/OFL-GoogleSansCode.txt), [Geist](site/assets/fonts/Geist-OFL.txt)). Logos and token icons belong to their owners.
