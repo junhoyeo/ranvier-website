@@ -487,7 +487,8 @@ function dashboard(s) {
   const statusText = s.market.frozen
     ? L("Use wallet recovery to claim your balance.", "지갑 복구에서 자산을 회수할 수 있습니다.")
     : s.market.settlementPending
-      ? L("Your next trade will wait for settlement.", "다음 거래는 정산 완료 후 실행됩니다.")
+      ? L("Too many batches are waiting for a proof. New orders resume once one has settled.",
+          "증명을 기다리는 묶음이 많습니다. 하나가 정산되면 다시 주문할 수 있습니다.")
       : funded
         ? L("Escrow ", "보관 계약 ") + short(s.market.escrow) + L(", chain ID: ", ", 체인 ID: ") + s.market.chainId
         : testMarket

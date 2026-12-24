@@ -16,7 +16,7 @@ const validPrice = (s) => s.market.priceValid && s.market.price > 0;
 
 function availability(s, L) {
   if (s.market.frozen) return { tone: "bad", label: L("Market frozen", "시장 동결") };
-  if (s.market.settlementPending) return { label: L("Settlement pending", "정산 대기 중") };
+  if (s.market.settlementPending) return { label: L("Waiting for settlement", "정산을 기다리는 중") };
   if (!s.owner) return { label: L("Connect your wallet", "지갑을 연결하세요") };
   if (s.usdc < 1e6) {
     const canFund = s.market.mode === "local" || s.market.chainId === 31337;

@@ -23,15 +23,6 @@ CONTRACTS = {
     "token": ("NativeStrategyTestToken.sol", "NativeStrategyTestToken", "src/NativeStrategyTestToken.sol"),
     "verifier": ("SP1VerifierGroth16.sol", "SP1Verifier", "upstream/src/v6.1.0/SP1VerifierGroth16.sol"),
 }
-CHECKED_NAMES = {
-    "NativeStrategy": {
-        "90": "verifier", "92": "programKey", "94": "instance", "96": "genesisRoot", "98": "genesisVersion",
-        "100": "maker", "102": "operator", "105": "usdcToken", "108": "btcToken",
-        "110": "verifierCodehash", "112": "inactivityDelay",
-    },
-    "NativeStrategyTestToken": {"3526": "decimals", "3528": "totalSupply"},
-    "SP1Verifier": {},
-}
 
 
 def artifact(out: Path, filename: str, contract: str) -> dict:
@@ -57,12 +48,13 @@ def names_from_clean(out: Path) -> dict[str, dict[str, str]]:
     return result
 
 
-def normalize(value: dict, names: dict[str, str]) -> tuple[bytes, dict[str, list[int]]]:
+def normalize(value: dict, names: dict[str, str] | None = None) -> tuple[bytes, dict[str, list[int]]]:
+    """The runtime with its immutables zeroed, and where they are. Without names, they keep the compiler's numbers."""
     deployed = bytes.fromhex(value["deployedBytecode"]["object"].removeprefix("0x"))
     clean = bytearray(deployed)
     immutable = {}
     for identifier, locations in value["deployedBytecode"].get("immutableReferences", {}).items():
-        name = names.get(identifier)
+        name = identifier if names is None else names.get(identifier)
         if not name:
             raise ValueError(f"Could not resolve immutable AST ID {identifier}")
         offsets = []
@@ -104,14 +96,15 @@ def build(core: Path) -> dict:
         for role, (filename, contract, _) in CONTRACTS.items():
             checked_value = artifact(checked, filename, contract)
             clean_value = artifact(clean_out, filename, contract)
-            checked_runtime, checked_offsets = normalize(checked_value, CHECKED_NAMES[contract])
+            # The compiler numbers the immutables differently in every build, but puts them in the same places.
+            checked_runtime, checked_offsets = normalize(checked_value)
             clean_runtime, clean_offsets = normalize(clean_value, names[contract])
-            if checked_runtime != clean_runtime or checked_offsets != clean_offsets:
+            if checked_runtime != clean_runtime or sorted(checked_offsets.values()) != sorted(clean_offsets.values()):
                 raise ValueError(f"Current {role} artifact differs from a clean compiler output")
             pins[role] = {
                 "size": len(checked_runtime),
                 "sha256": hashlib.sha256(checked_runtime).hexdigest(),
-                "immutables": checked_offsets,
+                "immutables": clean_offsets,
             }
         verifier_runtime = bytes.fromhex(artifact(checked, "SP1VerifierGroth16.sol", "SP1Verifier")["deployedBytecode"]["object"].removeprefix("0x"))
         pins["verifier"]["keccak256"] = subprocess.check_output(
